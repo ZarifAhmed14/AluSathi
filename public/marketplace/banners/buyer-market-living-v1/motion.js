@@ -53,7 +53,7 @@
  }
  function tick(now){if(paused||reduced.matches)return;render(elapsed+now-started);frame=requestAnimationFrame(tick);}
  function setPaused(value){if(value===paused)return;if(value){elapsed+=performance.now()-started;cancelAnimationFrame(frame);}paused=value;if(!value){started=performance.now();frame=requestAnimationFrame(tick);}}
- Promise.all([load('banner-still.png'),load('clean-background.png'),load('worker-background.png')]).then(images=>{
+ Promise.all([load('banner-still-fast.webp'),load('clean-background-fast.webp'),load('worker-background-fast.webp')]).then(images=>{
   [art,clean,worker]=images;const source=make(),sc=source.getContext('2d',{willReadFrequently:true});sc.drawImage(art,0,0);const data=sc.getImageData(0,0,W,H).data;
   layers=definitions.map(definition=>cutout(definition,data));
   window.banner={render,setPaused,get paused(){return paused;},ready:true};render(0);started=performance.now();frame=requestAnimationFrame(tick);

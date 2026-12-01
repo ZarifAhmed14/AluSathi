@@ -11,9 +11,7 @@ export default function ColdStoragePage() {
   const theme = useSiteTheme();
   return <div className={`farmer-v2 selling-page ${bn ? "font-bangla" : ""}`} data-home-theme={theme}>
     <FarmerNavigation active="selling" />
-    <video className="farmer-selling-banner" aria-hidden="true" autoPlay muted loop playsInline poster="/alusathi-before-selling-shed.webp">
-      <source src="/alusathi-before-selling-shed.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
-    </video>
+    <img className="farmer-selling-banner" src="/alusathi-before-selling-photo-listing.webp" width="2172" height="304" alt="" />
     <main className="app-shell selling-shell">
       <header className="selling-heading"><p>{bn ? "আলু তোলার পরের ধাপ" : "After the harvest"}</p><h1>{bn ? "বিক্রির আগে" : "Before selling"}</h1><p>{bn ? "আলু বাছুন, তথ্য লিখুন, তারপর ক্রেতাদের দেখান।" : "Sort your potatoes, add their details, then show them to buyers."}</p></header>
       <SellingPreparationTools

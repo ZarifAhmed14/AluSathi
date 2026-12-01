@@ -1,0 +1,12 @@
+@media (max-width:760px) {
+ .farmer-v2 .farmer-photo-scene { height:auto; aspect-ratio:2170 / 278; background-size:contain; background-position:center; }
+ .farmer-v2 :is(.farmer-season-banner,.farmer-ledger-banner,.farmer-selling-banner,.farmer-market-banner), .farmer-v2 .farmer-season-banner > img { height:auto; object-fit:contain; object-position:center; }
+ .farmer-v2 .farmer-ledger-banner { aspect-ratio:2172 / 304; }
+ .buyer-practice .buyer-purchases-banner { height:auto; }
+ .buyer-practice .buyer-purchases-banner img { height:auto; object-fit:contain; }
+}
+@media (max-width:700px) {
+ .public-landing :is(.workflow-art-wrap,.business-art-wrap) { height:auto; min-height:0; }
+ .public-landing :is(.workflow-art-wrap,.business-art-wrap) > img { position:static; display:block; width:100%; height:auto; object-fit:contain; object-position:center; }
+ .public-landing :is(.farmer-tools,.buyer-tools) .tool-card > img { object-fit:contain; object-position:center; }
+}

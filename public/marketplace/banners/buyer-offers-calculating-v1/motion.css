@@ -5,4 +5,3 @@
 .canopy-strip{transform-origin:0 0;animation:canopy-billow 4s ease-in-out infinite}
 @keyframes canopy-billow{0%,100%{transform:scaleY(1)}25%{transform:scaleY(calc(1 + var(--stretch)))}75%{transform:scaleY(calc(1 - var(--stretch)))}}
 @media(prefers-reduced-motion:reduce){.banner *{animation:none!important}.motion-layer{display:none!important}}
-@media(max-width:760px){.banner{aspect-ratio:3/1}.banner>img{object-fit:cover;object-position:right center}}

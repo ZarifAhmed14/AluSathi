@@ -1,7 +1,7 @@
 
 .farmer-v2[data-view="photos"] { background: var(--home-sky); color: var(--home-ink); }
 .farmer-v2[data-view="photos"] main { background: transparent; }
-.farmer-photo-scene { position: relative; height: clamp(150px, 13vw, 220px); overflow: hidden; background: #bde8d8 url('/alusathi-photo-banner-v2.png') center 25% / cover no-repeat; }
+.farmer-photo-scene { position: relative; height: clamp(150px, 13vw, 220px); overflow: hidden; background: #bde8d8 url('/alusathi-photo-banner-v2-fast.webp') center 25% / cover no-repeat; }
 .farmer-v2[data-view="photos"] .photo-page-titlebar { max-width: 1240px; padding: 26px 28px 0; }
 .farmer-v2[data-view="photos"] .photo-page-titlebar .farmer-greeting { min-height: auto; margin: 0; }
 .farmer-v2[data-view="photos"] .photo-page-titlebar h1 { margin: 0; font-size: clamp(26px,3vw,34px); line-height: 1.3; color: var(--home-ink); }

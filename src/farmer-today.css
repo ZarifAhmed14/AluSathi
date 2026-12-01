@@ -375,7 +375,7 @@
 .season-day-details h3 { margin:0; font-size:16px; font-weight:700; }
 .season-calendar { margin-top:16px; overflow:hidden; }
 .season-calendar-head, .season-calendar-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.season-calendar-head { position:relative; isolation:isolate; overflow:clip; justify-content:space-between; gap:24px; padding:26px; border:1px solid #e6d2ae; border-radius:20px; color:var(--home-ink); background:#fffaf0 url("/banners/season-calendar-warm-field.png") center bottom / 100% 100% no-repeat; }
+.season-calendar-head { position:relative; isolation:isolate; overflow:clip; justify-content:space-between; gap:24px; padding:26px; border:1px solid #e6d2ae; border-radius:20px; color:var(--home-ink); background:#fffaf0 url("/banners/season-calendar-warm-field-fast.webp") center bottom / 100% 100% no-repeat; }
 .season-calendar-title { display:flex; align-items:center; gap:18px; }
 .season-calendar-emblem { display:flex; flex-direction:column; align-items:center; justify-content:start; flex:none; width:72px; min-height:82px; border:1px solid #decbb1; border-radius:13px; overflow:hidden; background:#fff; color:var(--home-ink); box-shadow:0 4px 0 #e9ddca,0 9px 18px #76552b12; transform:rotate(-4deg); }
 .season-calendar-emblem > span { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; padding:5px; background:#a94f31; color:white; font-size:12px; font-weight:700; }

@@ -74,7 +74,7 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
     let active = true;
     Promise.all(["soil-clean", "seed", "preflower", "foliage"].map(async name => {
       const image = new Image();
-      image.src = `/life-cycle/growth-${name}.png`;
+      image.src = `/life-cycle/growth-${name}-fast.webp`;
       await image.decode();
     })).then(() => { if (active) setArtState("ready"); }).catch(() => { if (active) setArtState("error"); });
     return () => { active = false; };
@@ -126,7 +126,7 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
     <section className="life-stage" aria-labelledby="life-stage-title">
       <div className="life-stage-backdrop" aria-hidden="true" />
       <div className="life-botanical" role="img" aria-label={`${active.title}, ${language === "bn" ? "দিন" : "day"} ${dayLabel(day)}`} style={growthStyle}>
-        <img className="life-growth-soil" src="/life-cycle/growth-soil-clean.png" alt="" />
+        <img className="life-growth-soil" src="/life-cycle/growth-soil-clean-fast.webp" alt="" />
         <div className="life-growth-seed" aria-hidden="true" />
         <svg className="life-underground" viewBox="0 0 1000 1000" aria-hidden="true" style={{ "--shoot-growth": shootGrowth.toFixed(3) } as CSSProperties}>
           <defs><linearGradient id="underground-stem" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#6b4c2c" /><stop offset=".4" stopColor="#f0d4a0" /><stop offset=".7" stopColor="#c9a773" /><stop offset="1" stopColor="#88643d" /></linearGradient></defs>
@@ -149,16 +149,16 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
               <path d={`M500 470 Q${500 + (tuber.x - 500) * .25} ${tuber.y - 30} ${tuber.x} ${tuber.y}`} fill="none" stroke="#ddbd84" strokeWidth="3" strokeLinecap="round" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - root} />
               <g className="life-tuber" data-growth={size.toFixed(4)} transform={`translate(${tuber.x} ${tuber.y}) rotate(${tuber.angle}) scale(${size.toFixed(5)})`}>
                 <svg x={-tuber.width / 2} y="-4" width={tuber.width} height={tuber.width * 1.12} viewBox="380 590 240 270">
-                  <image href="/life-cycle/growth-seed.png" width="1000" height="1000" />
+                  <image href="/life-cycle/growth-seed-fast.webp" width="1000" height="1000" />
                 </svg>
               </g>
             </g>;
           })}
         </svg>
         <div className="life-canopy">
-          <img className="life-growth-preflower" src="/life-cycle/growth-preflower.png" alt="" />
-          <img className="life-growth-flowers" src="/life-cycle/growth-foliage.png" alt="" />
-          <img className="life-growth-aged" src="/life-cycle/growth-preflower.png" alt="" />
+          <img className="life-growth-preflower" src="/life-cycle/growth-preflower-fast.webp" alt="" />
+          <img className="life-growth-flowers" src="/life-cycle/growth-foliage-fast.webp" alt="" />
+          <img className="life-growth-aged" src="/life-cycle/growth-preflower-fast.webp" alt="" />
         </div>
       </div>
       <div className="life-stage-copy" aria-live={compact ? "off" : "polite"}>
