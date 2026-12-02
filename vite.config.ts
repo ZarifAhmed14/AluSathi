@@ -3,10 +3,19 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { readFileSync } from "node:fs";
 import retailPotatoPrices from "./api/retail-potato-prices.mjs";
+import { createPublicListings } from "./api/public-listings.mjs";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vitejs.dev/config/
-export default defineConfig(() => ({
+export default defineConfig(({ mode }) => {
+  return ({
+  build: {
+    target: "es2022",
+    rollupOptions: {
+      input: { index: path.resolve(__dirname, "index.html"), mobile: path.resolve(__dirname, "src/mobile/runtime.ts") },
+      output: { entryFileNames: chunk => chunk.name === "mobile" ? "mobile-runtime.js" : "assets/[name]-[hash].js" },
+    },
+  },
   server: {
     host: "::",
     port: 8080,
@@ -31,6 +40,11 @@ export default defineConfig(() => ({
   },
   plugins: [
     react(),
+    { name: "shared-local-listings", configureServer(server) {
+      const handler = createPublicListings(process.env.ALUSATHI_LISTINGS_DB || ".local-data/public-listings.sqlite");
+      server.httpServer?.once("close", () => handler.close());
+      server.middlewares.use((request, response, next) => request.url?.split("?")[0].startsWith("/api/public-listings") ? void handler(request,response).catch(() => { response.statusCode=503; response.end(JSON.stringify({error:"unavailable"})); }) : next());
+    } },
     {
       name: "retail-potato-prices",
       configureServer(server) { server.middlewares.use("/api/retail-potato-prices", retailPotatoPrices); },
@@ -41,6 +55,7 @@ export default defineConfig(() => ({
       apply: "serve",
       configureServer(server) {
         server.middlewares.use((request, _response, next) => {
+          if (request.url?.split("?")[0] === "/mobile-runtime.js") request.url = "/src/mobile/runtime.ts";
           if (/^\/marketplace\/?(?:\?.*)?$/.test(request.url || "")) {
             request.url = "/marketplace/index.html";
           }
@@ -78,6 +93,7 @@ export default defineConfig(() => ({
       },
     },
     VitePWA({
+      disable: mode === "mobile",
       registerType: "autoUpdate",
       includeAssets: ["alusathi-icon.svg", "pwa-192x192.png", "pwa-512x512.png", "robots.txt"],
       manifest: {
@@ -108,7 +124,7 @@ export default defineConfig(() => ({
       workbox: {
         importScripts: ["/push-events.js"],
         navigateFallbackDenylist: [/^\/marketplace(?:\/|$)/],
-        globPatterns: ["**/*.{js,mjs,css,html,ico,svg,woff2,json}"],
+        globPatterns: ["**/*.{js,mjs,css,html,ico,svg,woff2,ttf,json}"],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         runtimeCaching: [
           {
@@ -154,4 +170,5 @@ export default defineConfig(() => ({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-}));
+  });
+});

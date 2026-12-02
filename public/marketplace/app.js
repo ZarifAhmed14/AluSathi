@@ -1,3 +1,5 @@
+import { readSharedLots } from "./shared-listings.mjs";
+import { ready } from "/mobile-runtime.js";
 import { mountRetailPrices } from "./retail-prices.mjs";
 import { projectFooter } from "../project-footer.mjs";
 import { parsePotatoRequest, startPotatoVoice } from "./buyer-search.mjs";
@@ -13,6 +15,8 @@ import { buyerExamples } from "./buyer-examples.mjs";
 import { renderBuyerProfile as renderBuyerAccount, mountBuyerProfile, profileAvatar, mountProfileAvatars } from "./buyer-profile.mjs";
 import { workspace, mountWorkspace, keepContact, enquiryQuestions } from "./buyer-workspace.mjs";
 import { openBudget, routeExpenses, presetTruckCapacityKg } from "./buyer-budget.mjs";
+
+await ready;
 
 const storeKey = "alusathi-marketplace-pilot-v1";
 const SALES_FEATURE_ENABLED = false;
@@ -77,7 +81,7 @@ const money = value => `৳${formatter.format(Number(value) || 0)}`;
 const rate = value => `৳${rateFormatter.format(Number(value) || 0)}`;
 const kg = value => `${formatter.format(Number(value) || 0)} ${t("কেজি", "kg")}`;
 const prettyDate = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { day: "numeric", month: "short", year: "numeric" }) : "—";
-const photoSrc = value => typeof value === "string" && value.length < 1_400_000 && (/^data:image\/jpeg;base64,[\w+/=]+$/.test(value) || value === "/marketplace/potato-harvest.png" || /^\/marketplace\/listing-photos\/(?:potato-0[123]|red-(?:crate|market|sacks|tray)|yellow-(?:basket|burlap|crates|display|small|sorted|table))\.webp$/.test(value)) ? value : "";
+const photoSrc = value => typeof value === "string" && value.length < 1_400_000 && (/^\/api\/public-listings\/[a-f0-9-]{36}\/photos\/[012]$/.test(value) || /^data:image\/jpeg;base64,[\w+/=]+$/.test(value) || value === "/marketplace/potato-harvest.png" || /^\/marketplace\/listing-photos\/(?:potato-0[123]|red-(?:crate|market|sacks|tray)|yellow-(?:basket|burlap|crates|display|small|sorted|table))\.webp$/.test(value)) ? value : "";
 const uid = () => crypto.randomUUID();
 
 function load() {
@@ -95,6 +99,8 @@ function load() {
   return initialData();
 }
 
+let sharedLots = [];
+let sharedReadBusy = false;
 let data = load();
 let language = (localStorage.getItem("alusathi-lang") || localStorage.getItem(langKey)) === "en" ? "en" : "bn";
 function setNumberFormat() {
@@ -239,7 +245,7 @@ async function exportPassport(action) {
 }
 
 function save() {
-  try { localStorage.setItem(storeKey, JSON.stringify(data)); return true; }
+  try { localStorage.setItem(storeKey, JSON.stringify({...data,listings:data.listings.filter(lot => !lot.shared)})); return true; }
   catch { notice = t("এই ফোনে আর তথ্য রাখা যাচ্ছে না। ছোট ছবি দিয়ে আবার চেষ্টা করুন।", "This device has no space to save more. Try a smaller photo."); return false; }
 }
 
@@ -392,6 +398,7 @@ function renderBuyerHome() {
   if (publicPreview) catalogueLots.sort((a, b) => {
     if (publicSort === "price") return (publicKgPrice(a) ?? Infinity) - (publicKgPrice(b) ?? Infinity) || 0;
     if (publicSort === "quantity") return availableKg(b, data.deals) - availableKg(a, data.deals);
+    if (!publicSort && Boolean(a.sample) !== Boolean(b.sample)) return a.sample ? 1 : -1;
     const timestamp = lot => Date.parse(lot.createdAt) || 0;
     return publicSort === "oldest" ? timestamp(a) - timestamp(b) : timestamp(b) - timestamp(a);
   });
@@ -875,6 +882,7 @@ function lotContact(lot) {
 }
 
 function contactChannels(lot) {
+  if (lot.shared && !lotContact(lot).phone && !lotContact(lot).whatsapp) return `<p>${t("কৃষক যোগাযোগের নম্বর প্রকাশ করেননি।", "The farmer has not made a contact number public.")}</p>`;
   const contact = lotContact(lot), demo = Boolean(lot.sample || (!contact.phone && !contact.whatsapp));
   const phone = demo ? '01700-000000' : contact.phone || contact.whatsapp;
   const whatsapp = (contact.whatsapp || contact.phone || '').replace(/^\+/, '');
@@ -992,6 +1000,8 @@ function prepareDemo() {
 }
 
 function render() {
+  const sharedIds = new Set(sharedLots.map(lot => lot.id));
+  data.listings = [...sharedLots, ...data.listings.filter(lot => !lot.shared && !sharedIds.has(lot.id))];
   document.title = role === "buyer" ? t("ক্রেতার বাজার · আলুসাথী", "Potato marketplace · AluSathi")
     : role === "farmer" ? t("কৃষকের বাজার · আলুসাথী", "Farmer listings · AluSathi")
     : t("আলুসাথী বাজার", "AluSathi marketplace");
@@ -1004,7 +1014,7 @@ function render() {
   if (publicPreview) {
     document.body.classList.add("buyer-portal");
     app.innerHTML = `<div class="public-market-page"><header class="page-shell public-market-header"><a class="brand" href="/" aria-label="${t("আলুসাথীর মূল পাতা", "AluSathi home")}"><span class="brand-mark">${icon("leaf", 21)}</span><strong>${t("আলুসাথী", "AluSathi")}</strong></a><div><button type="button" class="language-btn" data-action="language" aria-label="${t("English", "বাংলা")}">${t("EN", "বাংলা")}</button><a href="/marketplace/buyer.html">${t("ক্রেতা হিসেবে লগইন করুন", "Log in as a buyer")}</a></div></header><main>${renderBuyerHome()}</main>${projectFooter(t)}</div>${detailLotId ? renderBuyerLotDialog() : ""}`;
-    if (detailLotId) app.querySelector(".public-market-page").inert = true;
+    if (detailLotId && buyerListing(detailLotId)) app.querySelector(".public-market-page").inert = true;
     return;
   }
   if (farmerPreview) {
@@ -1657,3 +1667,25 @@ function printDeal(id) {
 }
 
 render();
+
+async function refreshSharedListings() {
+  if (sharedReadBusy) return;
+  sharedReadBusy = true;
+  try {
+    const requested = new URLSearchParams(location.search).get('lot');
+    const [recent, linked] = await Promise.all([readSharedLots(), requested ? readSharedLots(requested).catch(() => []) : []]);
+    const next = new Map([...recent, ...linked].map(lot => [lot.id, {...lot, shared:true}]));
+    const pendingForm = captureFormState();
+    sharedLots = [...next.values()];
+    for (const lot of sharedLots) {
+      if (!districts.includes(lot.district)) districts.push(lot.district);
+      if (typeof lot.districtBn === "string") districtNamesBn[lot.district] = lot.districtBn;
+    }
+    render(); restoreFormState(pendingForm);
+  } catch {
+    if (!notice) { notice = t('নতুন তালিকা আনা যায়নি। ইন্টারনেট দেখে পাতা আবার খুলুন।', 'Could not load new listings. Check your connection and reopen this page.'); render(); }
+  } finally { sharedReadBusy = false; }
+}
+void refreshSharedListings();
+window.addEventListener('focus', () => void refreshSharedListings());
+window.addEventListener('online', () => void refreshSharedListings());

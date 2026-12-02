@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - uses: actions/setup-python@v5
         with:
@@ -34,3 +34,29 @@ jobs:
           node tests/offline-pack.cjs
           node tests/marketplace-local.cjs
           node tests/potato-life-cycle.cjs
+
+  buyer-discovery:
+    runs-on: ubuntu-latest
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: public-test-key
+      VITE_ENABLE_ACCOUNTS: 'false'
+      VITE_EXTERNAL_BUYERS: 'true'
+      BASE_URL: http://127.0.0.1:4193
+      ALUSATHI_LISTINGS_DB: .local-data/ci-listings.sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/shared-listings-storage.mjs
+      - run: |
+          npm run dev -- --host 127.0.0.1 --port 4193 --strictPort &
+          curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4193/ > /dev/null
+          node tests/shared-listings.cjs
+          node tests/publish-retry.cjs
+          node tests/external-buyer-sources.cjs
+          node tests/whatsapp-buyer-groups.cjs

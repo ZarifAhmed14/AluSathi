@@ -42,7 +42,7 @@ export function setLotHidden(id: string, hidden: boolean) {
   localStorage.setItem(marketKey,JSON.stringify({...data,listings:lots.map(l=>l.id===id ? {...l,hiddenAt:hidden ? new Date().toISOString() : null} : l)}));
   window.dispatchEvent(new Event(marketEvent));
 }
-export function publishLot(quantity: string, price: string, photos: {src: string}[], district: string, editingId?: string, details?: ListingDetails, pickupDays = 0, upazila?: string, pickupChanged = true) {
+export function publishLot(quantity: string, price: string, photos: {src: string}[], district: string, editingId?: string, details?: ListingDetails, pickupDays = 0, upazila?: string, pickupChanged = true, publicationId?: string) {
   const kg = amountFromText(quantity), rate = amountFromText(price);
   if (!kg || kg > 100000 || !rate || rate > 10000 || !DISTRICT_NAMES[district] || !photos.length || photos.length > 3 || photos.some(p => !photoSource(p.src))) throw new Error("invalid");
   if (details?.harvestDate && (!validDay(details.harvestDate) || details.harvestDate > notebookToday())) throw new Error("harvest");
@@ -56,20 +56,24 @@ export function publishLot(quantity: string, price: string, photos: {src: string
     ready.setUTCDate(Math.min(day, lastDay));
   } else ready.setUTCDate(ready.getUTCDate() + pickupDays);
   const data = writableMarket();
-  const previous = editingId ? (data.listings as RecordData[]).find(l=>l.id===editingId && !l.sample && !l.archivedAt) : undefined;
+  const listingId = editingId || publicationId || crypto.randomUUID();
+  const previous = (data.listings as RecordData[]).find(l=>l.id===listingId && !l.sample && !l.archivedAt);
   if (editingId && !previous) throw new Error("missing");
   const profile = readObject("alusathi-farmer-profile-v1"), draft = readObject(draftKey);
   const prep = record(readObject("alusathi-selling-prep-v1").draft);
   const lot: SaleLot = {
-    ...draft, ...previous, id: editingId || crypto.randomUUID(), sample: false, quantityKg: kg, askingPriceKg: rate, priceKg: rate,
+    ...draft, ...previous, id: listingId, sample: false, quantityKg: kg, askingPriceKg: rate, priceKg: rate,
     district, upazila: text(upazila ?? previous?.upazila ?? profile.upazila ?? draft.upazila, 60), variety: text(previous?.variety ?? draft.variety, 60) || "Potatoes",
     farmerName: text(previous?.farmerName ?? profile.name, 100), readyDate: (!pickupChanged && text(previous?.readyDate,10)) || ready.toISOString().slice(0,10), createdAt: text(previous?.createdAt,30) || new Date().toISOString(), updatedAt:new Date().toISOString(),
+    contactSharingEnabled: profile.contactSharingEnabled === true,
+    phone: profile.contactSharingEnabled === true ? phoneLink(profile.phone) : "",
+    whatsapp: profile.contactSharingEnabled === true ? phoneLink(profile.whatsapp) : "",
     notes: text(previous?.notes ?? draft.notes, 300), storageDescription: text(previous?.storageDescription ?? draft.storageDescription), photos, photo: photos[0].src,
     preparation: previous?.preparation ?? { checks: Array.isArray(prep.checks) ? prep.checks.filter(c => ["sort","bag","weight","label","photos","example","scales","terms"].includes(String(c))) : [], checkedOn: text(prep.checkedOn, 10) },
-    ...(details ? {variety:text(details.variety.trim(),60) || "Potatoes",notes:text(details.notes.trim(),300),harvestDate:text(details.harvestDate,10),storageDescription:text(details.storageDescription.trim(),200),condition:["harvested","cold-storage","unharvested"].includes(details.condition || "") ? details.condition : ""} : {}),
+    ...(details ? {variety:text(details.variety.trim(),60) || "Potatoes",notes:text(details.notes.trim(),300),harvestDate:text(details.harvestDate,10),storageDescription:text(details.storageDescription.trim(),200),condition:["harvested","cold-storage","unharvested"].includes(details.condition || "") ? details.condition : "harvested"} : {}),
     ...(details ? {country:text(details.country,60), purpose:["table","seed","processing"].includes(details.purpose || "") ? details.purpose : "unknown", batchCode:text(details.batchCode,40), packedMonth:/^\d{4}-(0[1-9]|1[0-2])$/.test(details.packedMonth || "") ? details.packedMonth : ""} : {}),
   };
-  localStorage.setItem(marketKey, JSON.stringify({...data, listings: editingId ? (data.listings as RecordData[]).map(l=>l.id===editingId ? lot : l) : [lot, ...(data.listings as unknown[])]}));
+  localStorage.setItem(marketKey, JSON.stringify({...data, listings: previous ? (data.listings as RecordData[]).map(l=>l.id===listingId ? lot : l) : [lot, ...(data.listings as unknown[])]}));
   window.dispatchEvent(new Event(marketEvent));
   return lot;
 }

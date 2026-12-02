@@ -1,0 +1,285 @@
+import { Capacitor } from "@capacitor/core";
+import { App } from "@capacitor/app";
+import { Preferences } from "@capacitor/preferences";
+import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
+import { Share } from "@capacitor/share";
+import { DeviceStore, parseBackup, savedKey } from "./store";
+import { recordDriver } from "./drivers";
+import { cloudDriver } from "./cloud";
+import { nativeAuth, startAuthLinks } from "./native-auth";
+
+const native = Capacitor.isNativePlatform();
+export const isNativeApp = native;
+startAuthLinks();
+const original = { set: Storage.prototype.setItem, remove: Storage.prototype.removeItem, clear: Storage.prototype.clear };
+const mirror = {
+  getItem: (key: string) => localStorage.getItem(key),
+  setItem: (key: string, value: string) => original.set.call(localStorage, key, value),
+  removeItem: (key: string) => original.remove.call(localStorage, key),
+  key: (index: number) => localStorage.key(index),
+  get length() { return localStorage.length; },
+};
+let store: DeviceStore;
+let token: string | null = null;
+let tokenOwner: string | null = null;
+let timer: ReturnType<typeof setTimeout>;
+let syncBusy = false, switching = false, startupError = false;
+let activeSync: Promise<number> | null = null;
+let accountChanges: Promise<unknown> = Promise.resolve();
+// The local notebook owner is not proof of an authenticated session.
+export function recordOwnerId() { return store?.workspace !== "guest" ? store?.workspace : undefined; }
+function connectedCloud() {
+  if (!token || tokenOwner !== store.workspace) throw new Error("account_mismatch");
+  const jwt = token;
+  return cloudDriver(() => jwt);
+}
+const metaKey = "alusathi-mobile-workspace";
+const bn = () => document.documentElement.lang.startsWith("bn");
+const t = (bangla: string, english: string) => bn() ? bangla : english;
+function notify() { window.dispatchEvent(new Event("alusathi-device-status")); }
+function changed() {
+  notify();
+  if (store?.pending.size && !store.error) {
+    clearTimeout(timer);
+    timer = setTimeout(() => void flushDeviceStorage().then(() => syncRecords(false)).catch(() => notify()), 150);
+  }
+}
+async function workspace() {
+  async function readNative() {
+    let timeout: ReturnType<typeof setTimeout>;
+    return await Promise.race([
+      Preferences.get({ key: metaKey }),
+      new Promise<never>((_resolve, reject) => { timeout = setTimeout(() => reject(new Error("native_startup_timeout")), 1500); }),
+    ]).finally(() => clearTimeout(timeout));
+  }
+  // A WebView reload can lose the first native callback. Retrying this read is safe.
+  const value = native ? (await readNative().catch(readNative)).value : mirror.getItem(metaKey);
+  return value && /^[a-f0-9-]{36}$/i.test(value) ? value : "guest";
+}
+async function saveWorkspace(value: string) {
+  if (native) await Preferences.set({ key: metaKey, value }); else mirror.setItem(metaKey, value);
+}
+export const ready = (async () => {
+  let deviceOpened = false;
+  try {
+    store = new DeviceStore(await workspace(), recordDriver, mirror, changed);
+    await store.open();
+    deviceOpened = true;
+    if (nativeAuth) {
+      // An expired session must not hold the offline screens behind a network retry.
+      let timeout: ReturnType<typeof setTimeout>;
+      const { data } = await Promise.race([
+        nativeAuth.auth.getSession(),
+        new Promise<{ data: { session: null } }>(resolve => { timeout = setTimeout(() => resolve({ data: { session: null } }), 2500); }),
+      ]).finally(() => clearTimeout(timeout));
+      if (data.session) {
+        token = data.session.access_token;
+        const changed = await bindAccount(data.session.user.id, token);
+        if (changed) await syncRecords(true).catch(() => {});
+      }
+      nativeAuth.auth.onAuthStateChange((_event, session) => {
+        // Do not run another auth request inside the auth callback.
+        token = session?.access_token || null;
+        tokenOwner = session?.user.id || null;
+      });
+    } else if (location.pathname.startsWith("/marketplace/") && import.meta.env.VITE_ENABLE_ACCOUNTS === "true") {
+      try {
+        const response = await fetch("/api/auth/session", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "X-AluSathi-Request": "1" }, body: "{}", signal: AbortSignal.timeout(8000) });
+        if (response.ok) {
+          const data = await response.json();
+          const changed = await bindAccount(data.user?.id || null, data.access_token || null);
+          if (changed) await syncRecords(true).catch(() => {});
+        }
+      } catch { /* Offline access keeps the last account's records on this device. */ }
+    }
+  } catch { if (!deviceOpened) startupError = true; notify(); }
+})();
+
+Storage.prototype.setItem = function(key, value) {
+  if (this === localStorage && savedKey(String(key)) && switching) throw new Error("account_switch_in_progress");
+  original.set.call(this, key, value);
+  if (this === localStorage && savedKey(String(key)) && store) store.write(String(key), String(value));
+};
+Storage.prototype.removeItem = function(key) {
+  if (this === localStorage && savedKey(String(key)) && switching) throw new Error("account_switch_in_progress");
+  original.remove.call(this, key);
+  if (this === localStorage && store) store.write(String(key), null);
+};
+Storage.prototype.clear = function() {
+  if (this === localStorage && switching) throw new Error("account_switch_in_progress");
+  const keys = this === localStorage ? Object.keys(localStorage).filter(savedKey) : [];
+  original.clear.call(this);
+  if (store) keys.forEach(key => store.write(key, null));
+};
+
+export async function flushDeviceStorage() {
+  if (startupError) {
+    if (!store) store = new DeviceStore(await workspace(), recordDriver, mirror, changed);
+    await store.open(); startupError = false;
+  }
+  if (!store) throw new Error("device_storage_unavailable");
+  await store.flush();
+}
+export function bindAccount(userId: string | null, accessToken: string | null) {
+  const change = accountChanges.then(() => switchAccount(userId, accessToken));
+  accountChanges = change.catch(() => {});
+  return change;
+}
+async function switchAccount(userId: string | null, accessToken: string | null) {
+  const next = userId || "guest";
+  if (next !== "guest" && !/^[a-f0-9-]{36}$/i.test(next)) throw new Error("invalid_account");
+  if (activeSync) await activeSync.catch(() => {});
+  token = accessToken; tokenOwner = userId;
+  if (!store || store.workspace === next) { notify(); return false; }
+  switching = true;
+  try {
+    await store.flush();
+    // Stage the next workspace before touching the currently visible records.
+    const staged = new Map<string, string>();
+    const temporaryMirror = { getItem: (key: string) => staged.get(key) ?? null, setItem: (key: string, value: string) => { staged.set(key, value); }, removeItem: (key: string) => { staged.delete(key); }, key: (index: number) => [...staged.keys()][index], get length() { return staged.size; } };
+    const nextStore = new DeviceStore(next, recordDriver, temporaryMirror);
+    await nextStore.open();
+    const previous = Object.keys(localStorage).filter(savedKey).map(key => [key, mirror.getItem(key)!] as const);
+    try {
+      for (const [key] of previous) mirror.removeItem(key);
+      for (const [key, value] of staged) mirror.setItem(key, value);
+      await saveWorkspace(next);
+    } catch (error) {
+      for (const key of Object.keys(localStorage).filter(savedKey)) mirror.removeItem(key);
+      for (const [key, value] of previous) mirror.setItem(key, value);
+      throw error;
+    }
+    nextStore.attachMirror(mirror, changed); store = nextStore;
+    return true;
+  } finally { switching = false; notify(); }
+}
+export async function syncRecords(pull = true): Promise<number> {
+  if (activeSync) { await activeSync.catch(() => {}); return syncRecords(pull); }
+  if (switching || !token || tokenOwner !== store?.workspace || store?.workspace === "guest" || !navigator.onLine) return 0;
+  syncBusy = true; notify();
+  activeSync = store.sync(connectedCloud(), pull);
+  try {
+    const received = await activeSync;
+    if (received) window.dispatchEvent(new Event("storage"));
+    return received;
+  }
+  finally { syncBusy = false; activeSync = null; notify(); }
+}
+
+function openStorage() {
+  document.querySelector<HTMLDialogElement>("#device-records")?.remove();
+  const dialog = document.createElement("dialog"); dialog.id = "device-records";
+  dialog.setAttribute("aria-labelledby", "device-records-title");
+  dialog.innerHTML = `<form method="dialog"><button class="device-close" aria-label="${t("বন্ধ করুন", "Close")}">×</button></form><h2 id="device-records-title">${t("সেভ ও ব্যাকআপ", "Saving & backup")}</h2><p data-device-state role="status"></p><div class="device-buttons"><button data-sync>${t("অনলাইনে মিলিয়ে নিন", "Sync now")}</button><button data-export>${t("ব্যাকআপ নিন", "Export backup")}</button><label>${t("ব্যাকআপ ফিরিয়ে আনুন", "Restore backup")}<input data-import type="file" accept="application/json,.json"></label></div><p>${t("ব্যাকআপে আপনার খাতা, প্রোফাইল ও সেভ করা তথ্য থাকে। ফাইলটি নিরাপদে রাখুন।", "Backups contain your notebook, profile and saved records. Keep the file private.")}</p><a href="/account">${t("অ্যাকাউন্টে লগইন করুন", "Sign in to your account")}</a><div data-conflicts></div><p data-device-message role="status"></p>`;
+  document.body.append(dialog);
+  const state = dialog.querySelector<HTMLElement>("[data-device-state]")!;
+  const message = dialog.querySelector<HTMLElement>("[data-device-message]")!;
+  const render = () => {
+    state.textContent = startupError || store?.error ? t("ফোনে সেভ হয়নি। আবার চেষ্টা করুন।", "Could not save on this device. Please retry.")
+      : store?.pending.size ? t("ফোনে সেভ হচ্ছে…", "Saving on this device…")
+      : syncBusy ? t("অনলাইনে মেলানো হচ্ছে…", "Syncing…")
+      : !token ? t("এই ডিভাইসে সেভ আছে। অনলাইনে রাখতে লগইন করুন।", "Saved on this device. Sign in for account sync.")
+      : [...store.records.values()].some(row => row.dirty) ? t("এই ডিভাইসে সেভ আছে। অনলাইনে পাঠানো বাকি।", "Saved on this device. Upload pending.")
+      : t("এই ডিভাইসে সেভ আছে।", "Saved on this device.");
+    const conflicts = dialog.querySelector<HTMLElement>("[data-conflicts]")!; conflicts.replaceChildren();
+    for (const [key, remote] of store?.conflicts || []) {
+      const row = document.createElement("section"), title = document.createElement("p");
+      const name = key.startsWith("alusathi-farm-ledger-v1") ? t("খরচের খাতা", "Expense notebook")
+        : key === "alusathi-field-actions-v1" ? t("জমির কাজ ও ছবির নোট", "Fieldwork and photo notes")
+        : t("সেভ করা তথ্য", "Saved records");
+      title.textContent = `${name}: ${t("দুই ডিভাইসে আলাদা লেখা আছে। দুটোই রাখতে আগে ব্যাকআপ নিন।", "Different changes on two devices. Export a backup first to keep both copies.")}`; row.append(title);
+      for (const [label, action] of [[t("এই ফোনের লেখা রাখুন", "Keep this device's copy"), () => store.keepLocal(key, connectedCloud())], [t("অনলাইনের লেখা নিন", "Use online copy"), () => store.applyRemote(remote)]] as const) {
+        const button = document.createElement("button"); button.textContent = label;
+        button.onclick = () => void run(button, async () => { await action(); render(); }); row.append(button);
+      }
+      conflicts.append(row);
+    }
+  };
+  async function run(button: HTMLButtonElement | HTMLInputElement, action: () => Promise<void>) {
+    button.disabled = true; message.textContent = "";
+    try { await action(); }
+    catch { message.textContent = t("কাজটি হয়নি। ইন্টারনেট ও খালি জায়গা দেখে আবার চেষ্টা করুন।", "Could not finish. Check your connection and free space, then retry."); }
+    finally { button.disabled = false; render(); }
+  }
+  const sync = dialog.querySelector<HTMLButtonElement>("[data-sync]")!;
+  sync.onclick = () => void run(sync, async () => {
+    await flushDeviceStorage();
+    if (!token || !navigator.onLine) throw new Error("sign_in_and_connect");
+    const received = await syncRecords(); render();
+    if (received && !store.conflicts.size) {
+      message.textContent = t("তথ্য এসেছে। পাতা আবার খুলতে নিচে চাপুন।", "Records downloaded. Reload to show them.");
+      const reload = document.createElement("button"); reload.textContent = t("আবার খুলুন", "Reload"); reload.onclick = () => location.reload(); message.append(reload);
+    } else if (!store.conflicts.size) message.textContent = t("অনলাইনে মেলানো হয়েছে।", "Account records synced.");
+  });
+  const download = dialog.querySelector<HTMLButtonElement>("[data-export]")!;
+  download.onclick = () => void run(download, async () => {
+    await flushDeviceStorage(); const data = store.backup(), name = `AluSathi-${new Date().toISOString().slice(0, 10)}.json`;
+    parseBackup(data);
+    if (native) {
+      const file = await Filesystem.writeFile({ path: name, directory: Directory.Cache, encoding: Encoding.UTF8, data });
+      await Share.share({ title: "AluSathi backup", files: [file.uri] });
+    } else {
+      const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+      const link = document.createElement("a"); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  });
+  const upload = dialog.querySelector<HTMLInputElement>("[data-import]")!;
+  upload.onchange = () => void run(upload, async () => {
+    const file = upload.files?.[0]; if (!file) return;
+    if (file.size > 12 * 1024 * 1024) throw new Error("backup_too_large");
+    const records = parseBackup(await file.text());
+    if (!window.confirm(t("ব্যাকআপের একই খাতার লেখা বদলে যাবে। ফিরিয়ে আনবেন?", "Matching saved records will be replaced by this backup. Restore?"))) return;
+    await store.import(records); location.reload();
+  });
+  window.addEventListener("alusathi-device-status", render);
+  dialog.addEventListener("close", () => { window.removeEventListener("alusathi-device-status", render); dialog.remove(); }, { once: true });
+  render(); dialog.showModal();
+}
+document.addEventListener("click", event => {
+  if ((event.target as Element).closest("[data-device-store]")) { event.preventDefault(); void ready.then(openStorage); }
+});
+function savingNotice() {
+  let button = document.querySelector<HTMLButtonElement>("#device-save-notice");
+  if (!button) {
+    if (!document.body) return;
+    button = document.createElement("button"); button.id = "device-save-notice"; button.setAttribute("data-device-store", "");
+    button.setAttribute("role", "status"); document.body.append(button);
+  }
+  button.hidden = !startupError && !store?.error;
+  button.textContent = t("ফোনে সেভ হয়নি—আবার চেষ্টা করুন", "Device save failed—tap to retry");
+}
+window.addEventListener("alusathi-device-status", savingNotice);
+void ready.then(savingNotice);
+void ready.then(() => syncRecords(true)).catch(notify);
+window.addEventListener("online", () => void ready.then(() => syncRecords(true)).catch(notify));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) void flushDeviceStorage().catch(notify);
+  else void ready.then(() => syncRecords(true)).catch(notify);
+});
+if (native) {
+  void App.addListener("appStateChange", ({ isActive }) => {
+    if (!isActive) void flushDeviceStorage().catch(notify);
+    else void ready.then(() => syncRecords(true)).catch(notify);
+  });
+  void App.addListener("backButton", async ({ canGoBack }) => {
+    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+    if (dialog) { dialog.close(); return; }
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return;
+    }
+    const menu = document.querySelector<HTMLDetailsElement>("details[open]");
+    if (menu) { menu.open = false; return; }
+    const field = document.activeElement;
+    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) { field.blur(); return; }
+    await flushDeviceStorage().catch(notify);
+    if (canGoBack) history.back(); else await App.minimizeApp();
+  });
+}
+const viewport = window.visualViewport;
+let fullHeight = viewport?.height || innerHeight;
+viewport?.addEventListener("resize", () => {
+  const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement;
+  if (!typing) fullHeight = viewport.height;
+  document.documentElement.classList.toggle("keyboard-open", typing && fullHeight - viewport.height > 140);
+});
+document.addEventListener("focusout", () => document.documentElement.classList.remove("keyboard-open"));

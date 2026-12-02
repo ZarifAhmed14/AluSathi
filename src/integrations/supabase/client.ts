@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
+import { nativeAuth, nativeAccountRequest } from '@/mobile/native-auth';
 
 let accessToken: string | null = null;
 export function setAccessToken(token: string | null) { accessToken = token; }
@@ -8,6 +9,7 @@ export const supabase = createClient<Database>(import.meta.env.VITE_SUPABASE_URL
   accessToken: async () => accessToken,
 });
 export async function accountRequest(action: string, body: Record<string, unknown> = {}) {
+  if (nativeAuth) return nativeAccountRequest(action, body);
   const response = await fetch(`/api/auth/${action}`, {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', 'X-AluSathi-Request': '1' },

@@ -9,6 +9,12 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-mobile/
+*.jks
+*.keystore
+*.mobileprovision
+*.p12
+android/local.properties
 dist-ssr
 test-results/
 tmp/
@@ -37,3 +43,5 @@ tests/__pycache__/
 __pycache__/
 *.pyc
 
+
+.local-data/
