@@ -6,7 +6,7 @@ export default function PhotoFollowUp({ bn, nextCheck }: { bn: boolean; nextChec
   const t = (bangla: string, english: string) => bn ? bangla : english;
 
   return <details className="photo-follow-up">
-    <summary><MessageCircle size={17} aria-hidden="true" />{t("ছবির ফল নিয়ে প্রশ্ন", "Questions about this photo")}</summary>
+    <summary><MessageCircle size={17} aria-hidden="true" />{t("এই ছবি নিয়ে প্রশ্ন করুন", "Ask about this photo")}</summary>
     <div className="photo-follow-up-body">
       <div className="photo-follow-up-questions">
         <button type="button" aria-pressed={question === "check"} onClick={() => select("check")}>{t("এরপর কী দেখব?", "What should I check next?")}</button>

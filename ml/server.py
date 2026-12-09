@@ -210,15 +210,16 @@ async def tuber_inspection(request: Request, file: UploadFile = File(...)) -> di
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "Choose a photo up to 8 MB.")
-    try:
-        with Image.open(io.BytesIO(content)) as image:
-            if image.format not in ALLOWED_FORMATS or min(image.size) < 128 or max(image.size) > 8000:
-                raise HTTPException(400, "Choose a photo that opens, between 128 and 8,000 pixels wide and tall.")
-            image.verify()
-        with Image.open(io.BytesIO(content)) as image:
-            return await asyncio.to_thread(inspect_tubers, image)
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
-        raise HTTPException(400, "We could not safely open this photo. Please choose another photo.")
+    async with inference_slots:
+        try:
+            with Image.open(io.BytesIO(content)) as image:
+                if image.format not in ALLOWED_FORMATS or min(image.size) < 128 or max(image.size) > 8000:
+                    raise HTTPException(400, "Choose a photo that opens, between 128 and 8,000 pixels wide and tall.")
+                image.verify()
+            with Image.open(io.BytesIO(content)) as image:
+                return await asyncio.to_thread(inspect_tubers, image)
+        except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+            raise HTTPException(400, "We could not safely open this photo. Please choose another photo.")
 
 
 load_model()

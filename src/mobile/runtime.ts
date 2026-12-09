@@ -1,4 +1,4 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Preferences } from "@capacitor/preferences";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
@@ -7,6 +7,11 @@ import { DeviceStore, parseBackup, savedKey } from "./store";
 import { recordDriver } from "./drivers";
 import { cloudDriver } from "./cloud";
 import { nativeAuth, startAuthLinks } from "./native-auth";
+import { androidDevice, reminderTime, setReminder } from "./reminders";
+import { SecureStorage } from "@aparajita/capacitor-secure-storage";
+import { clearPendingScans } from "../lib/pending-scans";
+
+const privacy = registerPlugin<{ status(): Promise<{ enabled: boolean; available: boolean }>; setEnabled(value: { enabled: boolean }): Promise<void> }>("NotebookPrivacy");
 
 const native = Capacitor.isNativePlatform();
 export const isNativeApp = native;
@@ -198,7 +203,7 @@ function openStorage() {
   async function run(button: HTMLButtonElement | HTMLInputElement, action: () => Promise<void>) {
     button.disabled = true; message.textContent = "";
     try { await action(); }
-    catch { message.textContent = t("কাজটি হয়নি। ইন্টারনেট ও খালি জায়গা দেখে আবার চেষ্টা করুন।", "Could not finish. Check your connection and free space, then retry."); }
+    catch (error) { message.textContent = error instanceof Error && error.message === "phone_lock_required" ? t("আগে ফোনের সেটিংসে PIN বা পাসওয়ার্ড চালু করুন।", "Set a phone screen-lock PIN or password first.") : t("কাজটি হয়নি। অনুমতি, ইন্টারনেট ও খালি জায়গা দেখে আবার চেষ্টা করুন।", "Could not finish. Check permissions, your connection and free space, then retry."); }
     finally { button.disabled = false; render(); }
   }
   const sync = dialog.querySelector<HTMLButtonElement>("[data-sync]")!;
@@ -216,13 +221,56 @@ function openStorage() {
     await flushDeviceStorage(); const data = store.backup(), name = `AluSathi-${new Date().toISOString().slice(0, 10)}.json`;
     parseBackup(data);
     if (native) {
-      const file = await Filesystem.writeFile({ path: name, directory: Directory.Cache, encoding: Encoding.UTF8, data });
+      const file = await Filesystem.writeFile({ path: `backups/${name}`, directory: Directory.Cache, encoding: Encoding.UTF8, recursive: true, data });
       await Share.share({ title: "AluSathi backup", files: [file.uri] });
     } else {
       const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
       const link = document.createElement("a"); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   });
+  const remove = document.createElement("button"); remove.textContent = t("এই ফোন থেকে খাতা সরান", "Remove notebook from this device");
+  dialog.querySelector(".device-buttons")!.append(remove);
+  remove.onclick = () => void run(remove, async () => {
+    if (!confirm(t("এই ফোনের খাতা মুছে যাবে এবং লগআউট হবে। অনলাইনের তথ্য মুছবে না। সেভ না হওয়া কাজ হারাতে পারেন। আগে ব্যাকআপ নিন। এগোবেন?", "Remove this device's notebook and sign out? Online records remain. Unsynced work may be lost. Export a backup first."))) return;
+    if (activeSync) await activeSync.catch(() => {});
+    switching = true;
+    try {
+      await store.flush();
+      if (nativeAuth) {
+        await nativeAuth.auth.stopAutoRefresh();
+        await SecureStorage.removeItem("alusathi-native-auth-v1");
+        await SecureStorage.removeItem("alusathi-native-auth-v1-code-verifier");
+      } else {
+        const { accountRequest } = await import("../integrations/supabase/client");
+        await accountRequest("signout", { access_token: token });
+      }
+      await clearPendingScans(store.workspace);
+      await recordDriver.remove(store.workspace);
+      if (androidDevice) await setReminder(null);
+      for (const key of Object.keys(localStorage).filter(savedKey)) mirror.removeItem(key);
+      token = null; tokenOwner = null; await saveWorkspace("guest"); location.replace("/auth");
+    } finally { switching = false; }
+  });
+  if (androidDevice) {
+    const lock = document.createElement("button"); lock.textContent = t("খাতার লক দেখুন", "Notebook lock");
+    dialog.querySelector(".device-buttons")!.append(lock);
+    lock.onclick = () => void run(lock, async () => {
+      const status = await privacy.status();
+      if (!status.available) throw new Error("phone_lock_required");
+      await privacy.setEnabled({ enabled: !status.enabled });
+      lock.textContent = !status.enabled ? t("খাতার লক বন্ধ করুন", "Disable notebook lock") : t("খাতার লক চালু করুন", "Enable notebook lock");
+      message.textContent = !status.enabled ? t("খাতার লক চালু হয়েছে।", "Notebook lock enabled.") : t("খাতার লক বন্ধ হয়েছে।", "Notebook lock disabled.");
+    });
+    void privacy.status().then(status => { lock.textContent = status.enabled ? t("খাতার লক বন্ধ করুন", "Disable notebook lock") : t("খাতার লক চালু করুন", "Enable notebook lock"); }).catch(() => {});
+    const label = document.createElement("label"); label.textContent = t("প্রতিদিন কাজের মনে করানো", "Daily task reminder");
+    const time = document.createElement("input"); time.type = "time"; time.value = "08:00"; label.append(time);
+    const save = document.createElement("button"); save.textContent = t("মনে করানো চালু করুন", "Set reminder");
+    const stop = document.createElement("button"); stop.textContent = t("মনে করানো বন্ধ করুন", "Turn off reminder");
+    dialog.querySelector(".device-buttons")!.append(label, save, stop);
+    void reminderTime().then(value => { if (value) time.value = value; }).catch(() => {});
+    save.onclick = () => void run(save, async () => { await setReminder(time.value); message.textContent = t("প্রতিদিন এই সময়ের কাছাকাছি মনে করানো হবে।", "A reminder is set for around this time each day."); });
+    stop.onclick = () => void run(stop, async () => { await setReminder(null); message.textContent = t("মনে করানো বন্ধ হয়েছে।", "Reminder turned off."); });
+  }
   const upload = dialog.querySelector<HTMLInputElement>("[data-import]")!;
   upload.onchange = () => void run(upload, async () => {
     const file = upload.files?.[0]; if (!file) return;

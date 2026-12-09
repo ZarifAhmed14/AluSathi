@@ -41,7 +41,7 @@ async function toggleLanguage(page) {
         await scanner.getByText('Explore examples or add a photo').waitFor();
       }
       await scanner.getByRole('button', { name: /Enable scanner|স্ক্যানার চালু করুন/ }).click();
-      const input = scanner.locator('input[type=file]');
+      const input = scanner.locator('input[type=file]:not([capture])');
       const button = scanner.getByRole('button', { name: /ছবি পরীক্ষা করুন|Check photo/ });
       if (await scanner.locator('input[type=checkbox]').count()) throw new Error('Scanner must not require an opt-in checkbox');
 

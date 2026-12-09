@@ -1,0 +1,37 @@
+AluSathi potato-presence recognition refresh
+
+The existing MobileNetV3 feature extractor is retained. Its final binary
+classifier is refitted on attributed public photographs; image preparation
+includes EXIF normalization, resizing and duplicate filtering.
+
+Sources:
+
+Samiul Islam Saif, Mst. Fahmida Tasnim Saba and M Shamim Kaiser:
+Multi-view RGB image dataset of four potato varieties, CC BY 4.0.
+https://data.mendeley.com/datasets/rgn2d2jb7f/1
+
+Samiul Islam and Tanzila Afrin: PotatoCare, CC BY 4.0.
+https://data.mendeley.com/datasets/7vm7xskfg4/2
+Downloaded through the attributed Project-AgML reformatted mirror:
+https://huggingface.co/datasets/Project-AgML/potato_disease_classification
+
+Md Jobayer Ahmed, Ratu Saha, Arpon Kishore Dutta and Mayen Uddin Mojumdar:
+BanglaVeg vegetable recognition dataset, CC BY 4.0.
+https://data.mendeley.com/datasets/b9rvg4f2st/4
+Downloaded through the attributed Project-AgML mirror:
+https://huggingface.co/datasets/Project-AgML/vegetable_classification_bangladesh
+
+Mihai Oltean: Fruits-360, copyright 2017-, CC BY-SA 4.0.
+https://github.com/fruits-360/fruits-360-100x100
+Revision: bed1c24ee70de1569272de3882fbde88211c08b5
+
+Licences:
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by-sa/4.0/
+
+The newly fitted classifier-head weights are distributed under CC BY-SA 4.0.
+This notice does not change licences for the rest of the application or the
+existing feature extractor. Raw source photographs are not shipped in the app.
+
+This model checks potato presence. It does not diagnose a disease or establish
+food safety. Dataset image counts are not counts of independent physical tubers.

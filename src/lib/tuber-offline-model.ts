@@ -1,6 +1,7 @@
 import * as ort from "onnxruntime-web/wasm";
+import { decodePotatoPhoto, SCAN_MODEL_VERSIONS } from "@/lib/photo-check";
 
-const MODEL_URL = "/models/alusathi_tuber_binary.onnx";
+const MODEL_URL = `/models/alusathi_tuber_binary.onnx?v=${SCAN_MODEL_VERSIONS.condition}`;
 const DECISION_THRESHOLD = 0.41;
 const UNCERTAINTY_BAND = 0.1;
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
@@ -23,11 +24,7 @@ function getSession() {
 }
 
 async function imageTensor(file: File) {
-  const bitmap = await createImageBitmap(file);
-  if (Math.min(bitmap.width, bitmap.height) < 128 || Math.max(bitmap.width, bitmap.height) > 8000) {
-    bitmap.close();
-    throw new Error("Use an image between 128 and 8,000 pixels.");
-  }
+  const bitmap = await decodePotatoPhoto(file);
   const canvas = document.createElement("canvas");
   canvas.width = 224;
   canvas.height = 224;

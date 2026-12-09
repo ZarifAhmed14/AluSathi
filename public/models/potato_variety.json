@@ -1,0 +1,14 @@
+{
+  "model": "potato_variety.onnx",
+  "classes": [
+    "asterix",
+    "diamant",
+    "lal_pakri"
+  ],
+  "knownThreshold": 0.5,
+  "classThreshold": 0.85,
+  "pendingClasses": [
+    "hagrai"
+  ],
+  "field_validated": false
+}

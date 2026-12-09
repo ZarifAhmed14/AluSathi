@@ -13,7 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from ml.auth import KEY, ORIGINS, URL, call, guard
+from ml.auth import KEY, ORIGINS, URL, guard, refresh_session
 
 router = APIRouter(prefix="/marketplace")
 
@@ -53,7 +53,7 @@ async def current_user(request: Request) -> tuple[dict[str, Any], str]:
     refresh = request.cookies.get("alusathi_refresh")
     if not refresh:
         raise HTTPException(401, "Sign in to continue")
-    session = await asyncio.to_thread(call, "token?grant_type=refresh_token", {"refresh_token": refresh})
+    session = await refresh_session(refresh)
     user, token = session.get("user"), session.get("access_token")
     if not isinstance(user, dict) or not isinstance(token, str):
         raise HTTPException(401, "Sign in to continue")

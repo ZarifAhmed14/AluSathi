@@ -1,7 +1,8 @@
+import { flushDeviceStorage } from "@/mobile/runtime";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Camera, Check, MapPin, Package, Plus, Phone, Sprout, UserRound } from "lucide-react";
+import { Camera, Check, CircleHelp, MapPin, Package, Plus, Phone, Sprout, UserRound } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { DISTRICT_NAMES } from "@/lib/district-names";
 import { FARMER_LOCATIONS } from "@/data/farmer-locations";
@@ -10,15 +11,18 @@ import { marketEvent, ownLots, phoneLink, photoSource, readObject, record, profi
 import { seasonDay } from "@/lib/crop-advice";
 import { notebookToday, validDay } from "@/lib/notebook";
 import "@/farmer-profile.css";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 
 const key = "alusathi-farmer-profile-v1";
-type Profile = { photo?: string; name?: string; district?: string; upazila?: string; village?: string; phone?: string; whatsapp?: string; land?: string; landUnit?: string; variety?: string; tenure?: string; preferredLanguage?: string; contactSharingEnabled?: boolean };
+type Profile = { photo?: string; name?: string; district?: string; upazila?: string; village?: string; phone?: string; whatsapp?: string; land?: string; landUnit?: string; variety?: string; tenure?: string; preferredLanguage?: string; contactSharingEnabled?: boolean; minimumNetPrice?: string; paymentTiming?: string };
 function readProfile(): Profile {
   try {
     const value=JSON.parse(localStorage.getItem(key) || "{}");
     if(!value||typeof value!=="object"||Array.isArray(value))return {};
     for(const field of ["name","district","upazila","village","phone","whatsapp","land","landUnit","variety","tenure","preferredLanguage"])if(typeof value[field]!=="string")delete value[field];
     if(typeof value.contactSharingEnabled!=="boolean")delete value.contactSharingEnabled;
+    if(typeof value.minimumNetPrice!=="string" || !/^\d+(?:\.\d{1,2})?$/.test(value.minimumNetPrice) || Number(value.minimumNetPrice)<=0 || Number(value.minimumNetPrice)>500)delete value.minimumNetPrice;
+    if(!["on_collection","within_2_days"].includes(value.paymentTiming))delete value.paymentTiming;
     value.photo = photoSource(value.photo);
     return value;
   } catch { return {}; }
@@ -75,14 +79,18 @@ export default function FarmerProfile() {
     } catch { if(request!==photoRequest.current) return;setFailed(true); setStatus(text("ছবিটি নেওয়া যায়নি। ৫০ MB-এর মধ্যে একটি বৈধ JPG, PNG বা WebP ছবি দিন।", "We could not open this photo. Choose a JPG, PNG or WebP photo under 50 MB.")); }
     finally { if(request===photoRequest.current) setBusy(false); }
   }
-  function save(event: FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(busy) return;
     const form = new FormData(event.currentTarget);
     const next = Object.fromEntries(["name", "district", "upazila", "village", "phone", "whatsapp", "land", "landUnit", "variety"].map(field => [field, String(form.get(field) || "").trim().slice(0, field === "phone" || field === "whatsapp" ? 25 : 100)])) as Profile;
     next.photo = photoSource(profile.photo);
     next.contactSharingEnabled = form.get("contactSharingEnabled") === "on";
+    next.minimumNetPrice = String(form.get("minimumNetPrice") || "").trim().replace(/[০-৯]/g,d=>String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+    next.paymentTiming = String(form.get("paymentTiming") || "");
     setFailed(true);
+    if(next.minimumNetPrice && (!/^\d+(?:\.\d{1,2})?$/.test(next.minimumNetPrice) || Number(next.minimumNetPrice)<=0 || Number(next.minimumNetPrice)>500)){setStatus(text("ন্যূনতম দাম ০-এর বেশি ও ৫০০ টাকার মধ্যে দিন।", "Enter a minimum net price above 0 and up to 500 taka."));return;}
+    if(next.paymentTiming && !["on_collection","within_2_days"].includes(next.paymentTiming)){setStatus(text("তালিকা থেকে টাকা পাওয়ার সময় বাছুন।", "Choose a listed payment timing."));return;}
     if(next.district&&!Object.prototype.hasOwnProperty.call(FARMER_LOCATIONS,next.district)){setStatus(text("তালিকা থেকে জেলা বাছুন।", "Choose a listed district."));return;}
     if(next.upazila && !FARMER_LOCATIONS[next.district || ""]?.upazilas.some(place => place.en === next.upazila)){setStatus(text("নির্বাচিত জেলার উপজেলা বাছুন।", "Choose an upazila in the selected district."));return;}
     for(const field of ["phone","whatsapp"] as const){
@@ -94,7 +102,7 @@ export default function FarmerProfile() {
     if(next.land)next.land=next.land.replace(/[০-৯]/g,d=>String("০১২৩৪৫৬৭৮৯".indexOf(d)));
     const land = next.land ? Number(next.land) : null;
     if (land !== null && (!/^\d+(?:\.\d+)?$/.test(next.land!) || !Number.isFinite(land) || land <= 0 || land > 100000 || !["decimal","acre","bigha","hectare"].includes(next.landUnit||""))) { setStatus(text("জমির পরিমাণ ঠিক করে দিন।", "Please check the land size.")); return; }
-    try { const saved = {...readProfile(), ...next}; localStorage.setItem(key, JSON.stringify(saved)); window.dispatchEvent(new Event(PROFILE_CHANGED)); setProfile(saved); setFailed(false); setStatus(text("প্রোফাইল সেভ হয়েছে।", "Profile saved.")); }
+    try { const saved = {...readProfile(), ...next}; localStorage.setItem(key, JSON.stringify(saved)); await flushDeviceStorage(); window.dispatchEvent(new Event(PROFILE_CHANGED)); setProfile(saved); setFailed(false); setStatus(text("প্রোফাইল সেভ হয়েছে।", "Profile saved.")); }
     catch { setStatus(text("সেভ হয়নি। ব্রাউজারে জায়গা খালি করে আবার চেষ্টা করুন।", "Could not save. Free some space in this browser and try again.")); }
   }
   const plantingDays = seasonDay(localStorage.getItem("alusathi-planting-date") || "");
@@ -111,10 +119,14 @@ export default function FarmerProfile() {
     <label className={labelClass}>{text("ফোন", "Phone")}<input name="phone" type="tel" autoComplete="tel" maxLength={25} value={profile.phone || ""} onChange={e => setProfile({ ...profile, phone: e.target.value })} /></label>
     <label className={labelClass}>WhatsApp<input name="whatsapp" type="tel" maxLength={25} value={profile.whatsapp || ""} onChange={e => setProfile({ ...profile, whatsapp: e.target.value })} /></label>
     </div><label className="profile-sharing"><input name="contactSharingEnabled" type="checkbox" checked={Boolean(profile.contactSharingEnabled)} onChange={e => setProfile({ ...profile, contactSharingEnabled: e.target.checked })} /><span>{text("আলুর লটের সঙ্গে আমার ফোন ও WhatsApp দেখান", "Show my phone and WhatsApp with my potato lots")}<small>{text("ক্রেতা সরাসরি কথা বলবেন। কেনাবেচা আলুসাথীর বাইরে হবে।", "Buyers contact you directly. Buying and selling happen outside AluSathi.")}</small></span></label></fieldset>
-    <fieldset><legend><Sprout size={21}/>{text("জমির তথ্য", "Field details")}</legend>{plantingDays !== null && <p>{text("চাষের সময়", "Crop age")} · {number(plantingDays)} {text("দিন", "days")}</p>}<div className="profile-fields">
+    <fieldset><legend><Sprout size={21}/>{text("জমির তথ্য", "Field details")}</legend>{plantingDays !== null && <p>{text("চাষের সময়", "Crop age")} · {number(plantingDays)} {text("দিন", "days")} <Popover><PopoverTrigger asChild><button className="crop-age-help" type="button" aria-label={text("চাষের সময় সম্পর্কে", "About crop age")} title={text("ডেমোর সুবিধার্থে এটি ব্যবহার করা হয়েছে।", "This crop age is used for the demonstration.")}><CircleHelp size={13} aria-hidden="true" /></button></PopoverTrigger><PopoverContent className="text-sm" side="top">{text("ডেমোর সুবিধার্থে এটি ব্যবহার করা হয়েছে।", "This crop age is used for the demonstration.")}</PopoverContent></Popover></p>}<div className="profile-fields">
     <label className={labelClass}>{text("চাষের জমি", "Land size")}<input name="land" inputMode="decimal" maxLength={12} value={profile.land || ""} onChange={e => setProfile({ ...profile, land: e.target.value })} /></label>
     <label className={labelClass}>{text("জমির একক", "Land unit")}<select name="landUnit" value={profile.landUnit || "decimal"} onChange={e => setProfile({ ...profile, landUnit: e.target.value })}><option value="decimal">{text("শতক", "shatak (1/100 acre)")}</option><option value="acre">{text("একর", "acre")}</option><option value="bigha">{text("বিঘা", "bigha")}</option><option value="hectare">{text("হেক্টর", "hectare")}</option></select></label>
     <label className={labelClass}>{text("আলুর জাত", "Potato variety")}<input name="variety" maxLength={60} value={profile.variety || ""} onChange={e=>setProfile({...profile,variety:e.target.value})}/></label>
+    </div></fieldset>
+    <fieldset><legend><Package size={21}/>{text("বিক্রির পছন্দ", "Selling preferences")}</legend><p>{text("আপনার সাধারণ পছন্দ সেভ করুন। আলু নেওয়ার শেষ তারিখ প্রতিটি লটের জন্য আলাদা হবে।", "Save your usual preferences. The latest collection date belongs to each lot.")}</p><div className="profile-fields">
+    <label className={labelClass}>{text("খরচ বাদে ন্যূনতম দাম (টাকা/কেজি)", "Minimum after selling costs (৳/kg)")}<input name="minimumNetPrice" inputMode="decimal" maxLength={6} value={profile.minimumNetPrice || ""} onChange={e=>setProfile({...profile,minimumNetPrice:e.target.value})}/></label>
+    <label className={labelClass}>{text("কখন টাকা পেতে চান?", "Latest payment")}<select name="paymentTiming" value={profile.paymentTiming || ""} onChange={e=>setProfile({...profile,paymentTiming:e.target.value})}><option value="">{text("সময় নির্বাচন করুন", "Choose payment timing")}</option><option value="on_collection">{text("আলু নেওয়ার সময়", "On collection")}</option><option value="within_2_days">{text("আলু নেওয়ার ২ দিনের মধ্যে", "Within 2 days of collection")}</option></select></label>
     </div></fieldset>
     <div className="farmer-profile-actions"><button className="secondary-main" type="button" disabled={busy} onClick={()=>{setProfile(readProfile());setStatus("");}}>{text("বাতিল করুন", "Cancel")}</button><button className="main-button" type="submit" disabled={busy}><Check size={18}/>{text("সেভ করুন", "Save profile")}</button></div>{status && <p role={failed?"alert":"status"} className="farmer-profile-status">{status}</p>}
   </form></div>

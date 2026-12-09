@@ -26,7 +26,7 @@ function validate(value, id) {
     photos: value.photos.map(p => ({ src: p.src })), updatedAt: new Date().toISOString(), sample: false };
 }
 
-export function createPublicListings(file) {
+export function createPublicListings(file, { onPublish = () => {} } = {}) {
   mkdirSync(dirname(resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS public_listings (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS public_listings_owner ON public_listings(owner_hash);');
@@ -81,12 +81,15 @@ export function createPublicListings(file) {
     try {
       const chunks=[]; let bytes=0;
       for await (const chunk of request) { bytes+=chunk.length; if (bytes>4_300_000) return send(413,{error:'too_large'}); chunks.push(chunk); }
-      const lot = validate(JSON.parse(Buffer.concat(chunks).toString()), id);
+      const input = JSON.parse(Buffer.concat(chunks).toString());
+      const lot = validate(input, id);
       const previous = read.get(id);
       lot.createdAt = previous ? JSON.parse(previous.payload).createdAt || JSON.parse(previous.payload).updatedAt : lot.updatedAt;
       if (!previous && (count.get(owner).total >= 100 || db.prepare("SELECT count(*) AS total FROM public_listings").get().total >= 2000)) return send(429,{error:'limit'});
       const result = write.run(id, owner, JSON.stringify(lot), lot.updatedAt);
       if (!result.changes) return send(404,{error:'not_found'});
+      // The worker's scan repairs an enqueue failure without failing an already-committed listing.
+      try { onPublish(lot, input.agentPreferences); } catch { /* The durable listing remains discoverable by the worker. */ }
       return send(200,{id,updatedAt:lot.updatedAt});
     } catch (error) { return send(error.message === 'invalid' || error instanceof SyntaxError ? 400 : 503,{error:error.message === 'invalid' || error instanceof SyntaxError ? 'invalid' : 'unavailable'}); }
   };

@@ -4,7 +4,7 @@
 .notebook-heading>div>p:first-child { display:flex; gap:8px; align-items:center; color:var(--home-green); font-size:15px; font-weight:600; }
 .farm-notebook h1 { font-size:clamp(28px,3vw,34px); font-weight:700; line-height:1.4; margin:5px 0 7px; }
 .notebook-heading p { font-size:18px; line-height:1.7; color:var(--home-muted); }
-.notebook-add { display:flex; gap:10px; }
+.notebook-add { display:flex; flex-wrap:wrap; gap:10px; min-width:0; }
 .notebook-calculator { max-width:640px; border-radius:22px; padding:30px; background:var(--home-sky,#f5faf9); color:var(--home-ink,#123c30); max-height:90vh; overflow-y:auto; font-size:17px; line-height:1.65; }
 .notebook-calculator h2 { display:flex; gap:10px; align-items:center; font-size:25px; line-height:1.4; padding-right:20px; }
 .notebook-calculator form>p { margin-block:16px; }
@@ -133,3 +133,9 @@
 
 .farm-notebook .notebook-show-more { display:flex; width:fit-content; margin:20px auto; min-height:44px; padding:10px 22px; border:1px solid #b4cec0; border-radius:999px; background:white; color:#174b37; font:inherit; font-weight:700; }
 .notebook-show-more:focus-visible { outline:3px solid #a68838; outline-offset:3px; }
+
+.notebook-header-controls { display:grid; justify-items:end; gap:12px; }
+.notebook-header-controls .notebook-work-filter { font-size:14px; }
+.notebook-header-controls .notebook-work-filter select { font-size:16px; min-height:48px; max-width:100%; }
+.farm-notebook .notebook-expense-add { background:var(--home-green); color:white; }
+@media (max-width:700px) { .notebook-header-controls { justify-items:start; width:100%; } }

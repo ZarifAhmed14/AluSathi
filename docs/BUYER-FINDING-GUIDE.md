@@ -137,6 +137,10 @@ joining or automatic message sending. Joining a WhatsApp group can make a
 farmer's phone number visible to other members; the section explains this before
 the farmer opens the invitation.
 
+The mobile app also shows both discovery sections before publishing a lot under
+**আরও → বাজারে দিন**. This lets a farmer find groups while hosted mobile publishing
+is not connected. Group links open through the operating system outside AluSathi.
+
 Posting once on the website does not automatically advertise the potatoes on
 WhatsApp. The farmer must publish their message in the group as a separate step.
 That is the practical action that reaches people who are not browsing AluSathi.

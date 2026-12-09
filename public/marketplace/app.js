@@ -3,7 +3,7 @@ import { ready } from "/mobile-runtime.js";
 import { mountRetailPrices } from "./retail-prices.mjs";
 import { projectFooter } from "../project-footer.mjs";
 import { parsePotatoRequest, startPotatoVoice } from "./buyer-search.mjs";
-import { initialData, catalogueListings, estimateOffer, availableKg, storageBreakEven, todayPlus , refreshShowcaseLots } from "./market.mjs";
+import { initialData, catalogueListings, estimateOffer, availableKg, storageBreakEven, todayPlus , refreshShowcaseLots, completeDemoListing } from "./market.mjs";
 import { offerSummary, offerTerms, passportDocument, passportText } from "./lot-tools.mjs";
 import { potatoDetailsForm, readPotatoDraft, potatoDraftKey } from "./potato-details.mjs";
 import { mountTransport, disposeTransport } from "./transport.mjs";
@@ -14,7 +14,7 @@ import { notebook, mountNotebook } from "./buyer-personal.mjs";
 import { buyerExamples } from "./buyer-examples.mjs";
 import { renderBuyerProfile as renderBuyerAccount, mountBuyerProfile, profileAvatar, mountProfileAvatars } from "./buyer-profile.mjs";
 import { workspace, mountWorkspace, keepContact, enquiryQuestions } from "./buyer-workspace.mjs";
-import { openBudget, routeExpenses, presetTruckCapacityKg } from "./buyer-budget.mjs";
+import { openBudget, routeExpenses, presetTruckCapacityKg, calculateBudget, expenseFields, budgetNumber } from "./buyer-budget.mjs";
 
 await ready;
 
@@ -58,6 +58,7 @@ const districts = [...Object.keys(districtPlaces), "Other"];
 const districtNamesBn = Object.fromEntries(Object.entries(districtPlaces).map(([name, place]) => [name, place.bn]));
 districtNamesBn.Other = "অন্য জেলা";
 const iconPaths = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-8H9v8H4a1 1 0 0 1-1-1Z"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   camera: '<path d="M14 4h-4L8 7H3v13h18V7h-5l-2-3Z"/><circle cx="12" cy="13" r="3"/>',
@@ -88,8 +89,13 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storeKey));
     if (saved && ["listings", "offers", "deals", "quotes"].every(key => Array.isArray(saved[key]))) {
+      const completed = refreshShowcaseLots(saved.listings).map(completeDemoListing);
+      if (JSON.stringify(completed) !== JSON.stringify(saved.listings)) {
+        saved.listings = completed;
+        try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch { /* Keep completed details usable if storage is full. */ }
+      }
       const examples = initialData();
-      saved.listings = [...refreshShowcaseLots(saved.listings.filter(lot => !lot.sample)), ...examples.listings];
+      saved.listings = [...saved.listings.filter(lot => !lot.sample), ...examples.listings];
       saved.offers = [...saved.offers.filter(offer => !offer.sample), ...examples.offers];
       saved.deals = saved.deals.filter(deal => !deal.sample);
       saved.quotes = saved.quotes.filter(quote => !quote.sample);
@@ -149,6 +155,7 @@ let buyerCataloguePage = 1;
 let buyerCatalogueDistrict = "";
 let buyerCatalogueVariety = "";
 let buyerCatalogueQuantity = 0;
+let buyerCatalogueMaxPrice = 0;
 let publicSort = "";
 let catalogueSelection = [];
 let detailLotId = "";
@@ -298,7 +305,11 @@ function potatoCondition(lot) {
 }
 function lotNotes(lot) { return language === "bn" && lot.notesBn ? lot.notesBn : lot.notes; }
 function lotPackaging(lot) { return language === "bn" && lot.packagingBn ? lot.packagingBn : lot.packaging; }
-function lotFarmer(lot) { return language === "bn" && lot.farmerNameBn ? lot.farmerNameBn : lot.farmerName || lot.farmer?.name || lot.ownerName || t("আলুচাষি", "Potato farmer"); }
+function lotFarmer(lot) {
+  const name = lot.farmerName || lot.farmer?.name || lot.ownerName || "";
+  if (["zarif ahmed", "জারিফ আহমেদ"].includes(String(name).trim().toLowerCase())) return t("আবদুল মজিদ", "Abdul Majid");
+  return language === "bn" && lot.farmerNameBn ? lot.farmerNameBn : name || t("আলুচাষি", "Potato farmer");
+}
 function contactLabel() { return t("কৃষকের সাথে যোগাযোগ করুন", "Contact farmer"); }
 function photoOrArtwork(lot, className = "lot-photo") {
   const photo = photoSrc(lot.photo);
@@ -313,17 +324,18 @@ function navButton(label, key, symbol) {
 function renderShell(content) {
   const farmerNav = [["/farmer", t("আজকের কাজ", "Today's tasks"), "leaf"], ["/farmer#photos", t("ছবি", "Photos"), "bag"], ["/selling-preparation", t("বিক্রির আগে", "Before selling"), "truck"], ["/farmer#diary", t("খাতা", "Khata"), "clock"]].map(([href, label, symbol]) => `<a class="nav-link ${href === "/selling-preparation" ? "active" : ""}" href="${href}" ${href === "/selling-preparation" ? 'aria-current="page"' : ""}>${icon(symbol, 18)}<span>${label}</span></a>`).join("");
   const buyerNav = [navButton(t("আলু খুঁজুন", "Find potatoes"), "home", "bag"), navButton(t("বাজারের খবর", "Market Insights"), "buyer-plan", "scale"), navButton(t("খাতা","Notebook"),"notebook","clock"), navButton(t("গাড়ির জন্য যোগাযোগ","Find transport contacts"),"transport","truck")].join("");
+  const buyerMobileNav = [navButton(t("আলু খুঁজুন", "Potatoes"), "home", "bag"), navButton(t("বাজারদর", "Prices"), "buyer-plan", "scale"), navButton(t("খাতা", "Notebook"), "notebook", "clock"), navButton(t("গাড়ি", "Transport"), "transport", "truck")].join("");
   app.innerHTML = `
     <div class="site-wrap ${role}-portal">
       <header class="topbar">
         <button class="brand" data-view="home" aria-label="AluSathi marketplace home"><span class="brand-mark">${icon("leaf", 23)}</span><span><strong>আলুসাথী<span class="brand-dot">.</span></strong><small>${role === "farmer" ? t("কৃষকের পাতা", "Farmer page") : t("ক্রেতার পাতা", "Buyer page")}</small></span></button>
         <nav class="desktop-nav" aria-label="${t("প্রধান মেনু", "Main navigation")}">${role === "farmer" ? farmerNav : buyerNav}</nav>
-        ${role === "buyer" ? `<div class="header-actions"><button type="button" class="buyer-profile-trigger" data-action="open-profile" aria-label="${t('প্রোফাইল খুলুন','Open profile')}">${icon('user',18)}<span>${t('প্রোফাইল','Profile')}</span></button><details class="buyer-more"><summary>${icon('menu',18)}${t('আরও','More')}</summary><div><button type="button" data-action="profile-page">${t('প্রোফাইল','Profile')}</button><button type="button" data-action="language">${language==='bn'?'English':'বাংলা'}</button><button type="button" data-action="logout">${t('মূল পাতায় ফিরুন','Go to home')}</button></div></details></div>` : `<div class="header-actions"><button class="account-name" data-action="open-profile" aria-label="${t("প্রোফাইল খুলুন", "Open profile")}">${h(role === "farmer" ? (farmerProfile.name || t("কৃষক", "Farmer")) : (buyerProfile.contactPerson || buyerProfile.businessName || t("ক্রেতা", "Buyer")))}</button><button class="language-btn" data-action="language" aria-label="Change language">${language === "bn" ? "EN" : "বাংলা"}</button><button class="mode-button" data-action="logout">${icon("arrow", 15)}${role === "farmer" ? t("মূল পাতায় ফিরুন", "Go to home") : t("বের হন", "Sign out")}</button></div>`}
+        ${role === "buyer" ? `<div class="header-actions"><a class="home-return-link" href="/" aria-label="${t('মূল পাতায় ফিরুন','Back to home')}">${icon('home',17)}<span class="home-return-text">${t('মূল পাতায় ফিরুন','Back to home')}</span></a><button type="button" class="buyer-profile-trigger" data-action="open-profile" aria-label="${t('প্রোফাইল খুলুন','Open profile')}">${icon('user',18)}<span>${t('ক্রেতা','Buyer')}</span></button><details class="buyer-more"><summary>${icon('menu',18)}${t('আরও','More')}</summary><div><button type="button" data-device-store>${t("সেভ ও ব্যাকআপ","Saving & backup")}</button><button type="button" data-action="profile-page">${t('প্রোফাইল','Profile')}</button><button type="button" data-action="language">${language==='bn'?'English':'বাংলা'}</button><button type="button" data-action="logout">${t('মূল পাতায় ফিরুন','Go to home')}</button></div></details></div>` : `<div class="header-actions"><button class="account-name" data-action="open-profile" aria-label="${t("প্রোফাইল খুলুন", "Open profile")}">${h(role === "farmer" ? t("কৃষক", "Farmer") : t("ক্রেতা", "Buyer"))}</button><button class="language-btn" data-action="language" aria-label="Change language">${language === "bn" ? "EN" : "বাংলা"}</button><a class="home-return-link" href="/" aria-label="${t("মূল পাতায় ফিরুন", "Back to home")}">${icon("home",17)}<span class="home-return-text">${t("মূল পাতায় ফিরুন", "Back to home")}</span></a></div>`}
       </header>
       ${notice ? `<div class="notice" role="status">${h(notice)}<button data-action="dismiss" aria-label="Close message">×</button></div>` : ""}
       <main id="main">${role === "farmer" ? `<div class="page-shell farmer-market-tools"><a href="/selling-preparation">← ${t("বিক্রির আগে", "Before selling")}</a>${["passport","list"].includes(view) ? "" : `<details><summary>${t("বিক্রির আরও সরঞ্জাম", "More selling tools")}</summary><div>${[navButton(t("আমার আলু", "My potatoes"), "home", "bag"), navButton(t("আলু যোগ করুন", "Add potatoes"), "list", "bag"), navButton(t("গাড়ি", "Transport"), "transport", "truck")].join("")}</div></details>`}</div>` : ""}${content}</main>
       ${projectFooter(t)}
-      <nav class="mobile-nav" aria-label="${t("মোবাইল মেনু", "Mobile menu")}">${role === "farmer" ? farmerNav : buyerNav}</nav>
+      <nav class="mobile-nav" aria-label="${t("মোবাইল মেনু", "Mobile menu")}">${role === "farmer" ? farmerNav : buyerMobileNav}</nav>
       ${reviewOfferId && SALES_FEATURE_ENABLED ? renderReview() : ""}${detailLotId ? renderBuyerLotDialog() : ""}${contactLotId ? renderFarmerContactDialog() : ""}${profileOpen ? renderProfileDrawer() : ""}
     </div>`;
   document.documentElement.lang = language;
@@ -383,7 +395,8 @@ function renderBuyerHome() {
   const lots = visibleListings().filter(lot => availableKg(lot, data.deals) > 0);
   const filtered = lots.filter(lot => (!buyerCatalogueDistrict || lot.district === buyerCatalogueDistrict)
     && (!buyerCatalogueVariety || lot.variety === buyerCatalogueVariety)
-    && (!buyerCatalogueQuantity || availableKg(lot, data.deals) >= buyerCatalogueQuantity));
+    && (!buyerCatalogueQuantity || availableKg(lot, data.deals) >= buyerCatalogueQuantity)
+    && (!buyerCatalogueMaxPrice || publicKgPrice(lot) <= buyerCatalogueMaxPrice));
   const searchLots = buyerSearch ? getBuyerPicks(filtered, buyerSearch) : [];
   const selected = lots.filter(lot => catalogueSelection.includes(lot.id));
   const cards = items => items.map(lot => {
@@ -405,10 +418,10 @@ function renderBuyerHome() {
   const pageCount = Math.max(1, Math.ceil(catalogueLots.length / 6));
   buyerCataloguePage = Math.min(buyerCataloguePage, pageCount);
   const pageLots = catalogueLots.slice((buyerCataloguePage - 1) * 6, buyerCataloguePage * 6);
-  const filters = `<form id="buyer-catalogue-filters" data-demo="false" class="buyer-catalogue-filters"><label>${t("জেলা", "District")}<select name="district"><option value="">${t("সব জেলা", "All districts")}</option>${districtOptions(buyerCatalogueDistrict)}</select></label><label>${t("জাত", "Variety")}<select name="variety"><option value="">${t("সব জাত", "All varieties")}</option>${varieties.map(([value, bn]) => `<option value="${h(value)}" ${buyerCatalogueVariety === value ? "selected" : ""}>${h(t(bn, value))}</option>`).join("")}</select></label><label>${t("কত কেজি লাগবে?", "Minimum quantity (kg)")}<input name="minKg" inputmode="decimal" maxlength="12" value="${buyerCatalogueQuantity || ""}">${publicPreview ? `<span class="public-kg-unit" aria-hidden="true">${t("কেজি", "kg")}</span>` : ""}</label><button class="button button-green" type="submit">${t("খুঁজুন", "Search")}</button><button class="${publicPreview ? "button button-outline" : "text-arrow"}" type="button" data-action="clear-buyer-filters">${t("ফিল্টার সরান", "Clear filters")}</button><p role="status" class="catalogue-filter-error"></p>${publicPreview ? `<div class="public-sort-chips" role="group" aria-label="${t("তালিকা সাজান", "Sort listings")}">${[["", t("নতুন আগে", "Newest")], ["quantity", t("বেশি পরিমাণ", "Largest lots")], ["price", t("কম দর", "Lowest price")], ["oldest", t("পুরোনো আগে", "Oldest")]].map(([key, label]) => `<button type="submit" name="sort" value="${key}" aria-pressed="${key === publicSort}">${label}</button>`).join("")}</div>` : ""}</form>`;
+  const filters = `<form id="buyer-catalogue-filters" data-demo="false" class="buyer-catalogue-filters"><label>${t("জেলা", "District")}<select name="district"><option value="">${t("সব জেলা", "All districts")}</option>${districtOptions(buyerCatalogueDistrict)}</select></label><label>${t("জাত", "Variety")}<select name="variety"><option value="">${t("সব জাত", "All varieties")}</option>${varieties.map(([value, bn]) => `<option value="${h(value)}" ${buyerCatalogueVariety === value ? "selected" : ""}>${h(t(bn, value))}</option>`).join("")}</select></label><label>${t("কত কেজি লাগবে?", "Minimum quantity (kg)")}<input name="minKg" inputmode="decimal" maxlength="12" value="${buyerCatalogueQuantity || ""}">${publicPreview ? `<span class="public-kg-unit" aria-hidden="true">${t("কেজি", "kg")}</span>` : ""}</label><label>${t("কত দামে কিনতে চান? (টাকা/কেজি)", "Maximum price (taka/kg)")}<input name="maxPrice" inputmode="decimal" maxlength="12" value="${buyerCatalogueMaxPrice || ""}"></label><div class="catalogue-filter-actions"><button class="button button-green" type="submit">${t("খুঁজুন", "Search")}</button><button class="button button-outline" type="button" data-action="clear-buyer-filters">${t("ফিল্টার সরান", "Clear filters")}</button></div><p role="status" class="catalogue-filter-error"></p></form>`;
   const typedSearch = `<section class="smart-potato-search" aria-labelledby="smart-search-title"><header><span class="search-spark" aria-hidden="true">✦</span><div><h2 id="smart-search-title">${t('পছন্দ মতো আলু খুঁজুন','Find potatoes your way')}</h2><p>${t('জাত, কেজি আর এলাকা লিখুন বা বলুন। এখানকার তালিকা থেকেই মিল দেখাবে।','Type or say the variety, kg and area. Matches come from these listings.')}</p></div></header><form id="buyer-search-prompt" data-demo="false" class="buyer-search-panel"><label for="catalogue-query">${t('আপনার প্রয়োজন','Your requirement')}</label><div class="catalogue-query-row"><input id="catalogue-query" name="query" maxlength="240" value="${h(buyerSearch?.query || '')}" placeholder="${t('যেমন: দিনাজপুরে ৫০০ কেজি গ্রানোলা','e.g. 500 kg Granola in Dinajpur')}" /><button type="button" class="button button-outline" data-action="voice-search" aria-pressed="false"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"/></svg> ${t('বলুন','Speak')}</button><button class="button button-green" type="submit">${t('খুঁজুন','Search')}</button></div><p role="status" data-search-voice-status></p>${buyerSearchMessage ? `<p role="status">${h(buyerSearchMessage)}</p>` : ''}</form>${buyerSearch ? `<button type="button" class="button button-outline" data-action="undo-buyer-search">${t("খোঁজ বাতিল করুন", "Undo search")}</button><form id="buyer-search-edit" data-demo="false" class="buyer-search-edit"><strong>${t("তথ্য মিলিয়ে নিন", "Check your search details")}</strong><div class="form-grid"><label>${t("জাত", "Variety")}<select name="variety"><option value="">${t("সব জাত", "All varieties")}</option>${varieties.map(([value,bn])=>`<option value="${h(value)}" ${buyerSearch.variety===value?"selected":""}>${h(t(bn,value))}</option>`).join("")}</select></label><label>${t("জেলা", "District")}<select name="district"><option value="">${t("জেলা বাছুন", "Choose a district")}</option>${districtOptions(buyerSearch.district)}</select></label><label>${t("উপজেলা (ঐচ্ছিক)", "Upazila (optional)")}<input name="upazila" maxlength="80" value="${h(buyerSearch.upazila || "")}" /></label><label>${t("কত কেজি", "Quantity (kg)")}<input name="quantity" type="number" min="1" max="100000" value="${buyerSearch.quantity || ""}" required /></label><label>${t("কবে লাগবে", "Needed by")}<input name="readyDate" type="date" value="${h(buyerSearch.readyDate || "")}" /></label><label>${t("মোট বাজেট (ঐচ্ছিক)", "Total budget (optional)")}<input name="budget" type="number" min="1" max="100000000" value="${buyerSearch.budget || ""}" /></label></div><div class="catalogue-search-confirm"><small>${t("বাজেটে শুধু আলুর দাম ধরা হবে, গাড়িভাড়া নয়।", "Budget covers potatoes only, not transport.")}</small><button class="button button-green" type="submit">${t("মিল দেখুন", "Show matches")}</button></div></form>` : ""}</section>`;
   const picks = buyerSearch?.applied && !buyerSearchShowAll ? `<section class="buyer-picks"><div class="section-header"><h2>${t("আপনার খোঁজের সঙ্গে মেলে", "Matches your search")}</h2><span>${formatter.format(searchLots.length)} ${t("টি লট", "lots")}</span></div>${searchLots.length ? `<div class="lot-grid">${cards(searchLots, true)}</div><div class="buyer-search-actions"><button class="button button-outline" data-action="buyer-see-all">${t("মিল থাকা সব লট দেখুন", "See all matching lots")}</button><button class="text-arrow" data-action="buyer-expand-area">${buyerSearch.expanded ? t("সব জেলা দেখানো হচ্ছে", "All districts included") : t("অন্য জেলাও দেখুন", "Expand area")}</button></div>` : `<div class="empty-state"><h3>${t("এই শর্তে লট পাওয়া যায়নি", "No lots match these requirements")}</h3><p>${t("পরিমাণ বা সময় বদলান, অথবা অন্য জেলা দেখুন।", "Change quantity or date, or include other districts.")}</p><button class="button button-outline" data-action="buyer-expand-area">${t("অন্য জেলাও দেখুন", "Include other districts")}</button></div>`}</section>` : "";
-  const catalogue = `<section class="buyer-catalogue"><div class="section-header"><h2${publicPreview ? ' tabindex="-1"' : ""}>${buyerSearch && !buyerSearch.applied ? t("খোঁজের তথ্য ঠিক করুন", "Check your search details") : buyerSearchShowAll ? t("মিল থাকা সব লট", "All matching lots") : publicPreview ? t("আলুর তালিকা", "Potato listings") : t("যে আলু পাওয়া যাবে", "Available potatoes")}</h2><span${publicPreview ? ' role="status"' : ""}>${formatter.format(catalogueLots.length)} ${t("টি লট", "lots")}</span></div>${publicPreview && pageLots.some(lot => lot.sample) ? `<p class="public-listing-note">${publicPhotoLabel()}</p>` : ""}${catalogueLots.length ? `<div class="lot-grid">${cards(pageLots)}</div>${pageCount > 1 ? `<nav class="catalogue-pagination" aria-label="${t("তালিকার পৃষ্ঠা", "Listing pages")}"><button class="button button-outline" data-action="catalogue-page" data-page="${buyerCataloguePage - 1}" ${buyerCataloguePage === 1 ? "disabled" : ""}>${t("আগের", "Previous")}</button><span>${formatter.format(buyerCataloguePage)} / ${formatter.format(pageCount)}</span><button class="button button-outline" data-action="catalogue-page" data-page="${buyerCataloguePage + 1}" ${buyerCataloguePage === pageCount ? "disabled" : ""}>${t("পরের", "Next")}</button></nav>` : ""}` : `<div class="empty-state"><h3>${buyerSearch && !buyerSearch.applied ? t("ওপরে খোঁজের তথ্য পূরণ বা ঠিক করুন।", "Complete or correct your search above.") : t("এই খোঁজে কোনো লট পাওয়া যায়নি", "No lots match these filters")}</h3><button class="button button-outline" data-action="clear-buyer-filters">${t(publicPreview ? "ফিল্টার সরান" : "বাছাই মুছুন", "Clear filters")}</button></div>`}</section>`;
+  const catalogue = `<section class="buyer-catalogue"><div class="section-header"><h2${publicPreview ? ' tabindex="-1"' : ""}>${buyerSearch && !buyerSearch.applied ? t("খোঁজের তথ্য ঠিক করুন", "Check your search details") : buyerSearchShowAll ? t("মিল থাকা সব লট", "All matching lots") : publicPreview ? t("আলুর তালিকা", "Potato listings") : t("যে আলু পাওয়া যাবে", "Available potatoes")}</h2><span${publicPreview ? ' role="status"' : ""}>${formatter.format(catalogueLots.length)} ${t("টি লট", "lots")}</span></div>${publicPreview && pageLots.some(lot => lot.sample) ? `<p class="public-listing-note">${publicPhotoLabel()}</p>` : ""}${publicPreview ? `<div class="public-listing-toolbar"><label for="catalogue-sort">${t("তালিকা সাজান", "Sort listings")}</label><select id="catalogue-sort" name="sort" form="buyer-catalogue-filters">${[["",t("নতুন আগে","Newest")],["quantity",t("বেশি পরিমাণ","Largest lots")],["price",t("কম দর","Lowest price")],["oldest",t("পুরোনো আগে","Oldest")]].map(([value,label])=>`<option value="${value}" ${publicSort===value ? "selected" : ""}>${label}</option>`).join("")}</select></div>` : ""}${catalogueLots.length ? `<div class="lot-grid">${cards(pageLots)}</div>${pageCount > 1 ? `<nav class="catalogue-pagination" aria-label="${t("তালিকার পৃষ্ঠা", "Listing pages")}"><button class="button button-outline" data-action="catalogue-page" data-page="${buyerCataloguePage - 1}" ${buyerCataloguePage === 1 ? "disabled" : ""}>${t("আগের", "Previous")}</button><span>${formatter.format(buyerCataloguePage)} / ${formatter.format(pageCount)}</span><button class="button button-outline" data-action="catalogue-page" data-page="${buyerCataloguePage + 1}" ${buyerCataloguePage === pageCount ? "disabled" : ""}>${t("পরের", "Next")}</button></nav>` : ""}` : `<div class="empty-state"><h3>${buyerSearch && !buyerSearch.applied ? t("ওপরে খোঁজের তথ্য পূরণ বা ঠিক করুন।", "Complete or correct your search above.") : t("এই খোঁজে কোনো লট পাওয়া যায়নি", "No lots match these filters")}</h3><button class="button button-outline" data-action="clear-buyer-filters">${t(publicPreview ? "ফিল্টার সরান" : "বাছাই মুছুন", "Clear filters")}</button></div>`}</section>`;
   if (publicPreview) return `${banner}<section class="section page-shell buyer-discovery public-market catalogue-photo-grid"><header class="section-header"><div><h1>${t("আলু কিনুন", "Browse potatoes")}</h1><p>${t("জেলা, জাত আর পরিমাণ দিয়ে আলু খুঁজুন।", "Find potatoes by district, variety and quantity.")}</p></div></header>${filters}${catalogue}</section>`;
   return `${banner}<section class="section page-shell buyer-discovery catalogue-photo-grid"><header class="section-header"><div><h1>${t("আলু খুঁজুন", "Find potatoes")}</h1><p>${t("আলু বাছুন, তথ্য মিলিয়ে বার্তা প্রস্তুত করুন।", "Choose a lot, check the details, and prepare an enquiry.")}</p></div></header>${filters}${typedSearch}${picks}${catalogue}<div id="catalogue-shortlist">${catalogueShortlist(selected)}</div></section>`;
 }
@@ -416,12 +429,13 @@ const cataloguePlace = lot => [lot.upazila, language === "bn" ? districtNamesBn[
 const catalogueReady = lot => lot.readyDate && lot.readyDate <= todayPlus(0) ? t("এখনই নিতে পারবেন", "Ready now") : prettyDate(lot.readyDate);
 
 function catalogueShortlist(lots) {
-  return `<span class="sr-only" role="status">${lots.length ? `${formatter.format(lots.length)} ${t("টি লট তুলনায় আছে", "lots selected")}` : t("তুলনায় কোনো লট নেই", "No lots selected")}</span>${lots.length ? `<aside class="catalogue-shortlist-tray" aria-label="${t("তুলনার লট", "Comparison shortlist")}"><div class="catalogue-shortlist-items">${lots.map(lot => `<button type="button" data-action="catalogue-compare-toggle" data-id="${h(lot.id)}" aria-label="${h(t("তুলনা থেকে সরান", "Remove from comparison") + ": " + lotVariety(lot))}">${h(lotVariety(lot))} <span aria-hidden="true">×</span></button>`).join("")}</div>${lots.length === 1 ? `<span>${t("আর ১টি লট বাছুন", "Choose 1 more lot")}</span>` : ""}<button class="button button-green" data-action="catalogue-compare-open" ${lots.length < 2 ? "disabled" : ""}>${t("পাশাপাশি দেখুন", "Compare side by side")}</button></aside>` : ""}`;
+  return `<span class="sr-only" role="status">${lots.length ? `${formatter.format(lots.length)} ${t("টি লট তুলনায় আছে", "lots selected")}` : t("তুলনায় কোনো লট নেই", "No lots selected")}</span>${lots.length ? `<aside class="catalogue-shortlist-tray" aria-label="${t("তুলনার লট", "Comparison shortlist")}"><div class="catalogue-shortlist-center"><div class="catalogue-shortlist-items">${lots.map(lot => `<button type="button" data-action="catalogue-compare-toggle" data-id="${h(lot.id)}" aria-label="${h(t("তুলনা থেকে সরান", "Remove from comparison") + ": " + lotVariety(lot))}">${h(lotVariety(lot))} <span aria-hidden="true">×</span></button>`).join("")}</div>${lots.length === 1 ? `<span>${t("আর ১টি লট বাছুন", "Choose 1 more lot")}</span>` : ""}<button class="button button-green" data-action="catalogue-compare-open" ${lots.length < 2 ? "disabled" : ""}>${t("পাশাপাশি দেখুন", "Compare side by side")}</button></div><button type="button" class="button button-outline catalogue-clear" data-action="catalogue-compare-clear">${t("সব সরান", "Remove all")}</button></aside>` : ""}`;
 }
 
 function openCatalogueComparison() {
   const lots = catalogueSelection.map(buyerListing).filter(lot => lot && !lot.archivedAt && !lot.hiddenAt && availableKg(lot, data.deals) > 0);
   if (lots.length < 2) return;
+  const comparisonMoney = value => `${rateFormatter.format(value)} ${t("টাকা", "taka")}`;
   const dialog = document.createElement("dialog");
   dialog.className = "catalogue-comparison";
   dialog.setAttribute("aria-labelledby", "catalogue-comparison-title");
@@ -436,32 +450,101 @@ function openCatalogueComparison() {
     [t("কৃষকের সাথে যোগাযোগ করুন", "Contact farmer"), lot => `<button class="button button-green" data-action="contact-lot" data-id="${h(lot.id)}">${t("যোগাযোগ", "Contact")}</button>`],
   ];
   dialog.innerHTML = `<header><h2 id="catalogue-comparison-title">${t("পাশাপাশি দেখুন", "Compare side by side")}</h2><form method="dialog"><button class="button button-outline" autofocus>${t("বন্ধ করুন", "Close")}</button></form></header><div class="catalogue-comparison-table"><table class="liked-comparison-table"><thead><tr><th scope="col">${t("আলুর তথ্য", "Lot details")}</th>${lots.map(lot => `<th scope="col">${h(lotVariety(lot))}</th>`).join("")}</tr></thead><tbody>${facts.map(([label, value]) => `<tr><th scope="row">${label}</th>${lots.map(lot => `<td>${value(lot)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><p class="catalogue-comparison-next"><button class="button button-green" data-action="catalogue-costs">${t("বাজারের খবর দেখুন", "View Market Insights")}</button></p>`;
+  dialog.querySelector('.catalogue-comparison-next').remove();
+  dialog.insertAdjacentHTML('beforeend', `<form class="comparison-budget" novalidate><h3>${t("একই পরিমাণ কিনলে কোন লটে কত খরচ?", "What does the same quantity cost in each lot?")}</h3><p>${t("বাজেট, কেজি আর অন্যান্য খরচ একবার লিখুন। সব লটের হিসাব একসঙ্গে দেখুন।", "Enter your budget, quantity and other costs once to compare every selected lot.")}</p><div class="form-grid"><label>${t("আপনার বাজেট কত? (টাকা)", "Your budget (taka)")}<input name="budget" inputmode="decimal" maxlength="24" required></label><label>${t("কত কেজি কিনবেন?", "How many kg will you buy?")}<input name="quantity" inputmode="decimal" maxlength="24" required></label><label>${t("কত দামে বিক্রি করবেন? (টাকা/কেজি)", "Your selling price (taka/kg)")}<input name="resale" inputmode="decimal" maxlength="24" required></label></div><div class="comparison-expense-choices" role="group" aria-label="${t("অন্যান্য খরচ", "Other expenses")}"><strong>${t("অন্যান্য খরচ", "Other expenses")}</strong><button type="button" class="button button-outline" data-comparison-mode="manual" aria-pressed="false">${t("নিজে লিখুন", "Enter yourself")}</button><button type="button" class="button button-outline" data-comparison-mode="estimate" aria-pressed="false">✦ ${t("AI দিয়ে হিসাব", "Calculate with AI")}</button></div><p data-comparison-expense-note></p><div class="comparison-estimate-totals" hidden aria-live="polite"></div><div class="form-grid comparison-expense-fields" hidden>${expenseFields.map(([key,bn,en])=>`<label>${t(bn,en)} (${t("টাকা","taka")})<input name="${key}" inputmode="decimal" maxlength="24" value="${key==='coldStorage'?'':'0'}"></label>`).join('')}</div><p class="comparison-form-alert" role="alert" hidden></p><button class="button button-green" type="submit">${t("হিসাব করুন", "Calculate")}</button><div class="comparison-budget-results" aria-live="polite"></div></form>`);
+  const budgetForm = dialog.querySelector('.comparison-budget');
+  const results = budgetForm.querySelector('.comparison-budget-results');
+  const formAlert = budgetForm.querySelector('.comparison-form-alert');
+  const clearFormAlert = () => {
+    formAlert.hidden = true;
+    budgetForm.querySelectorAll('[aria-invalid]').forEach(field => field.removeAttribute('aria-invalid'));
+  };
+  const showFormAlert = (message, fields) => {
+    formAlert.textContent = message;
+    formAlert.hidden = false;
+    fields.forEach(field => field.setAttribute('aria-invalid', 'true'));
+    fields[0]?.focus();
+  };
+  let expenseMode = '';
+  const expenseNote = budgetForm.querySelector('[data-comparison-expense-note]');
+  const estimateTotals = budgetForm.querySelector('.comparison-estimate-totals');
+  const drawEstimateTotals = () => {
+    estimateTotals.hidden = expenseMode !== 'estimate';
+    if (estimateTotals.hidden) { estimateTotals.replaceChildren(); return; }
+    estimateTotals.innerHTML = `<p>${t("অন্যান্য খরচের আনুমানিক মোট", "Estimated total other costs")}</p><dl>${lots.map(lot => {
+      const costs = routeExpenses(lot.district);
+      const needsQuote = calculateBudget({ quantity: budgetForm.elements.quantity.value, expenseMode: 'estimate' }).needsTruckQuote;
+      const total = costs && !needsQuote ? comparisonMoney(Object.values(costs).reduce((sum, value) => sum + Number(value), 0)) : t("গাড়িভাড়ার কোট প্রয়োজন", "Truck quote needed");
+      return `<div><dt>${h(lotFarmer(lot))}</dt><dd>${total}</dd></div>`;
+    }).join('')}</dl>`;
+  };
+  budgetForm.querySelectorAll('[data-comparison-mode]').forEach(button => button.addEventListener('click', () => {
+    clearFormAlert();
+    expenseMode = button.dataset.comparisonMode;
+    budgetForm.querySelectorAll('[data-comparison-mode]').forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
+    budgetForm.querySelector('.comparison-expense-fields').hidden = expenseMode !== 'manual';
+    expenseNote.textContent = expenseMode === 'manual'
+      ? t("প্রতিটি লটে একই খরচ যোগ হবে। যে খরচ নেই, ০ লিখুন।", "The same costs are added to each lot. Enter 0 for costs that do not apply.")
+      : t("প্রতিটি জেলার জন্য ঢাকা পর্যন্ত নির্ধারিত রুটের খরচ যোগ হবে। সর্বোচ্চ ৫,০০০ কেজি।", "Uses each district’s preset route costs to Dhaka, for up to 5,000 kg.");
+    drawEstimateTotals();
+    results.replaceChildren();
+  }));
+  budgetForm.addEventListener('input', () => { clearFormAlert(); drawEstimateTotals(); results.replaceChildren(); });
+  budgetForm.addEventListener('submit', event => {
+    event.preventDefault();
+    clearFormAlert();
+    results.replaceChildren();
+    const values = Object.fromEntries(new FormData(budgetForm));
+    const invalidFields = ['budget', 'quantity'].filter(key => !(budgetNumber(values[key]) > 0) || key === 'quantity' && budgetNumber(values[key]) > 1000000);
+    if (budgetNumber(values.resale) === null || budgetNumber(values.resale) > 10000) invalidFields.push('resale');
+    if (invalidFields.length) {
+      showFormAlert(t("ফর্মটি পূরণ করুন। বাজেট, কত কেজি কিনবেন ও বিক্রির দর লিখুন।", "Please fill in the form. Enter your budget, buying quantity and selling price."), invalidFields.map(key => budgetForm.elements[key]));
+      return;
+    }
+    if (!expenseMode) {
+      showFormAlert(t("ফর্মটি পূরণ করুন। অন্যান্য খরচের জন্য নিজে লিখুন বা AI দিয়ে হিসাব বেছে নিন।", "Please complete the form. Choose Enter yourself or Calculate with AI for other costs."), [budgetForm.querySelector('[data-comparison-mode]')]);
+      return;
+    }
+    const calculations = lots.map(lot => calculateBudget({ ...values,
+      ...(expenseMode === 'estimate' ? { ...Object.fromEntries(expenseFields.map(([key]) => [key, ''])), ...routeExpenses(lot.district) } : {}),
+      expenseMode, price: String(publicKgPrice(lot)) }, availableKg(lot, data.deals)));
+    if (calculations.some(result => (expenseMode === 'manual' && result.missing.length) || !(result.budget > 0) || !(result.quantity > 0) || result.quantity > 1000000)) {
+      showFormAlert(t("ফর্মটি পূরণ করুন। খরচের ঘরগুলোতে সঠিক টাকা লিখুন। যে খরচ নেই, ০ লিখুন।", "Please complete the form. Enter valid costs, or 0 for costs that do not apply."), calculations[0].missing.map(key => budgetForm.elements[key]));
+      return;
+    }
+    const rows = [
+      [t("আলুর দাম", "Potato cost"), result => comparisonMoney(result.potatoes)],
+      [t("অন্যান্য খরচ", "Other costs"), result => comparisonMoney(Object.values(result.costs).reduce((sum, cost) => sum + (cost ?? 0), 0))],
+      [t("মোট খরচ", "Total cost"), result => comparisonMoney(result.total)],
+      [t("লাভ/লোকসান", "Profit/loss"), result => `${comparisonMoney(Math.abs(result.profit))} ${result.profit > 0 ? t("লাভ", "profit") : result.profit < 0 ? t("লোকসান", "loss") : t("লাভ-লোকসান নেই", "break-even")}`],
+    ];
+    results.innerHTML = `<div class="catalogue-comparison-table"><table class="liked-comparison-table"><caption>${t("আপনার কেনার হিসাব", "Your buying comparison")}</caption><thead><tr><th scope="col">${t("হিসাব", "Calculation")}</th>${lots.map(lot => `<th scope="col">${h(lotVariety(lot))}<br><small>${h(lotFarmer(lot))}</small></th>`).join('')}</tr></thead><tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th>${calculations.map(result => `<td>${result.complete ? value(result) : result.needsTruckQuote || result.missing.length ? t("গাড়িভাড়ার কোট প্রয়োজন। নিজে লিখুন বেছে খরচ দিন।", "Truck quote needed. Choose Enter yourself to add costs.") : t("এই পরিমাণ আলু নেই", "Not enough potatoes available")}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  });
+  dialog.insertAdjacentHTML('beforeend', `<form method="dialog" class="comparison-close"><button class="button button-outline">${t("বন্ধ করুন", "Close")}</button></form>`);
+  dialog.addEventListener('click', event => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
+  });
   dialog.addEventListener("close", () => dialog.remove(), { once: true });
   document.body.append(dialog);
   dialog.showModal();
 }
 
 function priceText(lot) {
-  const asking = Number(lot.askingPriceKg ?? lot.priceKg ?? lot.askingPrice);
-  return Number.isFinite(asking) && asking > 0 ? `${rate(asking)} / ${t("কেজি", "kg")}` : t("দর দেওয়া নেই", "Price not provided");
+  const asking = publicKgPrice(lot);
+  return `${rateFormatter.format(asking)} ${t("টাকা/কেজি", "taka/kg")}`;
 }
 
 function publicKgPrice(lot) {
-  for (const value of [lot.askingPriceKg, lot.priceKg]) {
+  for (const value of [lot.askingPriceKg, lot.priceKg, lot.askingPrice]) {
     if ((typeof value === "number" || typeof value === "string") && Number.isFinite(Number(value)) && Number(value) > 0) return Number(value);
   }
-  // Stable display-only prices for sample lots; never fill in a farmer's asking price.
-  return lot.sample ? 22 + Array.from(String(lot.id)).reduce((sum, char) => sum + char.codePointAt(0), 0) % 9 : null;
+  // Demo listings without an asking price use 28 taka per kg.
+  return 28;
 }
 function cataloguePriceText(lot) {
-  if (publicPreview) {
-    const price = publicKgPrice(lot);
-    return price === null ? t("দর দেওয়া নেই", "Price not provided") : `${rate(price)}/${t("কেজি", "kg")}`;
-  }
-  const asking = Number(lot.askingPriceKg ?? lot.priceKg ?? lot.askingPrice);
-  return Number.isFinite(asking) && asking > 0
-    ? priceText(lot)
-    : t(`পুরো লটের দাম ${money(5000)} থেকে`, `Whole lot from ${money(5000)}`);
+  return priceText(lot);
 }
 
 function getBuyerPicks(lots, brief) {
@@ -475,11 +558,11 @@ function filterBuyerLots(lots, brief) {
     if (!brief.expanded && brief.upazila && !String(lot.upazila || "").toLowerCase().includes(brief.upazila.toLowerCase())) return false;
     if (brief.quantity && availableKg(lot, data.deals) < brief.quantity) return false;
     if (brief.readyDate && lot.readyDate > brief.readyDate) return false;
-    const price = Number(lot.askingPriceKg ?? lot.priceKg ?? lot.askingPrice);
+    const price = publicKgPrice(lot);
     if (brief.budget && (!Number.isFinite(price) || price * brief.quantity > brief.budget)) return false;
     return true;
   });
-  return matched.sort((a, b) => Number(a.askingPriceKg ?? a.priceKg ?? a.askingPrice ?? Infinity) - Number(b.askingPriceKg ?? b.priceKg ?? b.askingPrice ?? Infinity) || a.readyDate.localeCompare(b.readyDate) || a.id.localeCompare(b.id));
+  return matched.sort((a, b) => publicKgPrice(a) - publicKgPrice(b) || a.readyDate.localeCompare(b.readyDate) || a.id.localeCompare(b.id));
 }
 
 function parseBuyerQuery(query) {
@@ -524,13 +607,13 @@ function renderProfileDrawer() {
 function comparisonTotal(lot, quantity) {
   if (!quantity) return `<span class="liked-warning">${t("সঠিক কেজি দিন", "Please check the quantity in kg.")}</span>`;
   if (availableKg(lot, data.deals) < quantity) return `<span class="liked-warning">${t("এই পরিমাণ নেই", "This quantity is not available.")}</span>`;
-  const price = Number(lot.askingPriceKg ?? lot.priceKg ?? lot.askingPrice);
+  const price = publicKgPrice(lot);
   return Number.isFinite(price) && price > 0 ? `<strong>${money(price * quantity)}</strong>` : t("দর দেওয়া নেই", "Price not provided");
 }
 
 function deliveredTotal(lot, quantity) {
   const purchase = comparisonTotal(lot, quantity);
-  const price = Number(lot.askingPriceKg ?? lot.priceKg ?? lot.askingPrice);
+  const price = publicKgPrice(lot);
   if (!quantity || availableKg(lot, data.deals) < quantity || !(price > 0)) return purchase;
   const costs = routeExpenses(lot.district);
   if (!costs) return t("গাড়িভাড়া প্রয়োজন", "Truck quote needed");
@@ -563,7 +646,7 @@ function renderSavedLots() {
     ];
     return `<section class="section page-shell liked-page liked-comparison-page"><div class="section-header"><div><p class="section-kicker">${t("পছন্দের লট", "Saved lots")}</p><h1>${t("পাশাপাশি তুলনা করুন", "Compare side by side")}</h1></div><button class="button button-outline" data-action="close-comparison">← ${t("পছন্দের লটে ফিরুন", "Back to saved lots")}</button></div><div class="liked-quantity-strip"><label for="comparison-quantity">${t("কত কেজি তুলনা করবেন?", "How many kg?")}<input id="comparison-quantity" name="comparisonQuantity" inputmode="decimal" value="${comparisonQuantity || ""}" maxlength="12" /></label><p>${t("সব লটে একই পরিমাণের দাম দেখুন। আলুর দাম ও ঢাকায় পৌঁছানোসহ মোট খরচ দেখুন।", "Compare the same kg from each lot. See the potato price and the total with delivery to Dhaka.")}</p></div><table class="liked-comparison-table"><caption class="sr-only">${t("বাছাই করা আলুর লটের তুলনা", "Comparison of selected potato lots")}</caption><colgroup><col class="liked-row-label" />${compared.map(() => "<col />").join("")}</colgroup><thead><tr><th scope="col">${t("আলুর তথ্য", "Lot details")}</th>${compared.map(lot => `<th scope="col"><div>${cataloguePhoto(lot)}<h2>${h(lotVariety(lot))}</h2></div></th>`).join("")}</tr></thead><tbody>${rows.map(([label, value], index) => `<tr ${index === 5 ? 'class="liked-total-row"' : ""}><th scope="row">${label}</th>${compared.map(lot => `<td>${value(lot)}</td>`).join("")}</tr>`).join("")}</tbody></table><p class="liked-footnote">${t("তথ্য কৃষকের দেওয়া। সিদ্ধান্ত নেওয়ার আগে সরাসরি কথা বলে মিলিয়ে নিন।", "Farmers provide these details. Check with them before you decide.")}</p></section>`;
   }
-  return `<div class="buyer-purchases-banner"><img src="/marketplace/banners/buyer-purchases-street-v1/banner.png" alt="${t("বাজারের দোকানে আলুর মান নিয়ে কথা বলছেন কৃষক ও ক্রেতা।", "A farmer and buyer discussing potatoes at a market shop.")}" /><svg viewBox="0 0 2172 304" preserveAspectRatio="none" aria-hidden="true"><g class="buyer-purchases-birds"><g class="bird bird-one"><path d="M0 10 Q11 -2 22 10 M22 10 Q34 -2 46 10"/><path d="M58 20 Q66 12 74 20 M74 20 Q82 12 90 20"/></g><g class="bird bird-two"><path d="M0 10 Q11 -2 22 10 M22 10 Q34 -2 46 10"/></g><g class="bird bird-three"><path d="M0 10 Q11 -2 22 10 M22 10 Q34 -2 46 10"/></g></g></svg></div><section class="section page-shell liked-page"><div class="section-header"><div><p class="section-kicker">${t("আপনার পছন্দ", "Your saved lots")}</p><h1>${t("পছন্দের লট ও তুলনা", "Saved lots and comparison")}</h1><p>${t("পাশাপাশি দেখতে ২–৪টি লটে টিক দিন।", "Tick 2–4 lots to compare side by side.")}</p></div><button class="button button-outline" data-view="home">${t("আরও আলু দেখুন", "Browse potatoes")} →</button></div>${saved.length ? `<div class="liked-selection-bar"><strong>${formatter.format(compared.length)} / ${formatter.format(4)} ${t("টি বাছাই", "selected")}</strong><span>${formatter.format(saved.length)} ${t("টি পছন্দের লট", "saved lots")}</span><button class="button button-green" data-action="compare-selected" ${compared.length < 2 ? "disabled" : ""}>${t("পাশাপাশি তুলনা করুন", "Compare side by side")}</button></div><p class="liked-selection-status" role="status"></p><ul class="liked-library">${saved.map(lot => {
+  return `<div class="buyer-purchases-banner"><img src="/marketplace/banners/buyer-purchases-street-v1/banner-fast.webp" alt="${t("বাজারের দোকানে আলুর মান নিয়ে কথা বলছেন কৃষক ও ক্রেতা।", "A farmer and buyer discussing potatoes at a market shop.")}" /><svg viewBox="0 0 2172 304" preserveAspectRatio="none" aria-hidden="true"><g class="buyer-purchases-birds"><g class="bird bird-one"><path d="M0 10 Q11 -2 22 10 M22 10 Q34 -2 46 10"/><path d="M58 20 Q66 12 74 20 M74 20 Q82 12 90 20"/></g><g class="bird bird-two"><path d="M0 10 Q11 -2 22 10 M22 10 Q34 -2 46 10"/></g><g class="bird bird-three"><path d="M0 10 Q11 -2 22 10 M22 10 Q34 -2 46 10"/></g></g></svg></div><section class="section page-shell liked-page"><div class="section-header"><div><p class="section-kicker">${t("আপনার পছন্দ", "Your saved lots")}</p><h1>${t("পছন্দের লট ও তুলনা", "Saved lots and comparison")}</h1><p>${t("পাশাপাশি দেখতে ২–৪টি লটে টিক দিন।", "Tick 2–4 lots to compare side by side.")}</p></div><button class="button button-outline" data-view="home">${t("আরও আলু দেখুন", "Browse potatoes")} →</button></div>${saved.length ? `<div class="liked-selection-bar"><strong>${formatter.format(compared.length)} / ${formatter.format(4)} ${t("টি বাছাই", "selected")}</strong><span>${formatter.format(saved.length)} ${t("টি পছন্দের লট", "saved lots")}</span><button class="button button-green" data-action="compare-selected" ${compared.length < 2 ? "disabled" : ""}>${t("পাশাপাশি তুলনা করুন", "Compare side by side")}</button></div><p class="liked-selection-status" role="status"></p><ul class="liked-library">${saved.map(lot => {
     const active = available(lot);
     return `<li class="liked-row ${active ? "" : "liked-unavailable"}"><label class="liked-select"><input type="checkbox" data-action="compare-lot" data-id="${h(lot.id)}" ${buyerCompared.includes(lot.id) && active ? "checked" : ""} ${active ? "" : "disabled"} aria-label="${h(`${t("তুলনায় রাখুন", "Compare")} · ${lotVariety(lot) || t("পুরোনো লট", "Older lot")} · ${farmer(lot)}`)}" /></label>${lot.variety ? cataloguePhoto(lot) : `<span class="liked-missing-photo" aria-hidden="true">${icon("bag", 28)}</span>`}<div class="liked-identity"><h2>${h(lot.variety ? lotVariety(lot) : t("পুরোনো লট", "Older lot"))}</h2><strong>${h(lot.variety ? farmer(lot) : "")}</strong><p>${h(place(lot))}</p></div><div class="liked-availability">${active ? `<strong>${kg(availableKg(lot, data.deals))}</strong><small>${ready(lot)}</small>` : `<strong>${t("এখন পাওয়া যাচ্ছে না", "Currently unavailable")}</strong>`}</div><div class="liked-price">${lot.variety ? priceText(lot) : "—"}</div><div class="liked-row-actions">${active ? actions(lot) : ""}<button class="liked-remove" data-action="save-lot" data-id="${h(lot.id)}" aria-label="${h(`${t("পছন্দ থেকে সরান", "Remove from saved lots")} · ${lotVariety(lot) || lot.id}`)}">×</button></div></li>`;
   }).join("")}</ul>` : `<div class="empty-state"><h2>${t("এখনো কোনো লট পছন্দে রাখেননি", "No saved lots yet")}</h2><p>${t("আলুর তালিকায় ♡ চাপলে লট এখানে থাকবে।", "Press ♡ on a catalogue lot to keep it here.")}</p><button class="button button-green" data-view="home">${t("আলুর তালিকা দেখুন", "Browse potatoes")}</button></div>`}</section>`;
@@ -832,13 +915,18 @@ const publicReferencePhotos = [1, 2, 3, 4, 5].map(n => `/marketplace/demo-lots/p
 
 function cataloguePhotos(lot) {
   const photos = [...(Array.isArray(lot.photos) ? lot.photos.map(photo => typeof photo === "string" ? photo : photo?.src) : []), lot.photo].map(photoSrc).filter(Boolean);
-  const originals = [...new Set(photos)];
+  let originals = [...new Set(photos)];
+  if (originals.length && originals.every(src => /^\/marketplace\/listing-photos\/potato-0[123]\.webp$/.test(src))) {
+    const provided = [1, 2, 3].map(n => `/marketplace/listing-photos/potato-0${n}.webp`);
+    const offset = Math.max(0, visibleListings().findIndex(item => item.id === lot.id)) % provided.length;
+    originals = [...provided.slice(offset), ...provided.slice(0, offset)];
+  }
   if (lot.sample) {
     const [cover, second, third] = publicSampleGalleries.get(lot.variety) ?? [1, 2, 4];
     const base = "/marketplace/demo-lots/potato-";
     const references = cover === 1
       ? [publicReferencePhotos[third - 1], publicReferencePhotos[second - 1], `${base}01.webp`]
-      : [`${base}0${cover}-v2.png`, publicReferencePhotos[second - 1], publicReferencePhotos[third - 1]];
+      : [`${base}0${cover}-v2.webp`, publicReferencePhotos[second - 1], publicReferencePhotos[third - 1]];
     const listingNumber = Number(/^illustrative-lot-(\d+)$/.exec(lot.id)?.[1]) || 1;
     const offset = Math.floor((listingNumber - 1) / 5) % references.length;
     return [...new Set([...originals, ...references.slice(offset), ...references.slice(0, offset)])].slice(0, 3);
@@ -900,8 +988,7 @@ function renderBuyerLotDialog() {
   detailPhotoIndex = Math.min(detailPhotoIndex, gallery.length - 1);
   const farmer = lot.practice ? t("তুলনার জন্য দেওয়া আলু", "Example for comparison") : lotFarmer(lot);
   const available = availableKg(lot, data.deals);
-  const asking = Number(lot.askingPriceKg ?? lot.priceKg ?? lot.askingPrice);
-  return `<div class="modal-backdrop" data-action="close-lot"><section class="modal buyer-lot-modal catalogue-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="buyer-lot-title"><button class="modal-close" data-action="close-lot" aria-label="${t("বন্ধ করুন", "Close")}">×</button><div class="catalogue-detail-gallery">${publicLotImage(gallery[detailPhotoIndex])}${gallery.length > 1 ? `<div class="catalogue-gallery-controls"><button class="button button-outline" data-action="lot-photo" data-step="-1" aria-label="${t("আগের ছবি", "Previous photo")}">←</button><span aria-live="polite">${formatter.format(detailPhotoIndex + 1)} / ${formatter.format(gallery.length)}</span><button class="button button-outline" data-action="lot-photo" data-step="1" aria-label="${t("পরের ছবি", "Next photo")}">→</button></div>` : ""}</div><div class="catalogue-detail-copy"><p class="section-kicker">${t("আলুর বিস্তারিত", "LOT DETAILS")}</p><h2 id="buyer-lot-title">${h(lotVariety(lot))}</h2><p>${h(farmer)} · ${h(lot.upazila || "")}${lot.upazila ? ", " : ""}${h(language === "bn" ? districtNamesBn[lot.district] || lot.district : lot.district)}</p><div class="catalogue-detail-price"><strong>${publicPreview ? cataloguePriceText(lot) : priceText(lot)}</strong>${!publicPreview && Number.isFinite(asking) && asking > 0 ? `<span>${t("পুরো লট", "Whole lot")}: ${money(asking * available)}</span>` : ""}</div>${publicPreview && lot.sample ? `<p>${publicPhotoLabel()}</p>` : ""}<dl><div><dt>${t("পাওয়া যাবে", "Available")}</dt><dd>${kg(available)}</dd></div><div><dt>${t("নিতে পারবেন", "Ready for pickup")}</dt><dd>${prettyDate(lot.readyDate)}</dd></div><div class="catalogue-condition"><dt>${t("আলুর অবস্থা", "Condition")}</dt><dd><strong>${h(potatoCondition(lot))}</strong>${lotNotes(lot) ? `<br>${h(lotNotes(lot))}` : ""}</dd></div>${lotPackaging(lot) ? `<div><dt>${t("প্যাকিং", "Packaging")}</dt><dd>${h(lotPackaging(lot))}</dd></div>` : ""}</dl>${publicPreview ? "" : `<button class="button button-green" data-action="contact-lot" data-id="${h(lot.id)}">${t("কৃষকের সাথে যোগাযোগ করুন", "Contact farmer")}</button>`}</div></section></div>`;
+  return `<div class="modal-backdrop" data-action="close-lot"><section class="modal buyer-lot-modal catalogue-detail-dialog" role="dialog" aria-modal="true" aria-labelledby="buyer-lot-title"><button class="modal-close" data-action="close-lot" aria-label="${t("বন্ধ করুন", "Close")}">×</button><div class="catalogue-detail-gallery">${publicLotImage(gallery[detailPhotoIndex])}${gallery.length > 1 ? `<div class="catalogue-gallery-controls"><button class="button button-outline" data-action="lot-photo" data-step="-1" aria-label="${t("আগের ছবি", "Previous photo")}">←</button><span aria-live="polite">${formatter.format(detailPhotoIndex + 1)} / ${formatter.format(gallery.length)}</span><button class="button button-outline" data-action="lot-photo" data-step="1" aria-label="${t("পরের ছবি", "Next photo")}">→</button></div>` : ""}</div><div class="catalogue-detail-copy"><p class="section-kicker">${t("আলুর বিস্তারিত", "LOT DETAILS")}</p><h2 id="buyer-lot-title">${h(lotVariety(lot))}</h2><p>${h(farmer)} · ${h(lot.upazila || "")}${lot.upazila ? ", " : ""}${h(language === "bn" ? districtNamesBn[lot.district] || lot.district : lot.district)}</p><div class="catalogue-detail-price"><strong>${priceText(lot)}</strong></div>${publicPreview && lot.sample ? `<p>${publicPhotoLabel()}</p>` : ""}<dl><div><dt>${t("পাওয়া যাবে", "Available")}</dt><dd>${kg(available)}</dd></div><div><dt>${t("নিতে পারবেন", "Ready for pickup")}</dt><dd>${prettyDate(lot.readyDate)}</dd></div><div class="catalogue-condition"><dt>${t("আলুর অবস্থা", "Condition")}</dt><dd><strong>${h(potatoCondition(lot))}</strong>${lotNotes(lot) ? `<br>${h(lotNotes(lot))}` : ""}</dd></div>${lotPackaging(lot) ? `<div><dt>${t("প্যাকিং", "Packaging")}</dt><dd>${h(lotPackaging(lot))}</dd></div>` : ""}</dl>${publicPreview ? "" : `<button class="button button-green" data-action="contact-lot" data-id="${h(lot.id)}">${t("কৃষকের সাথে যোগাযোগ করুন", "Contact farmer")}</button>`}</div></section></div>`;
 }
 
 function renderFarmerContactDialog() {
@@ -1013,7 +1100,7 @@ function render() {
   document.documentElement.lang = language;
   if (publicPreview) {
     document.body.classList.add("buyer-portal");
-    app.innerHTML = `<div class="public-market-page"><header class="page-shell public-market-header"><a class="brand" href="/" aria-label="${t("আলুসাথীর মূল পাতা", "AluSathi home")}"><span class="brand-mark">${icon("leaf", 21)}</span><strong>${t("আলুসাথী", "AluSathi")}</strong></a><div><button type="button" class="language-btn" data-action="language" aria-label="${t("English", "বাংলা")}">${t("EN", "বাংলা")}</button><a href="/marketplace/buyer.html">${t("ক্রেতা হিসেবে লগইন করুন", "Log in as a buyer")}</a></div></header><main>${renderBuyerHome()}</main>${projectFooter(t)}</div>${detailLotId ? renderBuyerLotDialog() : ""}`;
+    app.innerHTML = `<div class="public-market-page"><header class="page-shell public-market-header"><a class="brand" href="/" aria-label="${t("আলুসাথীর মূল পাতা", "AluSathi home")}"><span class="brand-mark">${icon("leaf", 21)}</span><strong>${t("আলুসাথী", "AluSathi")}</strong></a><div><a class="public-home-link home-return-link" href="/" aria-label="${t("মূল পাতায় ফিরুন", "Back to home")}">${icon("home", 17)}<span class="home-return-text">${t("মূল পাতায় ফিরুন", "Back to home")}</span></a><button type="button" class="language-btn" data-action="language" aria-label="${t("English", "বাংলা")}">${t("EN", "বাংলা")}</button><a href="/marketplace/buyer.html">${t("ক্রেতা হিসেবে লগইন করুন", "Log in as a buyer")}</a></div></header><main>${renderBuyerHome()}</main>${projectFooter(t)}</div>${detailLotId ? renderBuyerLotDialog() : ""}`;
     if (detailLotId && buyerListing(detailLotId)) app.querySelector(".public-market-page").inert = true;
     return;
   }
@@ -1026,7 +1113,7 @@ function render() {
   if (role === "choose") { let selected = ""; try { selected = sessionStorage.getItem("alusathi-role") || ""; } catch { /* Role choice is available at /auth. */ } location.replace(selected === "buyer" ? "./buyer.html" : selected === "farmer" ? "./farmer.html" : "../auth"); return; }
   if (view === "storage") quoteOpen = document.querySelector(".quote-disclosure")?.open ?? quoteOpen;
   const sourcingContext = {t,h,kg,money:rate,prettyDate,districtOptions,today:todayPlus(0),findLot:buyerListing,validDistrict:name=>districts.includes(name)&&name!=='Other',districtName:name=>language==='bn'?districtNamesBn[name]||name:name,findMatches:row=>{buyerSearch={query:'',district:row.district,quantity:row.quantity,readyDate:row.readyDate,budget:row.budget,applied:true,expanded:false};buyerSearchShowAll=false;buyerCatalogueDistrict='';buyerCatalogueVariety='';setView('home');document.querySelector('.buyer-picks')?.scrollIntoView({block:'start'});}};
-  const content = role === "buyer" && ["price-online", "price-stores"].includes(view) ? renderRetailPrices() : role === 'buyer' && ['needs','contacts'].includes(view) ? workspace(view,sourcingContext) : view === "unavailable" ? renderUnavailable() : view === "profile" ? role === "buyer" ? renderBuyerProfilePage() : renderFarmerProfilePage() : view === "saved" && role === "buyer" ? renderSavedLots() : view === "buyer-plan" && role === "buyer" ? renderBuyerPlan() : view === "transport" ? `${role === "buyer" ? '<picture class="buyer-transport-banner" aria-hidden="true"><source srcset="/marketplace/banners/buyer-transport-breeze-v1/banner-still.png" media="(prefers-reduced-motion: reduce)"><img src="/marketplace/banners/buyer-transport-breeze-v1/buyer-transport-breeze.webp" width="2172" height="304" alt=""></picture>' : ""}<section class="section page-shell" id="transport-root"></section>` : view === "passport" || view === "list" ? renderPassport() : view === "offers" && role === "farmer" ? SALES_FEATURE_ENABLED ? renderOffers() : renderUnavailable() : view === "deals" || view === "buyer-offers" ? SALES_FEATURE_ENABLED ? view === "deals" ? renderDeals() : renderBuyerOffers() : renderUnavailable() : view === "storage" ? renderStorage() : role === "buyer" ? renderBuyerHome() : renderFarmerHome();
+  const content = role === "buyer" && ["price-online", "price-stores"].includes(view) ? renderRetailPrices() : role === 'buyer' && ['needs','contacts'].includes(view) ? workspace(view,sourcingContext) : view === "unavailable" ? renderUnavailable() : view === "profile" ? role === "buyer" ? renderBuyerProfilePage() : renderFarmerProfilePage() : view === "saved" && role === "buyer" ? renderSavedLots() : view === "buyer-plan" && role === "buyer" ? renderBuyerPlan() : view === "transport" ? `${role === "buyer" ? '<picture class="buyer-transport-banner" aria-hidden="true"><source srcset="/marketplace/banners/buyer-transport-breeze-v1/banner-still-fast.webp" media="(max-width: 760px), (prefers-reduced-motion: reduce)"><img src="/marketplace/banners/buyer-transport-breeze-v1/buyer-transport-breeze-fast.webp" width="2172" height="304" alt=""></picture>' : ""}<section class="section page-shell" id="transport-root"></section>` : view === "passport" || view === "list" ? renderPassport() : view === "offers" && role === "farmer" ? SALES_FEATURE_ENABLED ? renderOffers() : renderUnavailable() : view === "deals" || view === "buyer-offers" ? SALES_FEATURE_ENABLED ? view === "deals" ? renderDeals() : renderBuyerOffers() : renderUnavailable() : view === "storage" ? renderStorage() : role === "buyer" ? renderBuyerHome() : renderFarmerHome();
   renderShell(content);
   sourcingContext.profile = buyerProfile;
   if(role==='buyer' && ['needs','contacts'].includes(view)) mountWorkspace(view,sourcingContext);
@@ -1075,7 +1162,7 @@ function render() {
       localStorage.setItem(buyerProfileKey,JSON.stringify(profile));
       buyerProfile=profile;
       const account=document.querySelector('[data-action=open-profile]');
-      if(account) account.querySelector('span').textContent=t('প্রোফাইল','Profile');
+      if(account) account.querySelector('span').textContent=t('ক্রেতা','Buyer');
       window.dispatchEvent(new Event('alusathi-buyer-profile-changed'));
     }
   });
@@ -1206,6 +1293,7 @@ document.addEventListener("click", event => {
     buyerCatalogueDistrict = button.dataset.district;
     buyerCatalogueVariety = "";
     buyerCatalogueQuantity = 0;
+    buyerCatalogueMaxPrice = 0;
     buyerSearch = null;
     buyerSearchMessage = "";
     buyerCataloguePage = 1;
@@ -1213,13 +1301,22 @@ document.addEventListener("click", event => {
     document.querySelector("#buyer-catalogue-filters [name=district]")?.focus({preventScroll:true});
     return;
   }
+  if (action === "catalogue-compare-clear") {
+    catalogueSelection = [];
+    document.querySelectorAll('.buyer-contact-card [data-action="catalogue-compare-toggle"]').forEach(toggle => {
+      toggle.setAttribute('aria-pressed', 'false');
+      toggle.textContent = t("তুলনায় রাখুন", "Add to comparison");
+    });
+    document.querySelector('#catalogue-shortlist').innerHTML = catalogueShortlist([]);
+    document.querySelector('[data-action="catalogue-compare-toggle"]')?.focus({ preventScroll: true });
+    return;
+  }
   if (action === "catalogue-compare-open") { openCatalogueComparison(); return; }
-  if (action === "catalogue-costs") { costLotId = ""; button.closest("dialog").close(); setView("buyer-plan"); return; }
   if (action === "lot-costs" && role === "buyer") {
     const lot = buyerListing(button.dataset.id);
     if (!lot) return;
     openBudget({
-      t, h, money: rate, lot,
+      t, h, money: rate, lot: { ...lot, askingPriceKg: publicKgPrice(lot) },
       available: availableKg(lot, data.deals),
       requestedQuantity: view === 'saved' && compareOpen ? comparisonQuantity : view === 'home' ? (buyerSearch?.applied ? buyerSearch.quantity : buyerCatalogueQuantity) : 0,
     });
@@ -1313,7 +1410,7 @@ document.addEventListener("click", event => {
   }
   if (action === "buyer-see-all") { buyerSearch.expanded = false; buyerSearch.applied = true; buyerSearchShowAll = true; buyerCataloguePage = 1; render(); document.querySelector(".buyer-catalogue")?.scrollIntoView({ behavior: "smooth" }); return; }
   if (action === "buyer-expand-area") { if (buyerSearch) { buyerSearch.expanded = true; buyerSearch.applied = true; buyerSearchShowAll = false; render(); } return; }
-  if (action === "clear-buyer-filters" || action === "undo-buyer-search") { stopSearchVoice?.(); publicSort = ""; buyerCatalogueDistrict = ""; buyerCatalogueVariety = ""; buyerCatalogueQuantity = 0; buyerSearch = null; buyerSearchShowAll = false; buyerSearchMessage = ""; buyerCataloguePage = 1; render(); if (action === 'undo-buyer-search') window.scrollTo({top:0,behavior:'instant'}); if (publicPreview) document.querySelector('#buyer-catalogue-filters select')?.focus({preventScroll: true}); return; }
+  if (action === "clear-buyer-filters" || action === "undo-buyer-search") { stopSearchVoice?.(); publicSort = ""; buyerCatalogueDistrict = ""; buyerCatalogueVariety = ""; buyerCatalogueQuantity = 0; buyerCatalogueMaxPrice = 0; buyerSearch = null; buyerSearchShowAll = false; buyerSearchMessage = ""; buyerCataloguePage = 1; render(); if (action === 'undo-buyer-search') window.scrollTo({top:0,behavior:'instant'}); if (publicPreview) document.querySelector('#buyer-catalogue-filters select')?.focus({preventScroll: true}); return; }
   if (action === "catalogue-page") { buyerCataloguePage = Math.max(1, Number(button.dataset.page) || 1); render(); document.querySelector(".buyer-catalogue")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
   if (action === "compare-selected") { const selected = buyerSaved.length ? buyerCompared : practiceCompared; if (selected.length >= 2 && selected.length <= 4) { compareOpen = true; render(); window.scrollTo({top:0, behavior:"instant"}); document.querySelector('#comparison-quantity')?.focus({preventScroll:true}); } return; }
   if (action === "close-comparison") { compareOpen = false; render(); document.querySelector('[data-action=compare-selected]')?.focus({preventScroll:true}); return; }
@@ -1338,6 +1435,7 @@ document.addEventListener("click", event => {
 });
 
 document.addEventListener("change", event => {
+  if (event.target.id === "catalogue-sort") { event.target.form.requestSubmit(); return; }
   if (event.target.id === "lot-switch") { selectedLotId = event.target.value; transportOfferId = ""; render(); return; }
   const checkbox = event.target.closest?.('[data-action="compare-lot"]');
   if (!checkbox) return;
@@ -1487,7 +1585,7 @@ document.addEventListener("submit", async event => {
     buyerSearchMessage = invalidQuantity ? t("১ থেকে ১,০০,০০০ কেজির মধ্যে পরিমাণ লিখুন।", "Enter a quantity between 1 and 100,000 kg.") : missing.length ? `${t("চাহিদা পুরো বোঝা যায়নি। নিচের ঘরগুলো পূরণ করুন: ", "We could not find all the details. Fill in these fields: ")}${missing.join(t(" ও ", " and "))}.` : "";
     buyerSearch.applied = !missing.length && !invalidQuantity;
     buyerCataloguePage = 1;
-    buyerCatalogueDistrict = ""; buyerCatalogueVariety = ""; buyerCatalogueQuantity = 0;
+    buyerCatalogueDistrict = ""; buyerCatalogueVariety = ""; buyerCatalogueQuantity = 0; buyerCatalogueMaxPrice = 0;
     buyerSearchShowAll = buyerSearch.applied;
     render();
     document.querySelector("#buyer-search-edit [name=quantity]")?.focus();
@@ -1508,9 +1606,17 @@ document.addEventListener("submit", async event => {
       form.elements.minKg.focus();
       return;
     }
+    const rawPrice = String(values.maxPrice || "").trim().replace(/[০-৯]/g, digit => String("০১২৩৪৫৬৭৮৯".indexOf(digit)));
+    const maxPrice = rawPrice ? (/^\d+(?:\.\d{1,2})?$/.test(rawPrice) ? validNumber(rawPrice, 0.01, 10000) : null) : 0;
+    if (maxPrice === null) {
+      form.querySelector(".catalogue-filter-error").textContent = t("প্রতি কেজির দাম ঠিক করে লিখুন।", "Enter a valid price per kg.");
+      form.elements.maxPrice.focus();
+      return;
+    }
+    buyerCatalogueMaxPrice = maxPrice;
     buyerCatalogueQuantity = quantity;
     if (publicPreview) {
-      const sort = event.submitter?.name === "sort" ? event.submitter.value : publicSort;
+      const sort = values.sort ?? publicSort;
       publicSort = ["price", "quantity", "oldest"].includes(sort) ? sort : "";
     }
     buyerCatalogueDistrict = districts.includes(values.district) ? values.district : "";
@@ -1518,7 +1624,7 @@ document.addEventListener("submit", async event => {
     if (publicPreview) {
       buyerCataloguePage = 1;
       render();
-      document.querySelector(event.submitter?.name === "sort" ? '.public-sort-chips [aria-pressed="true"]' : ".buyer-catalogue h2")?.focus({preventScroll: true});
+      document.querySelector("#catalogue-sort")?.focus({preventScroll: true});
       return;
     }
     buyerCataloguePage = 1;
@@ -1667,6 +1773,20 @@ function printDeal(id) {
 }
 
 render();
+
+function refreshPublishedLots() {
+  data = load();
+  if (role === "buyer" && view === "home") {
+    const pendingForm = captureFormState();
+    render();
+    restoreFormState(pendingForm);
+  }
+}
+window.addEventListener("storage", event => {
+  if (event.key === storeKey || event.key === null) refreshPublishedLots();
+});
+window.addEventListener("focus", refreshPublishedLots);
+window.addEventListener("alusathi-marketplace-updated", refreshPublishedLots);
 
 async function refreshSharedListings() {
   if (sharedReadBusy) return;

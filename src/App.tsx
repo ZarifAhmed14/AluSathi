@@ -13,6 +13,9 @@ import SupportPage from "@/pages/SupportPage";
 import AboutPage from "@/pages/AboutPage";
 import PolicyPage from "@/pages/PolicyPage";
 import Footer from "@/components/Footer";
+import Admin from "@/pages/Admin";
+import AgentMailbox from "@/pages/AgentMailbox";
+import AgentTheatre from "@/pages/AgentTheatre";
 
 function PageTitle() {
   const { pathname } = useLocation();
@@ -23,6 +26,8 @@ function PageTitle() {
       "/farmer": ["আমার পাতা — আলুসাথী", "Farmer dashboard — AluSathi"],
       "/auth": ["কৃষক নাকি ক্রেতা — আলুসাথী", "Farmer or buyer — AluSathi"],
       "/account": ["আমার অ্যাকাউন্ট — আলুসাথী", "My account — AluSathi"],
+      "/signup": ["নতুন অ্যাকাউন্ট — আলুসাথী", "Create an account — AluSathi"],
+      "/admin": ["অ্যাডমিন — আলুসাথী", "Admin operations — AluSathi"],
       "/contact": ["যোগাযোগ — আলুসাথী", "Contact — AluSathi"],
       "/about": ["আমাদের প্রকল্প — আলুসাথী", "Our Project — AluSathi"],
       "/privacy": ["তথ্য সুরক্ষা — আলুসাথী", "Privacy — AluSathi"],
@@ -37,6 +42,11 @@ function PageTitle() {
   return null;
 }
 
+function AppFooter() {
+  const { pathname } = useLocation();
+  return pathname === "/agent-theatre" ? null : <Footer />;
+}
+
 export default function App() {
   return (
     <LanguageProvider>
@@ -46,7 +56,11 @@ export default function App() {
           <Route path="/" element={<Index />} />
           <Route path="/farmer" element={<Index farmerHome />} />
           <Route path="/auth" element={<DemoEntry />} />
-          <Route path="/account" element={<Auth />} />
+          <Route path="/account" element={<Auth key="signin" />} />
+          <Route path="/signup" element={<Auth key="signup" register />} />
+          <Route path="/admin" element={<Admin />} />
+          <Route path="/agent-mailbox" element={<AgentMailbox />} />
+          <Route path="/agent-theatre" element={<AgentTheatre />} />
           <Route path="/contact" element={<SupportPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PolicyPage />} />
@@ -58,7 +72,7 @@ export default function App() {
           <Route path="/cold-storage" element={<Navigate to="/selling-preparation" replace />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
-        <Footer />
+        <AppFooter />
       </BrowserRouter></DemoProvider></AuthProvider>
     </LanguageProvider>
   );

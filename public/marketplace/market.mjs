@@ -4,10 +4,21 @@ export const todayPlus = days => {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 };
 
+export function completeDemoListing(lot) {
+  return {
+    ...lot,
+    condition: lot.condition || 'harvested',
+    notes: lot.notes || lot.notesBn || 'Sorted potatoes; confirm size and weight at pickup.',
+    notesBn: lot.notesBn || lot.notes || 'বাছাই করা আলু; নেওয়ার সময় আকার ও ওজন মিলিয়ে নিন।',
+    packaging: lot.packaging || lot.packagingBn || 'Jute sacks',
+    packagingBn: lot.packagingBn || lot.packaging || 'পাটের বস্তা',
+  };
+}
+
 const photo = name => `/marketplace/listing-photos/${name}.webp`;
 
 const sampleLots = [
-  {farmerName:"Rahima Begum",condition:"harvested",farmerNameBn:"রহিমা বেগম",district:"Rangpur",upazila:"Pirganj",variety:"Diamant",purpose:"table",quantityKg:1250,askingPriceKg:22,readyIn:0,packaging:"Loose, sorted",packagingBn:"বাছাই করা, খোলা",notes:"Medium and large, dry potatoes; weigh at pickup.",notesBn:"মাঝারি ও বড় শুকনো আলু; নেওয়ার সময় ওজন মিলিয়ে নিন।",images:["potato-01","yellow-sorted","yellow-display"]},
+  {farmerName:"Rahima Begum",condition:"harvested",farmerNameBn:"রহিমা বেগম",district:"Rangpur",upazila:"Pirganj",variety:"Diamant",purpose:"table",quantityKg:1250,askingPriceKg:22,readyIn:0,packaging:"Loose, sorted",packagingBn:"বাছাই করা, খোলা",notes:"Medium and large, dry potatoes; weigh at pickup.",notesBn:"মাঝারি ও বড় শুকনো আলু; নেওয়ার সময় ওজন মিলিয়ে নিন।",images:["yellow-sorted","potato-01","yellow-display"]},
   {farmerName:"Abdul Karim",condition:"cold-storage",farmerNameBn:"আবদুল করিম",district:"Bogura",upazila:"Shibganj",variety:"Cardinal",purpose:"table",quantityKg:840,askingPriceKg:25,readyIn:1,packaging:"Wooden crates",packagingBn:"কাঠের ঝুড়িতে",notes:"Red-skinned potatoes in crates. Check their size before collecting.",notesBn:"লাল খোসার আলু ঝুড়িতে রাখা; নেওয়ার আগে আকার দেখে নিন।",images:["red-crate","red-market","red-tray"]},
   {farmerName:"Nurul Islam",condition:"unharvested",farmerNameBn:"নুরুল ইসলাম",district:"Dinajpur",upazila:"Birganj",variety:"Granola",purpose:"table",quantityKg:2200,askingPriceKg:20,readyIn:2,packaging:"Loose on burlap",packagingBn:"চটের ওপর খোলা",notes:"Mostly similar-sized potatoes. Sacks are not included in the price.",notesBn:"বেশির ভাগ আলু একই আকারের; বস্তা দরের মধ্যে নেই।",images:["yellow-burlap","yellow-basket","yellow-crates"]},
   {farmerName:"Selina Akter",farmerNameBn:"সেলিনা আক্তার",district:"Rajshahi",upazila:"Paba",variety:"Asterix",purpose:"processing",quantityKg:1100,askingPriceKg:27,readyIn:3,packaging:"Jute sacks",packagingBn:"চটের বস্তায়",notes:"Long red-skinned potatoes. Check for yourself if they suit processing.",notesBn:"লম্বা লাল খোসার আলু; প্রক্রিয়াজাতের উপযোগিতা নিজে দেখে নিন।",images:["red-sacks"]},
@@ -50,12 +61,22 @@ const extraSampleLots = [
 
 export const catalogueListings = () => [...sampleLots, ...extraSampleLots].map((lot, i) => {
   const {images, readyIn, ...details} = lot;
-  return {id:`illustrative-lot-${i + 1}`,sample:true,...details,priceKg:details.askingPriceKg,
+  return {id:`illustrative-lot-${i + 1}`,sample:true,...completeDemoListing(details),priceKg:details.askingPriceKg,
     readyDate:todayPlus(readyIn),createdAt:new Date().toISOString(),photo:photo(images[0]),photos:images.map(name=>({src:photo(name)}))};
 });
 
 // Refresh the three local showcase listings without changing their IDs or prices.
 export function refreshShowcaseLots(listings) {
+  const oldDemoCutoff = "2026-11-20T11:31:04.357Z";
+  listings = listings.map(lot => {
+    const name = String(lot.farmerName || lot.farmerNameBn || "").trim().toLowerCase();
+    const photos = [lot.photo, ...(Array.isArray(lot.photos) ? lot.photos.map(item => typeof item === "string" ? item : item?.src) : [])].filter(Boolean);
+    const oldDemo = !lot.sample && !lot.archivedAt && ["zarif ahmed", "জারিফ আহমেদ", "abdul majid", "আবদুল মজিদ"].includes(name)
+      && lot.district === "Rangpur" && lot.variety === "Diamant" && Number(lot.quantityKg) === 1000
+      && Number(lot.askingPriceKg ?? lot.priceKg) === 22 && (!lot.createdAt || Date.parse(lot.createdAt) < Date.parse(oldDemoCutoff))
+      && photos.length > 0 && photos.every(src => /^\/marketplace\/listing-photos\/potato-0[123]\.webp$/.test(src));
+    return oldDemo ? { ...lot, archivedAt: oldDemoCutoff } : lot;
+  });
   const replacements = sampleLots.slice(0, 3);
   let index = 0;
   return listings.map(lot => {

@@ -1,7 +1,8 @@
 import * as ort from "onnxruntime-web/wasm";
 import { potatoImageTensor } from "@/lib/potato-image";
 
-export const POTATO_MATCH_SCORE = 0.8;
+// Conservative acceptance gate: prevent uncertain non-potato photos reaching the potato-only models.
+export const POTATO_MATCH_SCORE = 0.95;
 
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
 
@@ -9,7 +10,7 @@ function getSession() {
   if (!sessionPromise) {
     ort.env.wasm.numThreads = 1;
     ort.env.wasm.wasmPaths = "/";
-    sessionPromise = ort.InferenceSession.create("/models/potato_presence.onnx", { executionProviders: ["wasm"] })
+    sessionPromise = ort.InferenceSession.create("/models/potato_presence.onnx?v=20261130-0357e22c6ba8", { executionProviders: ["wasm"] })
       .catch(error => { sessionPromise = null; throw error; });
   }
   return sessionPromise;

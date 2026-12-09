@@ -1,6 +1,7 @@
 """Same-origin Supabase auth; persistent credentials stay in HttpOnly cookies."""
 import asyncio
 import json
+import hashlib
 import os
 import time
 import urllib.error
@@ -22,6 +23,7 @@ URL = os.getenv("SUPABASE_URL", env.get("VITE_SUPABASE_URL", ""))
 KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY", env.get("VITE_SUPABASE_PUBLISHABLE_KEY", ""))
 ORIGINS = set(os.getenv("ALUSATHI_ORIGINS", "http://127.0.0.1:4173,http://127.0.0.1:4176,http://localhost:4176,http://127.0.0.1:8080,http://localhost:8080").split(","))
 attempts = defaultdict(deque)
+pending_refreshes = {}
 
 def call(path, data=None, token=None, method=None):
     if not URL or not KEY: raise HTTPException(503, "Account services are not connected yet. Please try again later.")
@@ -37,6 +39,21 @@ def call(path, data=None, token=None, method=None):
         allowed = {"email_not_confirmed", "over_email_send_rate_limit", "email_address_not_authorized", "weak_password", "user_already_exists"}
         raise HTTPException(429 if error.code == 429 else 400, code if code in allowed else "auth_failed") from None
     except (OSError, ValueError): raise HTTPException(503, "Account services are not available now. Please try again later.") from None
+
+async def refresh_session(refresh):
+    key = hashlib.sha256(refresh.encode()).hexdigest()
+    task = pending_refreshes.get(key)
+    if task is None:
+        if len(pending_refreshes) >= 128: raise HTTPException(429, "Try again shortly")
+        task = asyncio.create_task(asyncio.to_thread(call, "token?grant_type=refresh_token", {"refresh_token": refresh}))
+        pending_refreshes[key] = task
+        def finished(done):
+            if pending_refreshes.get(key) is done: pending_refreshes.pop(key)
+            if not done.cancelled(): done.exception()
+        task.add_done_callback(finished)
+    # Share only in-flight work; completed sessions are never cached here.
+    return await asyncio.shield(task)
+
 
 async def guard(request):
     if request.headers.get("origin") not in ORIGINS or request.headers.get("x-alusathi-request") != "1": raise HTTPException(403, "Request not allowed")
@@ -71,7 +88,7 @@ async def auth_action(action: str, request: Request):
     if action == "session":
         refresh = request.cookies.get("alusathi_refresh")
         if not refresh: return {"user": None, "access_token": None}
-        try: return session_response(await asyncio.to_thread(call, "token?grant_type=refresh_token", {"refresh_token": refresh}), request)
+        try: return session_response(await refresh_session(refresh), request)
         except HTTPException as error:
             if error.status_code >= 500: raise
             response = session_response({}, request); response.delete_cookie("alusathi_refresh", path="/api"); return response
@@ -97,7 +114,7 @@ async def auth_action(action: str, request: Request):
     if action == "exchange":
         refresh = data.get("refresh_token")
         if not isinstance(refresh, str) or not 1 <= len(refresh) <= 1024: raise HTTPException(400, "Invalid session")
-        return session_response(await asyncio.to_thread(call, "token?grant_type=refresh_token", {"refresh_token": refresh}), request)
+        return session_response(await refresh_session(refresh), request)
     if action == "password":
         token = data.get("access_token")
         if not isinstance(token, str) or not token: raise HTTPException(401, "Sign in first")

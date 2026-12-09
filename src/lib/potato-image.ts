@@ -1,11 +1,9 @@
 import * as ort from "onnxruntime-web/wasm";
+import { decodePotatoPhoto } from "@/lib/photo-check";
 
 export async function potatoImageTensor(file: File) {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await decodePotatoPhoto(file);
   try {
-    if (Math.min(bitmap.width, bitmap.height) < 128 || Math.max(bitmap.width, bitmap.height) > 8000) {
-      throw new Error("Image dimensions are out of range");
-    }
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 224;
     const context = canvas.getContext("2d", { willReadFrequently: true });

@@ -38,3 +38,4 @@ Playwright covered Bangla/English at 320, 390 and 1440 px, keyboard expansion,
 safe link destinations, request empty state, preserved listing drafts and flag-off removal.
 Security review: fixed HTTPS destinations, encoded search query, React-escaped text,
 noopener/noreferrer links, and no new data collection, backend or storage writes.
+

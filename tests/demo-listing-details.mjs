@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { completeDemoListing, catalogueListings } from '../public/marketplace/market.mjs';
+const missing = completeDemoListing({id: 'missing', condition: '', notes: '', packaging: ''});
+assert.equal(missing.condition, 'harvested');
+for (const field of ['notes','notesBn','packaging','packagingBn']) assert.ok(missing[field]);
+const original = {id:'existing', condition:'cold-storage',notes:'Keep my notes',notesBn:'আমার তথ্য',packaging:'Crates',packagingBn:'ঝুড়ি'};
+assert.deepEqual(completeDemoListing(original),original);
+assert.equal(completeDemoListing({notes:'User text'}).notesBn,'User text');
+assert.equal(completeDemoListing({packagingBn:'নিজের বস্তা'}).packaging,'নিজের বস্তা');
+assert.deepEqual(completeDemoListing(missing),missing);
+assert.ok(catalogueListings().every(lot=>lot.condition&&lot.notes&&lot.notesBn&&lot.packaging&&lot.packagingBn));
+console.log('Demo details: missing fields filled, entered details preserved, migration stable, all sample lots complete.');

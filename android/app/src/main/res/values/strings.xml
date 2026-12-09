@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AluSathi</string>
+    <string name="title_activity_main">AluSathi</string>
+    <string name="package_name">io.github.zarifahmed14.alusathi</string>
+    <string name="custom_url_scheme">io.github.zarifahmed14.alusathi</string>
+</resources>

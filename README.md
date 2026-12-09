@@ -90,6 +90,13 @@ The installable app caches its shell and selected resources. Image models downlo
 
 **AgriSphere AI → FarmMarket:** fair-price market access and demand matching, supported by pricing information, lot comparisons, and direct farmer–buyer connections.
 
+## Android and iOS
+
+The native projects are in `android/` and `ios/`, using Capacitor and the shared
+web application. Run `npm run android:build` to create an Android APK. iOS builds
+require a Mac with Xcode. See [mobile build instructions](docs/MOBILE.md) for setup,
+sync commands, testing, signing, and backend integration boundaries.
+
 ## Farmer and buyer discovery
 
 See the [complete buyer-finding guide](docs/BUYER-FINDING-GUIDE.md) for both user journeys, Facebook sources, WhatsApp group setup, shared local listings, privacy, retry behavior and the hosted-storage requirements before a live release.

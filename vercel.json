@@ -1,21 +1,31 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "functions": { "api/today-ai.mjs": { "maxDuration": 20 }, "api/auth/[action].mjs": { "maxDuration": 20 } },
   "headers": [
     { "source": "/(.*)", "headers": [
-      { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+      { "key": "Content-Security-Policy", "value": "frame-ancestors 'self'" },
       { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+      { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
       { "key": "Permissions-Policy", "value": "camera=(self), microphone=(self), geolocation=(self)" }
     ] },
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ],
   "rewrites": [
     { "source": "/account", "destination": "/index.html" },
+    { "source": "/signup", "destination": "/index.html" },
+    { "source": "/admin", "destination": "/index.html" },
     { "source": "/auth", "destination": "/index.html" },
     { "source": "/farmer", "destination": "/index.html" },
     { "source": "/life-cycle", "destination": "/index.html" },
     { "source": "/selling-preparation", "destination": "/index.html" },
     { "source": "/selling-preparation/details", "destination": "/index.html" },
-    { "source": "/cold-storage", "destination": "/index.html" }
+    { "source": "/cold-storage", "destination": "/index.html" },
+    { "source": "/about", "destination": "/index.html" },
+    { "source": "/help", "destination": "/index.html" },
+    { "source": "/contact", "destination": "/index.html" },
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" }
   ]
 }

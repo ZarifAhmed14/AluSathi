@@ -109,3 +109,6 @@ body:has(.profile-backdrop,.catalogue-contact-dialog,.catalogue-detail-dialog) {
 .budget-assumed { padding:16px; border:1px solid var(--home-line); border-radius:12px; }
 .budget-estimate-detail output { min-height:48px; padding:12px 14px; }
 [data-action="voice-search"] svg { vertical-align:middle; margin-inline-end:4px; }
+
+.buyer-budget input[aria-invalid="true"] { border:2px solid #a13a28; }
+.budget-resale #budget-resale-error { color:#923522; font-weight:600; }

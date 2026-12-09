@@ -20,7 +20,7 @@ export function AuthProvider({ children }: {children: ReactNode}) {
   const refreshBusy = useRef(false);
   const sessionVersion = useRef(0);
   async function accept(data: {access_token?: string; user?: User}) {
-    if (nativeAuth) setRecovering(nativeRecovery(data.user?.id));
+    setRecovering(nativeRecovery(data.user?.id));
     const changed = await bindAccount(data.user?.id || null, data.access_token || null);
     setAccessToken(data.access_token || null); setUser(data.user || null);
     if (changed) {
@@ -36,16 +36,18 @@ export function AuthProvider({ children }: {children: ReactNode}) {
       if (refreshBusy.current) return;
       refreshBusy.current = true;
       const version = sessionVersion.current;
+      const code = initial ? new URLSearchParams(window.location.search).get('code') : null;
       try {
-        const fragment = new URLSearchParams(window.location.hash.slice(1));
-        const token = initial ? fragment.get('refresh_token') : null;
-        if (token) {
-          setRecovering(fragment.get('type') === 'recovery');
+        if (code) {
           window.history.replaceState(null, '', '/account');
         }
-        const data = await accountRequest(token ? 'exchange' : 'session', token ? {refresh_token: token} : {});
+        const data = await accountRequest(code ? 'exchange' : 'session', code ? {code} : {});
+        if (code) {
+          if (data.recovering && data.user?.id) sessionStorage.setItem('alusathi-auth-recovery', data.user.id);
+          else finishNativeRecovery();
+        }
         if (active && version === sessionVersion.current) await accept(data);
-      } catch { /* Guest features remain available offline. */ }
+      } catch { if (code && active && version === sessionVersion.current) sessionStorage.setItem('alusathi-auth-link-error', '1'); }
       finally { refreshBusy.current = false; if (active) setLoading(false); }
     };
     refresh(true);
@@ -68,7 +70,7 @@ export function AuthProvider({ children }: {children: ReactNode}) {
     sessionVersion.current++;
     if (user) await disablePush(user.id).catch(() => {});
     await accountRequest('signout', {access_token: getAccessToken()});
-    await accept({}); setRecovering(false);
+    await accept({}); finishNativeRecovery(); setRecovering(false);
   }
   return <AuthContext.Provider value={{configured, user, loading, recovering, recordOwnerId: recordOwnerId(), finishRecovery: () => {finishNativeRecovery(); setRecovering(false);},
     signIn: (email, password) => submit('signin', {email, password}),

@@ -1,0 +1,61 @@
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+const base = process.env.BASE_URL || 'http://127.0.0.1:4176';
+const fixture = 'tests/fixtures/potato-diamant.jpg';
+(async () => {
+  const browser = await chromium.launch();
+  const failures = [];
+  async function check(name, run, models = {}) {
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+    await context.addInitScript(() => {
+      sessionStorage.setItem('alusathi-demo', 'true'); sessionStorage.setItem('alusathi-role', 'farmer');
+      localStorage.setItem('alusathi-lang', 'en');
+    });
+    for (const [module, body] of Object.entries({
+      'potato-presence-model': 'export const POTATO_MATCH_SCORE=.95; export async function potatoPresenceScore(){return .99}',
+      'tuber-offline-model': 'export async function scanPotatoTuberOffline(){return {label:"healthy",defectScore:.1}}',
+      'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return null}', ...models,
+    })) await context.route(new RegExp('/src/lib/' + module + '\\.ts(?:\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body }));
+    try {
+      const page = await context.newPage(); page.setDefaultTimeout(10000);
+      await page.goto(base + '/farmer#photos', { waitUntil: 'domcontentloaded', timeout: 60000 });
+      const scan = page.locator('.potato-scan'); await scan.waitFor();
+      const input = scan.locator('input[type=file]:not([capture])');
+      await input.setInputFiles(fixture);
+      await run({ page, scan, input, context, inspect: () => scan.getByRole('button', { name: 'Check photo', exact: true }).click() });
+      console.log('PASS:', name);
+    } catch (e) { failures.push(name); console.error('FAIL:', name, e.message.split('\n')[0]); }
+    finally { await context.close(); }
+  }
+  try {
+    await check('condition completes when optional variety stalls', async ({ scan, inspect }) => {
+      await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor();
+      await scan.getByText('Variety check is unavailable. The surface result is still shown.', { exact: true }).waitFor();
+    }, { 'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return new Promise(()=>{})}' });
+    await check('condition-model failure has an actionable, distinct error', async ({ scan, inspect }) => {
+      await inspect(); await scan.getByText('The surface-check model could not run. Check your connection and retry.', { exact: true }).waitFor();
+      assert.equal(await scan.getByText('How long since harvest?', { exact: true }).count(), 0);
+    }, { 'tuber-offline-model': 'export async function scanPotatoTuberOffline(){throw new Error("model_load_failed")}' });
+    await check('leaf fallback keeps the first unconfirmed photo', async ({ scan, inspect }) => {
+      await inspect(); await scan.getByRole('button', { name: 'Continue with leaf questions', exact: true }).waitFor();
+    }, { 'potato-presence-model': 'export const POTATO_MATCH_SCORE=.95; export async function potatoPresenceScore(){return .1}' });
+    await check('dark photo gets capture guidance instead of a model verdict', async ({ page, scan, input, inspect }) => {
+      const data = await page.evaluate(() => { const c = document.createElement('canvas'); c.width=c.height=256; return c.toDataURL('image/png').split(',')[1]; });
+      await input.setInputFiles({ name: 'dark.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+      await inspect(); await scan.getByText('The photo is too dark. Retake it in daylight without a shadow over the potato.', { exact: true }).waitFor();
+    });
+    await check('failed saving preserves the valid surface result', async ({ page, scan, inspect }) => {
+      await page.evaluate(() => { const original = Storage.prototype.setItem; Storage.prototype.setItem = function(k,v) { if(k==='alusathi-field-actions-v1') throw new DOMException('Full','QuotaExceededError'); return original.call(this,k,v); }; });
+      await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor();
+      await scan.getByText('The result is shown, but could not be saved. Free some device storage and check again.', { exact: true }).waitFor();
+      assert.equal(await scan.getByText('The photo could not be checked. Please try again.', { exact: true }).count(), 0);
+    });
+    await check('separate rear-camera and gallery controls fit a small phone', async ({ page, scan }) => {
+      assert.equal(await scan.locator('input[capture="environment"]').count(), 1);
+      await scan.getByRole('button', { name: 'Take photo', exact: true }).waitFor();
+      await page.setViewportSize({ width: 320, height: 800 });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    });
+  } finally { await browser.close(); }
+  assert.deepEqual(failures, [], 'Scanner reliability regressions');
+})().catch(e => { console.error(e.message); process.exitCode = 1; });

@@ -58,21 +58,21 @@ const screenshotFolder = 'test-results/local-bug-fixes';
         assert.equal(await page.locator('[name=name]').inputValue(),'');
         await context.close();
       }
-      // Failed and partially successful feeds never invent a price for an unknown shop.
+      // Missing feeds use labelled fixed examples; verified and saved observations remain distinct.
       {
         const {context,page,setPriceFeed} = await session(width,lang);
         await page.goto(base+'/marketplace/buyer.html#buyer-plan');
-        await page.locator('[data-retail-group] [role=status]').first().filter({hasText:bn ? 'এখন দাম দেখা যাচ্ছে না' : 'Prices are temporarily unavailable'}).waitFor();
-        assert.deepEqual(await page.locator('.retail-price-cell strong').allTextContents(),Array(7).fill('—'));
-        assert.equal(await page.locator('.retail-price-cell span').filter({hasText:bn ? 'দর পাওয়া যায়নি' : 'Price not available'}).count(),7);
+        await page.locator('[data-retail-group] [role=status]').first().filter({hasText:bn ? 'স্থির নমুনা দর' : 'Showing fixed demo estimates'}).waitFor();
+        assert.deepEqual(await page.locator('.retail-price-cell strong').allTextContents(),[30,32,40,30,30,40,30].map(format));
+        assert.equal(await page.locator('.retail-price-cell span').filter({hasText:bn ? 'নমুনা দর' : 'Demo estimate'}).count(),7);
         await noOverflow(page);
         await page.screenshot({path:`${screenshotFolder}/prices-${lang}-${width}.png`});
         setPriceFeed({checkedAt:instant.toISOString(),prices:{'chaldal-regular':32}});
         await page.locator('.retail-refresh').first().click();
         await page.locator('.retail-price-cell strong').first().filter({hasText:format(32)}).waitFor();
-        assert.equal(await page.locator('.retail-price-cell strong').filter({hasText:'—'}).count(),6);
+        assert.equal(await page.locator('.retail-price-cell span').filter({hasText:bn?'নমুনা দর':'Demo estimate'}).count(),6);
         setPriceFeed(null);await page.locator('.retail-refresh').first().click();
-        await page.locator('[data-retail-group] [role=status]').first().filter({hasText:bn ? 'এখন দাম দেখা যাচ্ছে না' : 'Prices are temporarily unavailable'}).waitFor();
+        await page.locator('[data-retail-group] [role=status]').first().filter({hasText:bn ? 'সংরক্ষিত দর ও নমুনা দর' : 'Showing saved prices and demo estimates'}).waitFor();
         assert.equal(await page.locator('.retail-price-cell strong').first().innerText(),format(32));
         await context.close();
       }
@@ -83,7 +83,7 @@ const screenshotFolder = 'test-results/local-bug-fixes';
         await page.goto(base+'/marketplace/buyer.html');
         await page.locator('[data-action=lot-costs][data-id=regression-large-load]').click();
         const modal = page.locator('.buyer-budget-modal');
-        await modal.locator('[name=budget]').fill('300000');await modal.locator('[name=quantity]').fill('6000');
+        await modal.locator('[name=budget]').fill('300000');await modal.locator('[name=quantity]').fill('6000');await modal.locator('[name=resale]').fill('30');
         await modal.locator('[data-expense-mode=estimate]').click();await modal.locator('[type=submit]').click();
         await modal.locator('.budget-incomplete').filter({hasText:bn ? '৫,০০০' : '5,000'}).waitFor();
         assert.equal(await modal.locator('.budget-total,.budget-profit').count(),0);
@@ -93,9 +93,10 @@ const screenshotFolder = 'test-results/local-bug-fixes';
         await modal.locator('[data-expense-mode=manual]').click();
         for (const [key,value] of Object.entries({transport:'29000',labour:'2400',loading:'1000',toll:'2000',phone:'100',other:'0'})) await modal.locator(`[name=${key}]`).fill(value);
         await modal.locator('[type=submit]').click();
-        await modal.locator('.budget-total strong').filter({hasText:format(133500)}).waitFor();
+        await modal.locator('[name=resale]').fill('30');
+        await modal.locator('.budget-total strong').filter({hasText:format(13500)}).waitFor();
         await modal.locator('[name=quantity]').fill('5000');await modal.locator('[data-expense-mode=estimate]').click();
-        await modal.locator('[type=submit]').click();await modal.locator('.budget-total strong').filter({hasText:format(172700)}).waitFor();
+        await modal.locator('[type=submit]').click();await modal.locator('.budget-total strong').filter({hasText:format(22700)}).waitFor();
         await context.close();
       }
       // Invalid requests cannot display unrelated listings as matching results.

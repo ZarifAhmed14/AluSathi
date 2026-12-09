@@ -1,7 +1,7 @@
 
 .farmer-v2[data-view="photos"] { background: var(--home-sky); color: var(--home-ink); }
 .farmer-v2[data-view="photos"] main { background: transparent; }
-.farmer-photo-scene { position: relative; height: clamp(150px, 13vw, 220px); overflow: hidden; background: #bde8d8 url('/alusathi-photo-banner-v2.png') center 25% / cover no-repeat; }
+.farmer-photo-scene { position: relative; height: clamp(150px, 13vw, 220px); overflow: hidden; background: #bde8d8 url('/alusathi-photo-banner-v2-fast.webp') center 25% / cover no-repeat; }
 .farmer-v2[data-view="photos"] .photo-page-titlebar { max-width: 1240px; padding: 26px 28px 0; }
 .farmer-v2[data-view="photos"] .photo-page-titlebar .farmer-greeting { min-height: auto; margin: 0; }
 .farmer-v2[data-view="photos"] .photo-page-titlebar h1 { margin: 0; font-size: clamp(26px,3vw,34px); line-height: 1.3; color: var(--home-ink); }
@@ -78,3 +78,17 @@
 
 .photo-page-titlebar .photo-crop-age { display:inline-flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:14px; padding:10px 16px; border:1px solid #b9d4c6; border-radius:12px; background:#fffef8; color:#123c30; }
 .photo-crop-age strong { font-size:20px; }
+
+.photo-crop-age .photo-crop-age-help { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; min-height:24px; padding:0; border:0; border-radius:50%; background:transparent; color:#527268; cursor:pointer; }
+.photo-crop-age-help:focus-visible { outline:2px solid #176049; outline-offset:2px; }
+.photo-capture-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:12px; }
+.photo-capture-actions .secondary-main { min-height:44px; }
+.live-camera-dialog { width: calc(100% - 24px); max-width: 640px; max-height: calc(100dvh - 24px); overflow-y: auto; border: 1px solid #cbded5; border-radius: 20px; background: #fffdf7; color: #153f33; padding: 22px; }
+.live-camera-preview { overflow: hidden; border-radius: 12px; background: #10271f; }
+.live-camera-preview video { display: block; width: 100%; height: min(52dvh, 480px); object-fit: contain; }
+.live-camera-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.live-camera-actions button { min-height: 48px; flex: 1 1 150px; }
+.photo-target { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.photo-target legend { margin-bottom: 8px; font-weight: 700; }
+.photo-target label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--home-line, #cbded5); border-radius: 12px; cursor: pointer; }
+.photo-target label:has(input:checked) { background: var(--home-soft, #e4f1e7); border-color: var(--home-green, #165b45); }

@@ -18,12 +18,15 @@ except ModuleNotFoundError:
 
 
 class ManifestDataset(Dataset):
-    def __init__(self, root: Path, manifest: Path, class_names: list[str], transform):
+    def __init__(self, root: Path, manifest: Path, class_names: list[str], transform, rows=None):
         self.root = root
         self.transform = transform
         self.class_to_index = {name: index for index, name in enumerate(class_names)}
-        with manifest.open(newline="", encoding="utf-8-sig") as source:
-            self.rows = [row for row in csv.DictReader(source) if row["label"] in self.class_to_index]
+        if rows is not None:
+            self.rows = rows
+        else:
+            with manifest.open(newline="", encoding="utf-8-sig") as source:
+                self.rows = [row for row in csv.DictReader(source) if row["label"] in self.class_to_index]
 
     def __len__(self) -> int:
         return len(self.rows)
@@ -108,12 +111,24 @@ def main() -> None:
     parser.add_argument("--model", type=Path, default=Path("ml/artifacts/potato_mobilenet_v3.pt"))
     parser.add_argument("--output", type=Path, default=Path("ml/artifacts/regional_evaluation.json"))
     parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--field-manifest", type=Path, help="Evaluate the untouched test split of a reviewed field candidate")
     args = parser.parse_args()
     manifest = args.manifest or args.data / "online_import_manifest.csv"
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(args.model, map_location=device, weights_only=True)
     class_names = checkpoint["class_names"]
+    field_rows, field_audit = None, None
+    if args.field_manifest:
+        try:
+            from ml.field_dataset import load_field_manifest, grouped_field_metrics
+        except ModuleNotFoundError:
+            from field_dataset import load_field_manifest, grouped_field_metrics
+        _, _, _, reviewed, field_audit = load_field_manifest(args.data, args.field_manifest, class_names)
+        recorded = checkpoint.get("metrics", {}).get("dataset_audit") or {}
+        if any(recorded.get(key) != field_audit[key] for key in ("manifest_sha256", "image_set_sha256")):
+            raise ValueError("Candidate checkpoint must originate from this unchanged grouped field manifest")
+        field_rows = [{**row, "filename": row["file"]} for row in reviewed if row["split"] == "test"]
     model = models.mobilenet_v3_small(weights=None)
     model.classifier[3] = torch.nn.Linear(model.classifier[3].in_features, len(class_names))
     model.load_state_dict(checkpoint["state_dict"])
@@ -124,7 +139,7 @@ def main() -> None:
         transforms.ToTensor(),
         transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
     ])
-    dataset = ManifestDataset(args.data, manifest, class_names, preprocess)
+    dataset = ManifestDataset(args.data, manifest, class_names, preprocess, rows=field_rows)
     loader = DataLoader(dataset, batch_size=args.batch_size, num_workers=0)
     records = []
     with torch.inference_mode():
@@ -158,8 +173,15 @@ def main() -> None:
     for row in records:
         groups[row["source"]].append(row)
     raw = classification_metrics(records, class_names)
+    if field_rows is not None:
+        metadata = {row["filename"]: row for row in field_rows}
+        for row in records:
+            row.update({key: metadata[row["filename"]][key] for key in ("phone_id", "location", "lighting", "background")})
     report = {
-        "evaluation_scope": "External regional images excluded from model training",
+        "evaluation_scope": "Reviewed, specimen/session-separated field test split" if field_rows is not None else "External regional images excluded from model training",
+        "field_validated": False,
+        "field_dataset_audit": field_audit,
+        "by_field_conditions": grouped_field_metrics(records) if field_rows is not None else None,
         "model": args.model.name,
         "device": str(device),
         "images": len(records),

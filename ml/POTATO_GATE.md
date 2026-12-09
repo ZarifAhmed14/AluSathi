@@ -1,5 +1,16 @@
 # Potato-photo gate
 
+## Current recognition refresh
+
+The 30 November 2026 browser model retains the existing encoder and broad-object
+negative rejection head, with a new binary classifier fitted on 2,128 cleaned
+training originals plus training-only derived views. Validation uses 942 images;
+the development test uses 5,589. The model request is versioned to bypass stale
+service-worker model caches. See [the refresh report](../docs/POTATO-PRESENCE-REFRESH.md)
+and `ml/artifacts/potato_presence_refresh.metrics.json` for source credits,
+counts, comparative results and limitations. The older training record below
+describes the previous model, not the current checkout's classifier.
+
 The scanner accepts one photo first. It asks for a second or third view only when potato presence, variety, or visible condition is unclear. A clearly rejected object gets only “Not a potato”; it never receives a variety, defect, or storage-age result. The gate is separate from the two-variety and visible-defect models.
 
 ## Sources and replay

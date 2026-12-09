@@ -49,7 +49,7 @@ export function budgetContent({t,h,lot,available,requestedQuantity}) {
   const value=key=>savedValue(key).trim()||examples[key]||'';
   const asking=Number(lot?.askingPriceKg??lot?.priceKg??lot?.askingPrice),price=asking>0&&Number.isFinite(asking)?String(asking):'';
   const quantity=requestedQuantity > 0 ? String(requestedQuantity) : value('quantity') || String(Math.min(200, available));
-  const input=(key,bn,en,initial=value(key))=>`<label>${t(bn,en)}<input name="${key}" inputmode="decimal" maxlength="24" value="${h(initial)}" autocomplete="off"></label>`;
+  const input=(key,bn,en,initial=value(key))=>`<label>${t(bn,en)}<input name="${key}" inputmode="decimal" maxlength="24" value="${h(initial)}" autocomplete="off" ${key==='resale'?'required aria-required="true" aria-describedby="budget-resale-error"':''}></label>`;
   return `<section class="buyer-budget" aria-labelledby="budget-title"><header><p class="budget-eyebrow">${t('কেনার আগে হিসাব','Plan before buying')}</p><h2 id="budget-title">${t('লাভের হিসাব','Estimate profit')}</h2><p>${t('বাজেট আর কত কেজি কিনবেন লিখে হিসাব দেখুন।','Enter your budget and how many kilos you want to buy.')}</p>${lot?`<p class="budget-lot">${h(lot.variety)} · ${h(lot.farmerName||'')} · ${h(String(available))} ${t('কেজি পাওয়া যাবে','kg available')}</p>`:''}</header>
   <form data-budget-form novalidate><div class="budget-main-fields">${input('budget','আপনার বাজেট কত? (৳)','Your budget (৳)')}${input('quantity','কত কেজি কিনবেন?','How many kg will you buy?',quantity)}${price ? `<div class="budget-listed-price"><span>${t('তালিকার আলুর দাম / কেজি','Listing price per kg')}</span><strong>৳${h(price)}</strong><input type="hidden" name="price" value="${h(price)}"></div>` : input('price','আলুর সম্মত দর / কেজি (৳)','Agreed potato price per kg (৳)')}</div>
   ${price ? '' : `<p>${t('তালিকায় কেজির দর নেই। কৃষকের সঙ্গে ঠিক করা দর লিখলে পুরো হিসাব দেখা যাবে।','This listing has no price per kg. Enter the price agreed with the farmer to see the full calculation.')}</p>`}
@@ -64,7 +64,7 @@ export function budgetContent({t,h,lot,available,requestedQuantity}) {
     <p><a href="https://bba.gov.bd/pages/static-pages/6922e0df933eb65569e28f60">${t('সেতুর টোল','Bridge toll')}</a> · <a href="https://chologari.com/truck-bhara-rate-chart">${t('শ্রমিকের খরচ','Loading cost benchmark')}</a></p>`:''}
   <fieldset><legend>${t('আলাদা খরচ লিখুন','Enter separate expenses')}</legend><p>${t('যে খরচ নেই, ০ লিখুন। ফাঁকা ঘর মানে খরচ জানা নেই। একই খরচ দুবার লিখবেন না।','Enter 0 if there is no charge. Blank means unknown. Do not enter the same cost twice.')}</p><div class="budget-expenses">${expenseFields.map(([key,bn,en])=>input(key,bn+' (৳)',en+' (৳)',saved.expenseMode==='manual'?examples[key]??'':value(key))).join('')}</div><p>${t('বস্তা, ওজন মাপা ও বাজারের ফি থাকলে অন্যান্য খরচে যোগ করুন। হিমাগারের খরচ চাইলে আলাদা করে লিখুন।','Use Other costs for sacks, weighing and market fees. Leave cold storage blank if it does not apply.')}</p></fieldset>
   </details>
-  <details class="budget-resale"><summary>${t('সম্ভাব্য বিক্রির দাম (ঐচ্ছিক)','Expected resale price (optional)')}</summary>${input('resale','বিক্রির দাম / কেজি (৳)','Resale price per kg (৳)')}</details>
+  <div class="budget-resale">${input('resale','সম্ভাব্য বিক্রির দাম / কেজি (৳) *','Expected resale price per kg (৳) *')}<p id="budget-resale-error" role="alert" hidden></p></div>
   <button class="button button-green" type="submit">${t('হিসাব করুন','Calculate')}</button>
   <p class="budget-save-status" role="status"></p><div class="budget-results" data-budget-results aria-live="polite"></div>
 </form></section>`;
@@ -84,7 +84,22 @@ export function mountBudget(root,{t,h,money,lot,available=Infinity}) {
   };
   let expenseMode = '';
   let calculationTimer;
+  const resaleInput = form.elements.resale;
+  const resaleError = form.querySelector('#budget-resale-error');
+  const validateResale = (focus = false) => {
+    const resale = budgetNumber(resaleInput.value);
+    const valid = resale !== null && resale <= 10000;
+    resaleError.hidden = valid;
+    resaleError.textContent = valid ? '' : t('প্রতি কেজি কত দামে বিক্রি করবেন লিখুন। তারপর হিসাব করুন।','Enter your selling price per kg, then calculate.');
+    resaleInput.setAttribute('aria-invalid',String(!valid));
+    if (!valid) {
+      output.replaceChildren();
+      if (focus) { resaleInput.focus(); resaleInput.scrollIntoView({block:'center',behavior:'instant'}); }
+    }
+    return valid;
+  };
   const draw=()=>{
+    if (!validateResale()) return;
     const values=Object.fromEntries(new FormData(form)),r=calculateBudget({...values,expenseMode},lot?available:Infinity);
     try {localStorage.setItem(budgetStorageKey(lot),JSON.stringify({...values, fareRevision: 4, expenseMode}));root.querySelector('.budget-save-status').textContent='';}catch{root.querySelector('.budget-save-status').textContent=t('এই ব্রাউজারে সেভ হয়নি। হিসাবটি নিচে আছে।','Not saved in this browser. The result is shown below.');}
     if (r.needsTruckQuote) {
@@ -100,8 +115,7 @@ export function mountBudget(root,{t,h,money,lot,available=Infinity}) {
       return;
     }
     if(r.invalid){output.innerHTML=`<p class="budget-incomplete" role="alert">${t('সঠিক বাজেট, কেজি ও আলুর দাম লিখুন। লটে যত কেজি আছে, তার বেশি দেওয়া যাবে না।','Check budget, kg and potato price. Quantity cannot exceed this lot’s available kg.')}</p>`;return;}
-    output.innerHTML=`${lot?.sample?`<p>${t('নমুনা খরচ · যাচাই করা দর নয়','Example expenses · confirm your actual quote')}</p>`:''}<div class="budget-total ${r.remaining<0?'over-budget':''}"><span>${r.complete?t(r.remaining<0?'বাজেটের চেয়ে বেশি':'বাকি টাকা',r.remaining<0?'Over budget':'Remaining balance'):t('হিসাব অসম্পূর্ণ','Calculation incomplete')}</span><strong>${r.complete?money(Math.abs(r.remaining)):'—'}</strong><p>${r.complete?t('এটি বাজেটের বাকি টাকা, লাভ নয়।','This is your remaining budget, not profit.'):t('সব খরচ জানা হলে বাকি টাকা দেখা যাবে। ফাঁকা খরচকে শূন্য ধরা হয়নি।','Remaining balance needs all costs. Blank expenses were not counted as zero.')}</p></div>
-    ${r.profit === null ? '' : `<p class="budget-profit"><strong>${money(Math.abs(r.profit))} ${r.profit < 0 ? t('লোকসান','loss') : r.profit > 0 ? t('লাভ','profit') : t('লাভ-লোকসান নেই','break-even')}</strong></p>`}
+    output.innerHTML=`${lot?.sample?`<p>${t('আনুমানিক পরিবহন ও অন্যান্য খরচ','Estimated transport and other expenses')}</p>`:''}<div class="budget-total ${r.profit !== null && r.profit<0?'over-budget':''}"><span>${r.profit !== null ? (r.profit<0?t('লোকসান','Loss'):r.profit>0?t('লাভ','Profit'):t('লাভ-লোকসান নেই','Break-even')) : t(r.complete?'লাভ–লোকসান':'হিসাব অসম্পূর্ণ',r.complete?'Profit / loss':'Calculation incomplete')}</span><strong>${r.profit !== null?money(Math.abs(r.profit)):'—'}</strong>${r.profit !== null ? '' : `<p>${r.complete?t('লাভ–লোকসান দেখতে সম্ভাব্য বিক্রির দাম লিখুন।','Enter the expected resale price to calculate profit or loss.'):t('সব খরচ লিখলে পুরো হিসাব দেখা যাবে।','Enter all expenses to complete the calculation.')}</p>`}</div>
     <dl class="budget-breakdown"><div class="budget-sum"><dt>${r.complete?t('মোট খরচ','Total expenses'):t('এখন পর্যন্ত জানা খরচ','Known expenses so far')}</dt><dd>${money(r.subtotal)}</dd></div>${r.complete?`<div><dt>${t('প্রতি কেজির মোট খরচ','Total cost per kg')}</dt><dd>${money(r.unitCost)}</dd></div>`:''}</dl>`;
   };
   form.addEventListener('submit',event=>{
@@ -111,8 +125,9 @@ export function mountBudget(root,{t,h,money,lot,available=Infinity}) {
       choices[0].focus();
       return;
     }
-    submitted=false;
     clearTimeout(calculationTimer);
+    if (!validateResale(true)) { submitted=false; return; }
+    submitted=false;
     output.textContent = t('হিসাব করা হচ্ছে…','Calculating…');
     output.scrollIntoView({block:'nearest',behavior:'smooth'});
     calculationTimer = setTimeout(() => {
@@ -154,7 +169,7 @@ export function mountBudget(root,{t,h,money,lot,available=Infinity}) {
       fields[0].focus();
     }
   });
-  form.addEventListener('input',()=>{updateAssumed();if(submitted)draw();});
+  form.addEventListener('input',event=>{updateAssumed();if(submitted)draw();else if(event.target===resaleInput && !resaleError.hidden)validateResale();});
 }
 export function openBudget(context) {
   document.querySelector('.buyer-budget-modal')?.remove();

@@ -343,7 +343,7 @@
 .season-milestones svg, .season-week button svg { color:var(--home-muted); }
 .season-milestones button[aria-current="step"], .season-week button[aria-pressed=true] { background:var(--home-soft); border-color:var(--home-green); }
 .season-milestones button:hover, .season-week button:hover { border-color:var(--home-green); }
-.season-milestones button[aria-current="step"] svg, .season-week button .season-completed, .season-record { color:var(--home-green); }
+.season-milestones button[aria-current="step"] svg, .season-record { color:var(--home-green); }
 .season-stage { padding:14px 16px; border-radius:18px; background:color-mix(in srgb,var(--home-soft) 55%,white); }
 .season-stage-heading { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
 .season-stage-heading > span { display:grid; place-items:center; flex:none; width:46px; height:46px; border-radius:12px; background:white; color:var(--home-green); }
@@ -375,7 +375,7 @@
 .season-day-details h3 { margin:0; font-size:16px; font-weight:700; }
 .season-calendar { margin-top:16px; overflow:hidden; }
 .season-calendar-head, .season-calendar-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.season-calendar-head { position:relative; isolation:isolate; overflow:clip; justify-content:space-between; gap:24px; padding:26px; border:1px solid #e6d2ae; border-radius:20px; color:var(--home-ink); background:#fffaf0 url("/banners/season-calendar-warm-field.png") center bottom / 100% 100% no-repeat; }
+.season-calendar-head { position:relative; isolation:isolate; overflow:clip; justify-content:space-between; gap:24px; padding:26px; border:1px solid #e6d2ae; border-radius:20px; color:var(--home-ink); background:#fffaf0 url("/banners/season-calendar-warm-field-fast.webp") center bottom / 100% 100% no-repeat; }
 .season-calendar-title { display:flex; align-items:center; gap:18px; }
 .season-calendar-emblem { display:flex; flex-direction:column; align-items:center; justify-content:start; flex:none; width:72px; min-height:82px; border:1px solid #decbb1; border-radius:13px; overflow:hidden; background:#fff; color:var(--home-ink); box-shadow:0 4px 0 #e9ddca,0 9px 18px #76552b12; transform:rotate(-4deg); }
 .season-calendar-emblem > span { display:flex; align-items:center; justify-content:center; gap:5px; width:100%; padding:5px; background:#a94f31; color:white; font-size:12px; font-weight:700; }
@@ -466,5 +466,72 @@
  .season-calendar-controls { display:grid; grid-template-columns:1fr 1fr; width:100%; gap:5px; }
  .season-calendar-head { background-position:right bottom; }
 }
-.season-calendar-grid .season-completed { width:26px; height:26px; padding:3px; border-radius:50%; color:#fff; background:#15803d; stroke-width:3; box-shadow:0 0 0 3px #dcf2e3; margin:5px 0 2px; }
+.season-calendar-grid .season-completed { width:26px; height:26px; padding:0; color:#087f78; background:transparent; stroke-width:2.4; margin:5px 0 2px; }
 .season-tips-title { margin:14px 0 6px; font-size:18px; font-weight:750; color:var(--home-green); }
+
+.today-crop-context .today-crop-age-help { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; width:24px; height:24px; min-height:24px; padding:0; border:0; border-radius:50%; background:transparent; color:#527268; cursor:pointer; }
+.today-crop-age-help:focus-visible { outline:2px solid #176049; outline-offset:2px; }
+
+.care-nutrient-list > div { display:flex; justify-content:space-between; gap:16px; padding:8px 0; border-bottom:1px solid #dce8df; }
+.care-nutrient-list dd { margin:0; font-weight:700; }
+
+.today-photo-guess { margin:0 0 12px; color:var(--home-muted); }
+.today-photo-context { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.today-photo-context img { width:64px; height:64px; object-fit:cover; border-radius:10px; }
+.today-photo-actions { list-style:none; padding:0; margin:16px 0 0; }
+.today-photo-actions > li { padding:12px 0; border-top:1px solid var(--home-line); }
+.today-photo-actions > li > p { font-weight:600; margin:0 0 6px; }
+.today-photo-actions summary { width:fit-content; color:var(--home-green); cursor:pointer; }
+.today-photo-actions details p { margin:6px 0 0; color:var(--home-muted); }
+.today-photo-escalate { font-weight:400; }
+.today-photo-escalate strong { display:block; margin-bottom:6px; font-weight:700; }
+.today-photo-empty { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin:20px 0; }
+
+.season-advice-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:0 0 12px; }
+.season-advice-heading h2 { margin:0; padding-block:4px; font-size:23px; line-height:1.5; font-weight:700; }
+.season-advice-heading > div { display:flex; align-items:center; gap:10px; flex-shrink:0; }
+.season-advice-heading button { display:grid; place-items:center; width:36px; height:36px; border:1px solid var(--home-line); border-radius:50%; background:white; color:var(--home-green); cursor:pointer; }
+.season-advice-heading button:disabled { opacity:.35; cursor:default; }
+.season-advice .season-reference-strip { display:flex; gap:0; overflow-x:auto; align-items:flex-start; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:#28674d #e5eee7; padding-bottom:10px; }
+.season-advice-group { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; flex:0 0 100%; min-width:0; scroll-snap-align:start; scroll-snap-stop:always; }
+.season-advice-group > .season-card { min-width:0; min-height:160px; margin:0; padding:16px; border-radius:14px; }
+.season-extra-tip > svg { color:#28674d; margin-bottom:10px; }
+.season-extra-tip h3 { margin:0 0 8px; font-size:20px; line-height:1.5; font-weight:700; }
+.season-extra-tip p { margin:0; font-size:17px; line-height:1.6; }
+.season-reference-strip:focus-visible, .season-advice-heading button:focus-visible { outline:2px solid #176049; outline-offset:3px; }
+@media (max-width:600px) {
+ .season-advice-group { grid-template-columns:1fr; }
+ .season-advice-heading h2 { font-size:20px; }
+ .season-advice-group > .season-card { min-height:140px; }
+}
+@media (prefers-reduced-motion:reduce) { .season-advice .season-reference-strip { scroll-behavior:auto; } }
+
+.season-tip-photo { height:155px; border-radius:9px; margin-bottom:14px; background-image:url('/season-guide/growing-advice-photos-fast.webp'); background-size:300% 200%; background-repeat:no-repeat; }
+.season-extra-tip > a { display:inline-block; margin-top:12px; color:var(--home-green); text-decoration:underline; }
+
+.season-tip-photo { position:relative; overflow:hidden; background-image:none; }
+.season-tip-photo::before { content:""; position:absolute; left:0; top:50%; width:100%; aspect-ratio:1; transform:translateY(-50%); background-image:url('/season-guide/growing-advice-photos-fast.webp'); background-size:300% 200%; background-position:inherit; background-repeat:no-repeat; }
+
+.season-advice .season-reference-card { display:flex; flex-direction:column; align-items:stretch; gap:14px; }
+.season-first-photo { position:relative; overflow:hidden; height:155px; flex-shrink:0; border-radius:9px; }
+.season-reference-card > .season-first-photo { order:-1; }
+.season-first-photo::before { content:""; position:absolute; left:0; top:50%; width:100%; aspect-ratio:1; transform:translateY(-50%); background-image:url('/season-guide/seed-spacing-fertiliser-photos-fast.webp'); background-size:300% 100%; background-position:inherit; background-repeat:no-repeat; }
+.today-summary { margin:0 0 24px; padding:22px; border:1px solid var(--home-line); border-left:4px solid var(--home-green); border-radius:18px; background:var(--home-soft,#eff6ef); color:var(--home-ink); }
+.today-summary-head { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.today-summary h2 { display:flex; align-items:center; gap:9px; margin:0; font-size:22px; }
+.today-summary-head p { margin:8px 0 0; line-height:1.7; }
+.today-summary button { min-height:48px; font:inherit; }
+.today-summary-head > button { flex-shrink:0; display:flex; align-items:center; justify-content:center; gap:8px; }
+.today-summary button:focus-visible { outline:3px solid var(--home-green); outline-offset:3px; }
+.today-summary-note, .today-summary-privacy { font-size:14px; color:var(--home-muted); line-height:1.7; margin:14px 0 0; }
+.today-summary-list { display:grid; gap:16px; margin:18px 0 0; padding-inline-start:24px; }
+.today-summary-list li { padding-inline-start:4px; }
+.today-summary-list li > span { display:block; font-size:14px; color:var(--home-muted); }
+.today-summary-list button { display:block; border:0; padding:5px 0; background:none; color:var(--home-green); font-size:18px; font-weight:700; text-align:start; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.today-summary-list p { margin:0; line-height:1.75; overflow-wrap:anywhere; }
+.today-summary-list summary { min-height:44px; cursor:pointer; padding-block:8px; color:var(--home-muted); font-size:15px; }
+.today-summary-list summary:focus-visible { outline:3px solid var(--home-green); outline-offset:3px; }
+@media(max-width:600px) { .today-summary { padding:18px 16px; } .today-summary-head { align-items:stretch; flex-direction:column; gap:14px; } .today-summary h2 { font-size:21px; } .today-summary-list button { font-size:18px; } }
+@media(prefers-reduced-motion:reduce) { .today-summary .animate-spin { animation:none; } }
+.season-advice .farming-fertilizer > summary { grid-template-columns:minmax(0,1fr) auto; align-items:start; }
+.farming-fertilizer > summary > .season-first-photo { grid-column:1 / -1; width:100%; margin-bottom:6px; }

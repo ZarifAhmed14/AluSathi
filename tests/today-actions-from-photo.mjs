@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { todayActionsFromPhoto } from "../src/lib/today-actions-from-photo.ts";
+const input = { photo: { date: "2026-11-19", condition: "marks" }, season: { today: "2026-11-19", day: 50, language: "en" }, weather: { rain48h: true, humid: true, fog: false }, khata: { completedIds: [] } };
+const ids = result => result.actions.map(action => action.id);
+assert.deepEqual(ids(todayActionsFromPhoto(input)), ["separate_spotted", "open_drains", "check_leaves"]);
+assert.ok(todayActionsFromPhoto(input).spreadPrevention);
+const uncertain = todayActionsFromPhoto({...input, photo: {...input.photo, condition: "unclear"}, weather: {rain48h:false, humid:false, fog:false}});
+assert.deepEqual(ids(uncertain), ["retake_photo"]);
+assert.equal(uncertain.spreadPrevention, undefined);
+const healthy = todayActionsFromPhoto({...input, photo: {...input.photo, condition: "healthy"}, weather: {rain48h:false, humid:false, fog:false}});
+assert.deepEqual(ids(healthy), ["check_crop"]);
+assert.equal(healthy.spreadPrevention, undefined);
+const old = todayActionsFromPhoto({...input, photo: {...input.photo, date: "2026-11-10"}});
+assert.equal(old.photoAgeDays, 9);
+assert.equal(old.stale, true);
+assert.ok(ids(old).includes("retake_photo"));
+assert.ok(ids(old).includes("separate_spotted"));
+assert.ok(old.spreadPrevention);
+assert.deepEqual(todayActionsFromPhoto({...input, photo:null}).actions, []);
+assert.ok(!ids(todayActionsFromPhoto({...input, season:{...input.season,day:8}})).includes("check_leaves"));
+assert.ok(ids(todayActionsFromPhoto(input)).includes("check_leaves"));
+assert.ok(ids(todayActionsFromPhoto({...input, weather:{rain48h:false,humid:false,fog:true}})).includes("check_leaves"));
+assert.equal(todayActionsFromPhoto({...input,season:{...input.season,language:"bn"}}).spreadPrevention.title,"অন্য আলুতে পচন ছড়ানো ঠেকান");
+assert.ok(!ids(todayActionsFromPhoto({...input,khata:{completedIds:["open_drains"]}})).includes("open_drains"));
+for (const condition of ["healthy","marks","unclear"]) {
+ const result = todayActionsFromPhoto({...input,photo:{...input.photo,condition}});
+ assert.ok(result.actions.length<=3);
+ assert.deepEqual(result,todayActionsFromPhoto({...input,photo:{...input.photo,condition}}));
+}
+console.log("Photo action rules: spots + rain, uncertainty, stale/no photo, stages, fog, Khata, localisation and determinism passed.");

@@ -2,7 +2,7 @@ import asyncio
 import unittest
 from unittest.mock import patch
 from fastapi import HTTPException, Request
-from ml.auth import auth_action, session_response
+from ml.auth import auth_action, session_response, refresh_session, pending_refreshes
 
 def request(body=b'{}', origin='http://127.0.0.1:4173', cookie=None):
     headers=[(b'origin',origin.encode()),(b'x-alusathi-request',b'1'),(b'content-type',b'application/json')]
@@ -36,5 +36,35 @@ class AuthSafety(unittest.TestCase):
         with patch('ml.auth.call', return_value={}) as send:
             asyncio.run(auth_action('signup', request(body)))
         self.assertIn('%2Faccount', send.call_args.args[0])
+
+    def test_auth_and_marketplace_share_only_inflight_refresh(self):
+        from ml.marketplace import current_user
+        async def run():
+            return await asyncio.gather(auth_action('session', request(cookie='shared-test-cookie')), current_user(request(cookie='shared-test-cookie')))
+        session = {'user': {'id': 'test-owner'}, 'access_token': 'test-access', 'refresh_token': 'test-rotated'}
+        with patch('ml.auth.call', return_value=session) as provider:
+            results = asyncio.run(run())
+        self.assertEqual(provider.call_count, 1)
+        self.assertEqual(results[1][0]['id'], 'test-owner')
+        self.assertEqual(pending_refreshes, {})
+
+    def test_different_cookies_never_share_sessions(self):
+        async def run():
+            return await asyncio.gather(refresh_session('cookie-a'), refresh_session('cookie-b'))
+        def provider(_path, data):
+            return {'user': {'id': data['refresh_token']}}
+        with patch('ml.auth.call', side_effect=provider) as send:
+            results = asyncio.run(run())
+        self.assertEqual([r['user']['id'] for r in results], ['cookie-a', 'cookie-b'])
+        self.assertEqual(send.call_count, 2)
+        self.assertEqual(pending_refreshes, {})
+
+    def test_completed_refresh_is_not_replayed_from_cache(self):
+        async def run():
+            await refresh_session('sequential-test-cookie')
+            await refresh_session('sequential-test-cookie')
+        with patch('ml.auth.call', return_value={}) as send:
+            asyncio.run(run())
+        self.assertEqual(send.call_count, 2)
 
 if __name__=='__main__': unittest.main()

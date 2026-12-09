@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, ChevronDown, CloudRain, Sun, Cloud,
+  AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, CircleHelp, ChevronDown, CloudRain, Sun, Cloud,
   CloudLightning, Flame, Globe2, History, Leaf, Loader2, MapPin,
   Menu, Minus, PhoneCall, RefreshCw, ScanLine, Snowflake,
   Sprout, Store, TrendingDown, TrendingUp, Trash2, WifiOff, Wind, X,
@@ -9,6 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { DiseaseLabel, DiseaseResult } from "@/lib/disease-api";
 import { getWeather, WeatherAlert, WeatherData } from "@/lib/api";
 import { deletePendingScan, listPendingScans } from "@/lib/pending-scans";
+import { recordOwnerId as currentRecordOwner } from "@/mobile/runtime";
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import FarmerTools from "@/components/FarmerTools";
@@ -18,6 +19,7 @@ import SeasonProgress from "@/components/SeasonProgress";
 import { photoThumbnail } from "@/lib/photo-thumbnail";
 import FarmerProfile from "@/components/FarmerProfile";
 import FarmerNotebook from "@/components/FarmerNotebook";
+import PhotoCameraButton from "@/components/PhotoCameraButton";
 import FarmerMarketPages from "@/components/FarmerMarketPages";
 import { useSiteTheme } from "@/hooks/useSiteTheme";
 import { useDemo } from "@/contexts/DemoContext";
@@ -29,6 +31,8 @@ import { localToday } from "@/lib/local-date";
 import { spreadOutlook } from "@/lib/farmer-tools";
 import { DISTRICT_NAMES } from "@/lib/district-names";
 import { farmerDistrict, PROFILE_CHANGED } from "@/lib/farmer-profile";
+
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 
 const TuberScan = lazy(() => import("@/components/TuberScan"));
 
@@ -290,9 +294,9 @@ function weatherAlertText(alert: WeatherAlert, language: "bn" | "en") {
 
 export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?: boolean }) {
   const siteTheme = useSiteTheme();
-  const { user, signOut } = useAuth();
+  const { user, signOut, recordOwnerId } = useAuth();
   const { demo, setDemo } = useDemo();
-  const dashboardAccess = Boolean(user) || demo;
+  const dashboardAccess = Boolean(user) || demo || Boolean(recordOwnerId);
   const buyerSession = !dashboardAccess && (() => { try { return sessionStorage.getItem("alusathi-role") === "buyer"; } catch { return false; } })();
   const activeRole = dashboardAccess ? "farmer" : buyerSession ? "buyer" : null;
   const { language, setLanguage } = useLanguage();
@@ -329,7 +333,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [diary, setDiary] = useState<DiaryEntry[]>(() => readDiary());
   const [cloudMessage, setCloudMessage] = useState("");
-  const diaryKey = user ? `${DIARY_KEY}-${user.id}` : DIARY_KEY;
+  const diaryKey = recordOwnerId ? `${DIARY_KEY}-${recordOwnerId}` : DIARY_KEY;
   useEffect(() => {
     setDiary(readDiary(diaryKey)); setCloudMessage("");
     if (!user) return;
@@ -379,19 +383,22 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
     if (syncingRef.current || !navigator.onLine) return;
     syncingRef.current = true;
     let completed = 0;
+    const owner = recordOwnerId || "guest";
     try {
-      const pending = await listPendingScans();
+      const pending = await listPendingScans(owner);
       for (const item of pending) {
         try {
+          if ((currentRecordOwner() || "guest") !== owner) break;
           const queuedFile = new File([item.blob], item.fileName, { type: item.fileType });
            const queuedResult = await recordLeafPhoto(queuedFile);
+          if ((currentRecordOwner() || "guest") !== owner) break;
           const guestDiary = storeDiaryEntry({
             id: crypto.randomUUID(), createdAt: item.createdAt, mode: "quick", district: item.district,
             risk: riskFromResults([queuedResult], null), label: queuedResult.label, scanCount: 1,
             affectedCount: ["early_blight", "late_blight"].includes(queuedResult.label) ? 1 : 0,
-          });
-          if (!user) setDiary(guestDiary);
-          await deletePendingScan(item.id);
+          }, diaryKey);
+          setDiary(guestDiary);
+          await deletePendingScan(item.id, owner);
           completed += 1;
         } catch {
           break;
@@ -400,11 +407,11 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
     } catch {
       // Storage may be unavailable in private browsing.
     } finally {
-      setPendingCount((await listPendingScans().catch(() => [])).length);
+      setPendingCount((await listPendingScans(owner).catch(() => [])).length);
       if (completed) setSyncedCount(completed);
       syncingRef.current = false;
     }
-  }, [user]);
+  }, [recordOwnerId, diaryKey]);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -414,7 +421,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
     window.addEventListener("online", updateOnline);
     window.addEventListener("offline", updateOnline);
 
-    listPendingScans().then((items) => {
+    listPendingScans(recordOwnerId || "guest").then((items) => {
       setPendingCount(items.length);
       if (navigator.onLine && items.length) syncPendingScans();
     }).catch(() => setPendingCount(0));
@@ -423,7 +430,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
       window.removeEventListener("offline", updateOnline);
       window.speechSynthesis?.cancel();
     };
-  }, [language, syncPendingScans]);
+  }, [language, syncPendingScans, recordOwnerId]);
 
   useEffect(() => {
     import(/* @vite-ignore */ new URL("/marketplace/districts.mjs", window.location.origin).href).then(({ districtPlaces }) => {
@@ -457,6 +464,13 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
     if (!["image/jpeg", "image/png", "image/webp"].includes(next.type) || next.size > 8 * 1024 * 1024) { setError(copy.error); return; }
     if (preview) URL.revokeObjectURL(preview);
     setFile(next); setPreview(URL.createObjectURL(next)); setResult(null); setError(""); setBlurWarning(false);
+  }
+
+  function useLeafPhoto(next: File) {
+    if (loading) return;
+    setLeafOpen(true);
+    startScan("quick"); setFile(next); setPreview(URL.createObjectURL(next));
+    requestAnimationFrame(() => scanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
 
   function saveDiary(entry: DiaryEntry) {
@@ -569,17 +583,17 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         </section>
       </div>}
 
-      {farmerHome && <div hidden={farmerView !== "today"}><FarmerToday weather={weather} loading={weatherLoading} district={district} districts={districtOptions} plantingDate={plantingDate} onPhoto={() => startScan("quick")} lastCheckin={diary[0] ? { createdAt: diary[0].createdAt, thumbnails: (diary[0].thumbnails || []).filter(src => /^data:image\/jpeg;base64,/.test(src)) } : undefined} /></div>}
+      {farmerHome && <div hidden={farmerView !== "today"}><FarmerToday active={farmerView === "today"} weather={weather} loading={weatherLoading} district={district} districts={districtOptions} plantingDate={plantingDate} onPhoto={() => startScan("quick")} lastCheckin={diary[0] ? { createdAt: diary[0].createdAt, thumbnails: (diary[0].thumbnails || []).filter(src => /^data:image\/jpeg;base64,/.test(src)) } : undefined} /></div>}
       {farmerHome && farmerView === "season" && <>
         <picture className="farmer-season-banner" aria-hidden="true">
-          <source srcSet="/banners/farmer-season-breeze/banner-still.png" media="(prefers-reduced-motion: reduce)" />
-          <img src="/banners/farmer-season-breeze/farmer-weather-breeze.webp" width="2172" height="304" alt="" />
+          <source srcSet="/banners/farmer-season-breeze/banner-still-fast.webp" media="(max-width: 760px), (prefers-reduced-motion: reduce)" />
+          <img src="/banners/farmer-season-breeze/farmer-weather-breeze-fast.webp" width="2172" height="304" fetchPriority="high" alt="" />
         </picture>
         <SeasonProgress district={district} bn={language === "bn"} weather={weather} />
       </>}
 
       {farmerHome && <div hidden={farmerView !== "profile"}><FarmerProfile /></div>}
-      {farmerHome && farmerView === "market" && <img className="farmer-market-banner" src="/alusathi-market-pickup-banner.webp" alt="" />}
+      {farmerHome && farmerView === "market" && <img className="farmer-market-banner" src="/alusathi-market-indoor-lot-prep.webp" width="2172" height="304" alt="" />}
       {farmerHome && (farmerView === "market" || farmerView === "interest" || farmerView === "my-listings") && <FarmerMarketPages key={farmerView} view={farmerView} district={district} />}
 
       {farmerHome && <section hidden={farmerView !== "settings"} className="app-shell farmer-settings"><p className="section-kicker">{language === "bn" ? "সেটিংস" : "Settings"}</p><h1>{language === "bn" ? "জেলা ও চাষের সময়" : "District and planting time"}</h1><p>{language === "bn" ? "এগুলো একবার ঠিক করলে আজকের কাজ ও আবহাওয়া সেই অনুযায়ী দেখাবে।" : "Set these once for tasks and weather that match your field."}</p><div><label>{language === "bn" ? "জেলা" : "District"}<select value={district} onChange={event => setDistrict(event.target.value)}>{Object.entries(districtOptions).map(([id, name]) => <option key={id} value={id}>{language === "bn" ? name : id}</option>)}</select></label><label>{language === "bn" ? "লাগানোর সঠিক তারিখ (ঐচ্ছিক)" : "Exact planting date (optional)"}<input type="date" value={plantingDate} max={localToday()} onChange={event => { setPlantingDate(event.target.value); localStorage.setItem("alusathi-planting-date", event.target.value); }} /></label></div></section>}
@@ -589,10 +603,11 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         <span className="field-bird field-bird-one"><svg viewBox="0 0 62 28" fill="none"><path d="M2 20 Q9 11 17 19 Q25 11 32 20 M29 9 Q35 2 41 9 Q48 2 54 10" /></svg></span>
         <span className="field-bird field-bird-two"><svg viewBox="0 0 62 28" fill="none"><path d="M2 21 Q15 2 30 17 Q45 2 60 21" /></svg></span>
       </div>}
-      {farmerHome && farmerView === "photos" && <section className="app-shell photo-page-titlebar" aria-labelledby="photo-page-title"><div className="farmer-greeting"><div><h1 id="photo-page-title">{language === "bn" ? "আলুর ছবি দিন" : "Add a potato photo"}</h1><p>{language === "bn" ? "ছবি বাছুন → ফল দেখুন → আজকের কাজে যান।" : "Choose a photo → See the result → Go to today's tasks."}</p></div></div><p className="photo-crop-age"><span>{language === "bn" ? "চাষের সময়" : "Crop age"}</span><strong>{age !== null || demo ? `${(age ?? 8).toLocaleString(language === "bn" ? "bn-BD" : "en-GB")} ${language === "bn" ? "দিন" : "days"}` : (language === "bn" ? "দেওয়া নেই" : "Not provided")}</strong></p></section>}
-      <div hidden={farmerHome && farmerView !== "photos"} className={farmerHome ? "" : "landing-reveal"}><Suspense fallback={<div id="scan" className="app-shell py-12" role="status">{language === "bn" ? "ছবি স্ক্যানার খুলছে…" : "Opening photo check..."}</div>}><TuberScan /></Suspense></div>
-      {!farmerHome && <details className="app-shell leaf-check-details" open={leafOpen} onToggle={event => setLeafOpen(event.currentTarget.open)}><summary>{language === "bn" ? "গাছের পাতায় সমস্যা?" : "Problem with the plant’s leaves?"}</summary>
+      {farmerHome && farmerView === "photos" && <section className="app-shell photo-page-titlebar" aria-labelledby="photo-page-title"><div className="farmer-greeting"><div><h1 id="photo-page-title">{language === "bn" ? "আলুর ছবি দিন" : "Add a potato photo"}</h1><p>{language === "bn" ? "ছবি বাছুন → ফল দেখুন → আজকের কাজে যান।" : "Choose a photo → See the result → Go to today's tasks."}</p></div></div><p className="photo-crop-age"><span>{language === "bn" ? "চাষের সময়" : "Crop age"}</span><strong>{age !== null || demo ? `${(age ?? 8).toLocaleString(language === "bn" ? "bn-BD" : "en-GB")} ${language === "bn" ? "দিন" : "days"}` : (language === "bn" ? "দেওয়া নেই" : "Not provided")}</strong><Popover><PopoverTrigger asChild><button type="button" className="photo-crop-age-help" aria-label={language === "bn" ? "চাষের সময় সম্পর্কে" : "About crop age"} title={language === "bn" ? "ডেমোর সুবিধার্থে এটি ব্যবহার করা হয়েছে।" : "This crop age is used for the demonstration."}><CircleHelp size={13} aria-hidden="true" /></button></PopoverTrigger><PopoverContent className="text-sm" side="bottom">{language === "bn" ? "ডেমোর সুবিধার্থে এটি ব্যবহার করা হয়েছে।" : "This crop age is used for the demonstration."}</PopoverContent></Popover></p></section>}
+      <div hidden={farmerHome && farmerView !== "photos"} className={farmerHome ? "" : "landing-reveal"}><Suspense fallback={<div id="scan" className="app-shell py-12" role="status">{language === "bn" ? "ছবি স্ক্যানার খুলছে…" : "Opening photo check..."}</div>}><TuberScan onLeafPhoto={useLeafPhoto} /></Suspense></div>
+      {(!farmerHome || farmerView === "photos") && <details className="app-shell leaf-check-details" open={leafOpen} onToggle={event => setLeafOpen(event.currentTarget.open)}><summary>{language === "bn" ? "গাছের পাতায় সমস্যা?" : "Problem with the plant’s leaves?"}</summary>
       <section id="leaf-scan" ref={scanRef} className="app-shell scroll-mt-24 py-16 sm:py-24">
+        <div className="photo-capture-actions mb-4"><PhotoCameraButton onCapture={chooseFile} disabled={loading || scanComplete || Boolean(result && !result.quality_warning)} /></div>
         <div className="section-heading"><div><p className="section-kicker"><ScanLine size={16} />{copy.scanKicker}</p><h2>{copy.scanTitle}</h2><p>{copy.scanBody}</p></div></div>
         {!fieldResults.length && !file && <button className="secondary-main mb-4" onClick={() => startScan(mode === "quick" ? "field" : "quick")}>{language === "bn" ? (mode === "quick" ? "চাইলে ৩টি ছবি দিন" : "১টি ছবি দিয়ে শুরু করুন") : (mode === "quick" ? "Use three photos instead" : "Use one photo instead")}</button>}
         {!scanComplete && (mode === "field" || fieldResults.length > 0) && <div className="field-progress-card"><div className="field-path" aria-label={`${fieldResults.length} of ${scanPoints.length} completed`}>{scanPoints.map((point, index) => <span key={point} className={index < fieldResults.length ? "done" : index === fieldResults.length ? "current" : ""}>{index < fieldResults.length ? <Check size={16} /> : point}</span>)}</div><div><p className="text-sm font-bold text-leaf">{copy.point} {fieldResults.length + 1} {copy.of} {scanPoints.length}</p><strong className="mt-1 block text-xl text-ink">{mode === "quick" ? copy.guidedInstructions[fieldResults.length] : copy.pointInstructions[fieldResults.length]}</strong></div></div>}
@@ -607,7 +622,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         <video className="farmer-ledger-banner" aria-hidden="true" autoPlay muted loop playsInline poster="/alusathi-ledger-writing.webp">
           <source src="/alusathi-ledger-writing.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
         </video>
-        <FarmerNotebook userId={user?.id} photos={diary} onDeletePhoto={async id => { if (!await removeDiary(id)) throw new Error("Photo deletion failed"); }} />
+        <FarmerNotebook userId={recordOwnerId} photos={diary} onDeletePhoto={async id => { if (!await removeDiary(id)) throw new Error("Photo deletion failed"); }} />
       </>}
       {!farmerHome && <>
       {dashboardAccess && (farmerHome || diary.length > 0) && <section hidden={farmerHome && farmerView !== "diary"} id="diary" className={`diary-section scroll-mt-20 ${diary.length ? "" : "diary-empty-section"}`}><div className="app-shell py-16 sm:py-24"><div className="section-heading light"><div><p className="section-kicker"><History size={16} />{language === "bn" ? "আমার খাতা" : "My Khata"}</p><h2>{language === "bn" ? "আগের ছবি ও লক্ষণ" : "Previous photos and symptoms"}</h2><p>{language === "bn" ? "আগের লেখা ও ছবি দেখুন। এগুলো রোগের উন্নতি বা অবনতির নির্ণয় নয়।" : "Review past photos and notes. They do not diagnose whether a disease is improving or worsening."}</p><p>{user ? (language === "bn" ? "আপনার ব্যক্তিগত অনলাইন খাতা" : "Your private online Khata") : (language === "bn" ? "এই ফোনের খাতা; অনলাইনে সেভ হয় না।" : "Saved on this device. Not saved online.")}</p>{cloudMessage && <p role="status">{cloudMessage}</p>}</div>{diary.length > 0 && <button className="text-button" onClick={() => removeDiary()}><Trash2 size={16} />{copy.clearAll}</button>}</div>{diary.length === 0 ? <div className="empty-diary"><span><History size={31} /></span><h3>{copy.emptyDiary}</h3><p>{copy.emptyDiaryBody}</p><button className="secondary-main" onClick={() => startScan("quick")}><Camera size={18} />{copy.quick}</button></div> : <div className="diary-grid timeline-grid">{diary.map((entry) => { const previous = entry.followUpOf ? diary.find((item) => item.id === entry.followUpOf) : undefined; return <DiaryCard key={entry.id} entry={entry} trend={trendFromEntries(entry, previous)} language={language} copy={copy} onDelete={() => removeDiary(entry.id)} onRecheck={() => { setDistrict(entry.district); startScan("quick", entry.id); }} />; })}</div>}</div></section>}

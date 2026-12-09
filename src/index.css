@@ -1,4 +1,80 @@
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Hind+Siliguri:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap");
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/ff7cf63717c27756df85.woff2) format('woff2'), url(/fonts/ff7cf63717c27756df85.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/f0a9d39b9f14079c5507.woff2) format('woff2'), url(/fonts/f0a9d39b9f14079c5507.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/4b4718bda2202ddabf23.woff2) format('woff2'), url(/fonts/4b4718bda2202ddabf23.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/34babfafef5a52547bcc.woff2) format('woff2'), url(/fonts/34babfafef5a52547bcc.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/40a5f30ca50411be3834.woff2) format('woff2'), url(/fonts/40a5f30ca50411be3834.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Hind Siliguri';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/1de9cb6e50edac8b7a1b.woff2) format('woff2'), url(/fonts/1de9cb6e50edac8b7a1b.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(/fonts/076831b98043f50f829b.woff2) format('woff2'), url(/fonts/076831b98043f50f829b.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(/fonts/b4fc14ec283d54236fd3.woff2) format('woff2'), url(/fonts/b4fc14ec283d54236fd3.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(/fonts/50357df108c5d297ec4e.woff2) format('woff2'), url(/fonts/50357df108c5d297ec4e.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(/fonts/32971ad7976930539a11.woff2) format('woff2'), url(/fonts/32971ad7976930539a11.ttf) format('truetype');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(/fonts/d9e0ddb4a15a0054ad84.woff2) format('woff2'), url(/fonts/d9e0ddb4a15a0054ad84.ttf) format('truetype');
+}
 
 @tailwind base;
 @tailwind components;
@@ -234,7 +310,7 @@
   .life-botanical::after { position: absolute; bottom: 9%; left: 19%; width: 62%; height: 6%; border-radius: 50%; background: rgba(63,44,31,.1); content: ""; filter: blur(19px); }
   .life-botanical img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
   .life-botanical .life-growth-soil { z-index: 1; }
-  .life-botanical .life-growth-seed { position: absolute; inset: 0; background: url('/life-cycle/growth-seed.png') center / contain no-repeat; pointer-events: none; z-index: 2; transform-origin: 49% 63%; transform: translateY(2%) scale(var(--seed-width), var(--seed-height)) rotate(var(--seed-tilt)); opacity: var(--seed-opacity); filter: brightness(var(--seed-light)) saturate(var(--seed-saturation)) drop-shadow(3px 5px 4px #25150780); }
+  .life-botanical .life-growth-seed { position: absolute; inset: 0; background: url('/life-cycle/growth-seed-fast.webp') center / contain no-repeat; pointer-events: none; z-index: 2; transform-origin: 49% 63%; transform: translateY(2%) scale(var(--seed-width), var(--seed-height)) rotate(var(--seed-tilt)); opacity: var(--seed-opacity); filter: brightness(var(--seed-light)) saturate(var(--seed-saturation)) drop-shadow(3px 5px 4px #25150780); }
   .life-underground { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; overflow: visible; pointer-events: none; }
   .life-seed-shoot { fill: none; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--shoot-growth)); opacity: var(--shoot-growth); }
   .life-timing-note { text-align: center; color: #7a7975; font-size: .72rem; }
@@ -633,12 +709,33 @@
 .reminder-list li { display: flex; align-items: center; justify-content: space-between; gap: .6rem; padding: .8rem; border-radius: .8rem; background: #edf2e7; overflow-wrap: anywhere; }
 .reminder-list time { display: block; font-size: .85rem; margin-top: .25rem; }
 .reminder-list button { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
-.account-page { min-height: 100dvh; padding: 2rem 1rem; display: grid; place-items: center; background: var(--home-sky); }
+.account-page { min-height: 100dvh; padding: 2rem 1rem; display: grid; grid-template-columns:minmax(0,1fr); place-items: center; background: var(--home-sky); }
 .account-card { display: grid; gap: 1.4rem; width: min(100%, 480px); padding: 2rem; background: #fff; border: 1px solid var(--home-line); border-radius: 1.5rem; box-shadow: 0 24px 70px #15322017; color: var(--home-ink); }
 .account-card .main-button { background: var(--home-green); color: #fff; }
 .account-card .brand-mark { background: var(--home-soft); color: var(--home-green); }
 .account-card h1 { font-size: 2rem; font-weight: 800; line-height: 1.5; }
 .account-card p { line-height: 1.8; }
+.account-card { min-width:0; font-size:1.0625rem; overflow-wrap:anywhere; }
+.account-page .account-card { padding:clamp(20px,5vw,32px); }
+.account-card > *, .account-password-field, .account-password-input { min-width:0; }
+.account-card .text-button { color:var(--home-green); white-space:normal; }
+.account-card .text-button, .account-topbar > button { min-height:48px; }
+.account-card .account-topbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
+.account-topbar > button { min-width:48px; padding:8px 12px; border:1px solid var(--home-line); border-radius:10px; font-weight:700; }
+.account-brand { display:flex; align-items:center; gap:12px; }
+.account-brand .section-kicker { margin:0; }
+.account-card .account-intro { margin-top:8px; color:var(--home-muted); }
+.account-password-field { display:grid; gap:.45rem; }
+.account-password-field > label { font-weight:700; }
+.account-password-input { display:flex; align-items:stretch; gap:8px; }
+.account-password-input > input { flex:1; min-width:0; }
+.account-password-input > button { flex:none; min-width:60px; min-height:48px; padding:8px; border:1px solid var(--home-line); border-radius:10px; background:var(--home-soft); color:var(--home-green); font-weight:700; }
+.account-card .main-button { min-height:52px; }
+.account-card small { font-size:.875rem; line-height:1.65; }
+.account-card .account-switch { justify-content:center; text-align:center; }
+.account-card .account-error { padding:12px; border-left:3px solid #a13f27; background:#fff1e9; color:#78321f; }
+.account-card .account-success { padding:12px; border-left:3px solid var(--home-green); background:var(--home-soft); color:var(--home-ink); }
+.account-card :focus-visible { outline:3px solid var(--home-green); outline-offset:3px; }
 .account-privacy { display: flex; gap: .5rem; align-items: center; color: #526653; }
 .storage-finder { display: grid; gap: 1.5rem; padding: 1.5rem; border: 1px solid #b9c6b1; border-radius: 1.25rem; background: linear-gradient(120deg, #edf2e7, #fffdf7); }
 .storage-calculator { margin-top: 1rem; }
@@ -757,7 +854,7 @@
 .farmer-v2[data-view="today"] { background: #eaf4f1; color: #12301f; }
 .farmer-field-scene { position: relative; height: clamp(150px, 13vw, 220px); overflow: hidden; background: #bde8d8 url('/alusathi-farmer-field-children.webp') center top / cover no-repeat; }
 .farmer-season-banner, .farmer-ledger-banner, .farmer-selling-banner, .farmer-market-banner { display: block; width: 100%; height: clamp(150px, 13vw, 220px); object-fit: cover; }
-.farmer-season-banner { object-position: center 25%; }
+.farmer-season-banner { object-position: center 25%; background: url('/banners/farmer-season-breeze/banner-still-fast.webp') 35% center / cover no-repeat; }
 .farmer-season-banner img { display:block; width:100%; height:100%; object-fit:cover; object-position:35% center; }
 .farmer-ledger-banner { object-position: center top; }
 .field-leaves, .field-tree { position: absolute; pointer-events: none; transform-origin: 50% 100%; will-change: transform; }

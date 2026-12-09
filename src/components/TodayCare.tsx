@@ -4,15 +4,15 @@ import { sprayReference, type PlanPhoto } from "@/lib/today-plan";
 import { readFieldActions, saveFieldActions, type FieldAction } from "@/lib/field-actions";
 import { localToday } from "@/lib/local-date";
 import { areaSquareMetres } from "@/lib/farmer-tools";
-import { exampleTopDressing } from "@/lib/potato-nutrients";
+import { seasonalNutrients, nutrientReference } from "@/lib/potato-nutrients";
 
-const acreUrea = exampleTopDressing(areaSquareMetres(1, "acre"));
+const acreNutrients = seasonalNutrients(areaSquareMetres(1, "acre"));
 
 export default function TodayCare({ bn, district, actions, photo }: {
   bn: boolean; district: string; actions: FieldAction[]; photo: PlanPhoto | null;
 }) {
   const t = (b: string, e: string) => bn ? b : e;
-  const kg = (grams: number) => (grams / 1000).toLocaleString(bn ? "bn-BD" : "en-GB", { maximumFractionDigits: 2 });
+  const kg = (amount: number) => amount.toLocaleString(bn ? "bn-BD" : "en-GB", { maximumFractionDigits: 2 });
   const [logError, setLogError] = useState("");
   const [showReminderConfirmation, setShowReminderConfirmation] = useState(false);
   const sprayExample = sprayReference(photo, bn);
@@ -37,10 +37,10 @@ export default function TodayCare({ bn, district, actions, photo }: {
       </div> : <p>{t("শুধু ছবি দেখে স্প্রে বাছাই করা যায় না।", "A photo alone cannot tell you which spray to use.")}</p>}
     </details>
     <details className="care-auto-fertilizer care-panel">
-      <summary><span className="care-panel-icon"><Sprout size={25} /></span><span className="care-panel-title"><strong>{t("সার", "Fertiliser")}</strong><small>{entry?.status === "applied" ? t("আজ সার দেওয়ার কথা রেখেছেন", "Today's application recorded") : t("১ একরে ইউরিয়ার পরিমাণ", "Urea amount for 1 acre")}</small></span><span className="care-panel-toggle">{t("বিস্তারিত দেখুন", "See details")} <ChevronDown size={18} /></span></summary>
+      <summary><span className="care-panel-icon"><Sprout size={25} /></span><span className="care-panel-title"><strong>{t("সার", "Fertiliser")}</strong><small>{entry?.status === "applied" ? t("আজ সার দেওয়ার কথা রেখেছেন", "Today's application recorded") : t("১ একরে সব সারের পরিমাণ", "Fertiliser amounts for 1 acre")}</small></span><span className="care-panel-toggle">{t("বিস্তারিত দেখুন", "See details")} <ChevronDown size={18} /></span></summary>
       <div className="care-fertilizer-info">
-        <p><strong>{t("ইউরিয়া · ১ একরে", "Urea · 1 acre")} {kg(acreUrea.minGrams)}–{kg(acreUrea.maxGrams)} {t("কেজি", "kg")}</strong></p>
-        <p>{t("লাগানোর ৩০–৩৫ দিনের জন্য। আগে দিয়ে থাকলে আবার দেওয়ার আগে মিলিয়ে নিন।", "For days 30–35 after planting. Check past use before adding more.")} <a href="https://www.bamis.gov.bd/en/bulletin/view/32495/" target="_blank" rel="noopener noreferrer">{t("উৎস", "Source")} ↗</a></p>
+        <dl className="care-nutrient-list">{acreNutrients.map(item => <div key={item.id}><dt>{bn ? item.bn : item.en}</dt><dd>{kg(item.amountKg)} {t("কেজি", "kg")}</dd></div>)}</dl>
+        <p>{t("পুরো মৌসুমের হিসাব। মাটি পরীক্ষা ও স্থানীয় কৃষি পরামর্শ অনুযায়ী প্রয়োগের সময় ও পরিমাণ মিলিয়ে নিন।", "Amounts for the full season. Match application timing and quantities to soil testing and local agricultural advice.")} <a href={nutrientReference.url} target="_blank" rel="noopener noreferrer">{t("উৎস", "Source")} ↗</a></p>
       </div>
       <div className="care-fertilizer-log"><h3>{t("আজ কি সার দিয়েছেন?", "Did you add fertiliser today?")}</h3><div><button type="button" aria-pressed={entry?.status === "applied"} onClick={() => record(true)}>{t("হ্যাঁ, আজ দিয়েছি", "Yes, added today")}</button><button type="button" aria-pressed={entry?.status === "not-applied"} onClick={() => record(false)}>{t("না, আজ দিইনি", "No, not today")}</button></div><p role="status">{logError || (entry ? t("খাতায় রাখা হয়েছে।", "Saved in Khata.") : "")}</p></div>
       {showReminderConfirmation && entry?.status === "applied" && reminderLabel && <p className="care-message" role="status">{t("৩ সপ্তাহ পর এই পাতায় মনে করিয়ে দেব:", "Reminder on this page in 3 weeks:")} {reminderLabel}</p>}

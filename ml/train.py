@@ -125,7 +125,10 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=Path("ml/artifacts/potato_mobilenet_v3.pt"))
     parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--manifest", type=Path, help="Reviewed, session/specimen-separated field CSV")
     args = parser.parse_args()
+    if args.manifest and args.output.resolve() == Path("ml/artifacts/potato_mobilenet_v3.pt").resolve():
+        parser.error("Field training must use a separate --output candidate checkpoint")
 
     random.seed(SEED)
     torch.manual_seed(SEED)
@@ -133,7 +136,16 @@ def main() -> None:
         torch.cuda.manual_seed_all(SEED)
         torch.backends.cudnn.benchmark = True
 
-    train_samples, val_samples, test_samples, class_names = split_samples(args.data)
+    field_audit = None
+    if args.manifest:
+        try:
+            from ml.field_dataset import load_field_manifest
+        except ModuleNotFoundError:
+            from field_dataset import load_field_manifest
+        class_names = list(CLASS_DIRS)
+        train_samples, val_samples, test_samples, _, field_audit = load_field_manifest(args.data, args.manifest, class_names)
+    else:
+        train_samples, val_samples, test_samples, class_names = split_samples(args.data)
     normalize = transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
     train_transform = transforms.Compose([
         transforms.RandomResizedCrop(224, scale=(0.65, 1.0)),
@@ -207,7 +219,9 @@ def main() -> None:
     model.to(device)
     test_metrics = evaluate(model, test_loader, device, len(class_names))
     metrics = {
-        "dataset": "PlantVillage potato subset (online demo data)",
+        "dataset": "Reviewed field manifest" if field_audit else "PlantVillage potato subset",
+        "dataset_audit": field_audit,
+        "field_validated": False,
         "seed": SEED,
         "class_names": class_names,
         "split_sizes": {"train": len(train_samples), "validation": len(val_samples), "test": len(test_samples)},

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarDays, ChevronDown, CircleCheck, CircleMinus, Clock, Flower2, Leaf, PackageCheck, Sprout } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronDown, CircleCheck, CircleMinus, Clock, Flower2, Leaf, PackageCheck, Sprout } from "lucide-react";
 import { areaSquareMetres } from "@/lib/farmer-tools";
 import { seasonDay, cropGuidance } from "@/lib/crop-advice";
 import { localToday } from "@/lib/local-date";
@@ -63,6 +63,9 @@ export default function SeasonProgress({ bn, district, weather }: { bn: boolean;
   const [selected, setSelected] = useState<number | null>(null);
   const preview = selected ?? planDay;
   const calendarRef = useRef<HTMLUListElement>(null);
+  const tipsRef = useRef<HTMLDivElement>(null);
+  const [tipsPage, setTipsPage] = useState(0);
+  const scrollTips = (page: number) => tipsRef.current?.scrollTo({left: page * tipsRef.current.clientWidth, behavior: "smooth"});
   useEffect(() => {
     const calendar = calendarRef.current;
     const active = calendar?.querySelector('[aria-pressed="true"]');
@@ -204,24 +207,27 @@ export default function SeasonProgress({ bn, district, weather }: { bn: boolean;
         {preview < actual && !activeDay.records.length && <p>{t("এই দিনে খাতায় কোনো কাজ রাখা হয়নি।", "No work was recorded in Khata for this day.")}</p>}
       </div>
     </section>
-    <div className="season-reference-strip">
+    <section className="season-advice" aria-labelledby="season-advice-title">
+      <header className="season-advice-heading"><h2 id="season-advice-title">{t("চাষের সহায়ক পরামর্শ", "Practical growing advice")}</h2><div><button type="button" aria-label={t("আগের পরামর্শ", "Previous tips")} disabled={tipsPage === 0} onClick={() => scrollTips(tipsPage - 1)}><ArrowLeft size={18} /></button><span aria-live="polite">{fmt(tipsPage + 1)} / {fmt(3)}</span><button type="button" aria-label={t("পরের পরামর্শ", "Next tips")} disabled={tipsPage === 2} onClick={() => scrollTips(tipsPage + 1)}><ArrowRight size={18} /></button></div></header>
+    <div className="season-reference-strip" ref={tipsRef} tabIndex={0} aria-label={t("পরামর্শ দেখতে পাশে টানুন", "Scroll sideways for more tips")} onScroll={event => setTipsPage(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}>
+      <div className="season-advice-group">
       <section className="season-card season-reference-card" aria-labelledby="season-seed-size">
         <div><h2 id="season-seed-size">{t("বীজ আলুর আকার", "Seed potato size")}</h2>
           <p>{t("এ গ্রেড: ২৮–৪০ মিমি", "A grade: 28–40 mm")}<br />{t("বি গ্রেড: ৪১–৫৫ মিমি", "B grade: 41–55 mm")}</p>
           <a href="https://www.banglajol.info/index.php/BJAR/article/view/20145/13925" target="_blank" rel="noopener noreferrer">{t("তথ্যসূত্র: বারি", "Source: BARI")} ↗</a>
         </div>
-        <img src="/season-guide/seed-size.png" alt="" decoding="async" />
+        <div className="season-first-photo" role="img" aria-label={t("বাছাই করা বীজ আলু", "Selected seed potatoes")} style={{backgroundPosition:"0% 50%"}} />
       </section>
       <section className="season-card season-reference-card" aria-labelledby="season-plant-spacing">
         <div><h2 id="season-plant-spacing">{t("রোপণের দূরত্ব", "Planting spacing")}</h2>
           <p>{t("পুরো আলু: ৬০ × ২৫ সেমি", "Whole seed: 60 × 25 cm")}<br />{t("কাটা আলু: ৪৫ × ১৫ সেমি", "Cut seed: 45 × 15 cm")}</p>
           <small>{t("সারি থেকে সারি × গাছ থেকে গাছ", "Between rows × between plants")}</small>
         </div>
-        <img src="/season-guide/planting-spacing.png" alt="" decoding="async" />
+        <div className="season-first-photo" role="img" aria-label={t("সারিতে আলু রোপণ", "Potatoes planted in spaced rows")} style={{backgroundPosition:"50% 50%"}} />
       </section>
     <details className="season-card farming-fertilizer">
       <summary>
-        <img src="/season-guide/fertiliser.png" alt="" decoding="async" />
+        <div className="season-first-photo" role="img" aria-label={t("সার মেপে নেওয়া", "Measuring fertiliser")} style={{backgroundPosition:"100% 50%"}} />
         <span><strong>{t("পুরো সারের পরিমাণ", "Full-season fertiliser amounts")}</strong><small>{areaLabel} · {t("মৌসুমের আনুমানিক হিসাব", "Season estimate")}</small></span>
         <ChevronDown size={18} aria-hidden="true" />
       </summary>
@@ -235,6 +241,20 @@ export default function SeasonProgress({ bn, district, weather }: { bn: boolean;
         })}</tbody></table></div>
       <p><a href="https://www.bamis.gov.bd/en/bulletin/view/37638/" target="_blank" rel="noopener noreferrer">BAMIS · {t("জমি তৈরি", "Field preparation")} ↗</a> · <a href="https://www.bamis.gov.bd/en/bulletin/view/32495/" target="_blank" rel="noopener noreferrer">BAMIS · {t("ইউরিয়া", "Urea")} ↗</a></p>
     </details>
+      </div>
+      {[
+        [
+          {bn:"বীজের উৎস যাচাই করুন",en:"Trace your seed source",textBn:"রোগাক্রান্ত জমির আলু বীজ হিসেবে নেবেন না। বীজ কেনার সময় জাত ও উৎসের রেকর্ড রাখুন।",textEn:"Do not use seed potatoes from an infected field. Keep the variety and source record when buying seed.",source:"https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-bari/2024/12/9a513d1da6804794a85884c7281bfee7.pdf",image:0},
+          {bn:"মাটি তোলার সময় চিনুন",en:"Time your earthing up",textBn:"গাছের বয়স প্রায় ২৫ দিন এবং উচ্চতা ১৫–২২ সেমি হলে আগাছা সরিয়ে গোড়ায় মাটি তোলার সময় মিলিয়ে নিন। আলু মাটির নিচে ঢাকা রাখুন।",textEn:"At about 25 days and 15–22 cm plant height, review weeding and earthing up. Keep developing potatoes covered with soil.",source:"https://www.bamis.gov.bd/res/public/bulletins/2019/12/12/10268.pdf",image:1},
+          {bn:"নালার পুরোটা ভরবেন না",en:"Control furrow water depth",textBn:"নালা দিয়ে সেচে পানির গভীরতা নালার প্রায় দুই-তৃতীয়াংশ রাখুন। গোড়া ডুবিয়ে পানি জমতে দেবেন না।",textEn:"For furrow irrigation, keep water at about two-thirds of the furrow depth. Avoid flooding the plant base.",source:"https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-barc/2024/12/053a0722429448d4903412ce683a7d06.pdf#page=54",image:2},
+        ],
+        [
+          {bn:"ইউরিয়া দুই ভাগে দিন",en:"Split the seasonal urea",textBn:"তথ্যসূত্রের পরিকল্পনায় মোট ইউরিয়ার অর্ধেক রোপণের সময়, বাকি অর্ধেক ৩০–৩৫ দিনে। পুরো মৌসুমের পরিমাণ একবারে দেবেন না; আগের প্রয়োগ খাতায় মিলিয়ে নিন।",textEn:"The reference plan splits total urea equally between planting and days 30–35. Check past applications in Khata before using the remaining amount.",source:"https://objectstorage.ap-dcc-gazipur-1.oraclecloud15.com/n/axvjbnqprylg/b/V2Ministry/o/office-barc/2024/12/053a0722429448d4903412ce683a7d06.pdf#page=54",image:3},
+          {bn:"তোলার আগে সেচের বিরতি",en:"Plan the last irrigation",textBn:"ফসল তোলার পরিকল্পিত তারিখের ৭–১০ দিন আগে সেচ বন্ধের সময় মিলিয়ে নিন। পরিপক্ব আলু শুকনো ও রৌদ্রোজ্জ্বল দিনে তুলুন।",textEn:"Plan to stop irrigation 7–10 days before the intended harvest. Lift mature potatoes in dry, sunny weather.",source:"https://www.bamis.gov.bd/en/bulletin/view/32810/",image:4},
+          {bn:"মজুতের আগে বাছাই",en:"Sort before storing",textBn:"তোলা আলু ছায়ায় রেখে খোসা শক্ত হওয়ার সুযোগ দিন। বাছাই ও গ্রেডিং করে তারপর হিমাগারে পাঠান; ক্ষতিগ্রস্ত আলু আলাদা রাখুন।",textEn:"Keep harvested potatoes shaded while the skin sets. Sort and grade before cold storage, keeping damaged potatoes separate.",source:"https://www.bamis.gov.bd/en/bulletin/view/32810/",image:5},
+        ],
+      ].map((group, page) => <div className="season-advice-group" key={page}>{group.map(item => <article className="season-card season-extra-tip" key={item.image}><div className="season-tip-photo" role="img" aria-label={t(item.bn,item.en)} style={{backgroundPosition: `${item.image % 3 * 50}% ${Math.floor(item.image / 3) * 100}%`}} /><h3>{t(item.bn,item.en)}</h3><p>{t(item.textBn,item.textEn)}</p><a href={item.source} target="_blank" rel="noopener noreferrer">{t("তথ্যসূত্র", "Source")} ↗</a></article>)}</div>)}
     </div>
+    </section>
   </div>;
 }

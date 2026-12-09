@@ -1,0 +1,154 @@
+{
+  "method": "frozen existing MobileNetV3 encoder; refitted logistic binary head",
+  "candidate_images_before_augmentation_filter": 19673,
+  "excluded_publisher_augmented_images": 3465,
+  "source_revisions": {
+    "fruits360": "bed1c24ee70de1569272de3882fbde88211c08b5",
+    "banglaveg": "92239166e5239797db1ccc3f898f99dbf0b9b5be",
+    "potatocare_parquet_sha256": "ba3c1f0bf697d8c4fb5d374ac358465af5a79d7719eff898939f90e0c50eb737"
+  },
+  "seed": 20261130,
+  "original_sha256": "f6fe8db07eace89a27265981a3c6dfe2f5c240a55a4b03d2546cdbb2a0065c15",
+  "counts": {
+    "train": 2128,
+    "val": 942,
+    "test": 5589
+  },
+  "removed": {
+    "duplicate_or_near_duplicate": 7549
+  },
+  "training_only_derived_views": 4256,
+  "by_split_source_label": {
+    "test/bogura/1": 5399,
+    "test/fruits360/0": 85,
+    "test/potatocare/1": 26,
+    "test/banglaveg/1": 30,
+    "test/banglaveg/0": 49,
+    "val/bogura/1": 372,
+    "val/fruits360/0": 361,
+    "val/fruits360/1": 114,
+    "val/potatocare/1": 30,
+    "val/banglaveg/1": 27,
+    "val/banglaveg/0": 38,
+    "train/bogura/1": 1182,
+    "train/potatocare/1": 239,
+    "train/fruits360/1": 58,
+    "train/banglaveg/1": 126,
+    "train/fruits360/0": 235,
+    "train/banglaveg/0": 288
+  },
+  "validation": {
+    "photos": 942,
+    "potato_photos": 543,
+    "other_photos": 399,
+    "accepted_potatoes": 538,
+    "missed_potatoes": 5,
+    "accepted_other_objects": 7,
+    "rejected_other_objects": 392,
+    "potato_recall": 0.990791896869245,
+    "other_rejection": 0.9824561403508771
+  },
+  "selected_C": 1,
+  "fit_threshold": 0.3,
+  "browser_threshold": 0.95,
+  "selection_rule": "maximize mean of worst-source and overall potato recall, subject to >=98% rejection in each validation source with >=10 negatives",
+  "test_original": {
+    "photos": 5589,
+    "potato_photos": 5455,
+    "other_photos": 134,
+    "accepted_potatoes": 1979,
+    "missed_potatoes": 3476,
+    "accepted_other_objects": 57,
+    "rejected_other_objects": 77,
+    "potato_recall": 0.36278643446379466,
+    "other_rejection": 0.5746268656716418
+  },
+  "test_candidate": {
+    "photos": 5589,
+    "potato_photos": 5455,
+    "other_photos": 134,
+    "accepted_potatoes": 5203,
+    "missed_potatoes": 252,
+    "accepted_other_objects": 0,
+    "rejected_other_objects": 134,
+    "potato_recall": 0.9538038496791934,
+    "other_rejection": 1.0
+  },
+  "test_by_source": {
+    "banglaveg": {
+      "photos": 79,
+      "potato_photos": 30,
+      "other_photos": 49,
+      "accepted_potatoes": 28,
+      "missed_potatoes": 2,
+      "accepted_other_objects": 0,
+      "rejected_other_objects": 49,
+      "potato_recall": 0.9333333333333333,
+      "other_rejection": 1.0
+    },
+    "bogura": {
+      "photos": 5399,
+      "potato_photos": 5399,
+      "other_photos": 0,
+      "accepted_potatoes": 5150,
+      "missed_potatoes": 249,
+      "accepted_other_objects": 0,
+      "rejected_other_objects": 0,
+      "potato_recall": 0.953880348212632,
+      "other_rejection": null
+    },
+    "fruits360": {
+      "photos": 85,
+      "potato_photos": 0,
+      "other_photos": 85,
+      "accepted_potatoes": 0,
+      "missed_potatoes": 0,
+      "accepted_other_objects": 0,
+      "rejected_other_objects": 85,
+      "potato_recall": null,
+      "other_rejection": 1.0
+    },
+    "potatocare": {
+      "photos": 26,
+      "potato_photos": 26,
+      "other_photos": 0,
+      "accepted_potatoes": 25,
+      "missed_potatoes": 1,
+      "accepted_other_objects": 0,
+      "rejected_other_objects": 0,
+      "potato_recall": 0.9615384615384616,
+      "other_rejection": null
+    }
+  },
+  "limits": [
+    "Image-level splits do not establish independent tuber or field accuracy.",
+    "Near-duplicate filtering cannot recover missing physical specimen IDs.",
+    "Fruits360 contains correlated studio rotation frames and low-resolution photos.",
+    "Bogura was already used by the previous model; this is not a wholly new external test.",
+    "Source health labels are used only as potato-presence labels, not disease diagnoses.",
+    "Development benchmark consulted during data expansion; no independent field trial."
+  ],
+  "candidate_sha256": "0357e22c6ba892e7ee5cd07a1610ebfc24f3ddca43ca2b2fc78564006ab890de",
+  "export_parity_samples": 20,
+  "legacy_negative_veto_score": 0.001,
+  "classifier_validation": {
+    "photos": 942,
+    "potato_photos": 543,
+    "other_photos": 399,
+    "accepted_potatoes": 538,
+    "missed_potatoes": 5,
+    "accepted_other_objects": 7,
+    "rejected_other_objects": 392,
+    "potato_recall": 0.990791896869245,
+    "other_rejection": 0.9824561403508771
+  },
+  "version": "2026-11-30-0357e22c6ba8",
+  "browser_checks": {
+    "photos": 24,
+    "acceptedPotatoes": 17,
+    "potatoes": 18,
+    "acceptedOtherObjects": 0,
+    "otherObjects": 6
+  },
+  "published": false
+}

@@ -1,0 +1,8 @@
+{
+  "model": "potato_leaf.onnx",
+  "classes": ["other_plant", "potato_plant"],
+  "threshold": 0.9639210700988771,
+  "input": "RGB float32 NCHW 1x3x224x224, ImageNet mean/std",
+  "field_validated": false,
+  "selection": "Validation-only per-source false-acceptance calibration; uncertain outputs are not positive identifications."
+}

@@ -20,3 +20,4 @@ and Bangla/English layouts at 320, 390 and 1440 px. Configured links were isolat
 test fixtures; no real invitations were added and no WhatsApp requests were sent.
 VibeSec review: exact HTTPS invite origin allowlist, no credentials in URLs,
 React-escaped names, noopener/noreferrer, and no automatic data transmission.
+

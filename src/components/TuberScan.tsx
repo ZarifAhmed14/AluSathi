@@ -10,20 +10,22 @@ import { PHOTO_DEMO_ADVICE, PHOTO_DEMO_CASES } from "@/lib/photo-demo-cases";
 import { readFieldActions, saveFieldActions, type FieldAction } from "@/lib/field-actions";
 import { localToday } from "@/lib/local-date";
 import { photoThumbnail } from "@/lib/photo-thumbnail";
+import { centreCropPhoto, checkPhotoQuality, modelCheck, PhotoCheckError } from "@/lib/photo-check";
+import PhotoCameraButton from "@/components/PhotoCameraButton";
+import { scanPotatoLeafOffline } from "@/lib/leaf-offline-model";
 
 const VARIETY_NAMES = {
   diamant: "Diamant · BARI Alu-7",
   asterix: "Asterix · BARI Alu-25",
+  lal_pakri: "Lal Pakri",
 };
 const MAX_PHOTOS = 3;
-// shortcut: field-wide potato presence is under-trained; validate a wider-view model before lowering this cutoff further.
-const REJECT_SCORE = 0.00001;
 const VARIETY_SCORE = 0.7;
 const AGE_SIGNS = ["none", "sprouts", "shriveled", "both"] as const;
 
 type VarietyResult = Awaited<ReturnType<typeof scanPotatoVarietyOffline>>;
 type Reading = { presence: number; variety?: VarietyResult; condition?: TuberModelResult; thumbnail?: string };
-type Status = "empty" | "invalid" | "ready-more" | "not-potato" | "needs-potato" | "needs-detail" | "unclear" | "error" | "done";
+type Status = "empty" | "invalid" | "ready-more" | "needs-potato" | "needs-detail" | "unclear" | "error" | "done";
 
 function storageAgeReading(signs: typeof AGE_SIGNS[number], bn: boolean) {
   if (signs === "sprouts" || signs === "both") return bn
@@ -44,13 +46,28 @@ function conditionText(label: TuberModelResult["label"], bn: boolean) {
   return bn ? "ছবিতে বড় ধরনের দৃশ্যমান ত্রুটি ধরা পড়েনি।" : "No major visible damage was found in this photo.";
 }
 
+function failureText(error: PhotoCheckError | null, bn: boolean) {
+  const messages = {
+    photo_format: ["৮ MB-এর মধ্যে JPG, PNG বা WebP ছবি দিন।", "Choose a JPG, PNG or WebP up to 8 MB."],
+    photo_decode: ["ছবিটি খোলা যাচ্ছে না। নতুন ছবি তুলুন বা অন্য JPG, PNG বা WebP দিন।", "This image cannot be opened. Retake it or choose another JPG, PNG or WebP."],
+    photo_dimensions: ["ছবির প্রতিটি দিক ১২৮ থেকে ৮,০০০ পিক্সেলের মধ্যে হতে হবে। ফোনের সাধারণ ক্যামেরা মোডে আবার তুলুন।", "Use a photo with each side between 128 and 8,000 pixels. Retake it in your phone's standard camera mode."],
+    photo_dark: ["ছবিতে আলো কম। দিনের আলোতে তুলুন, আলুর ওপর যেন ছায়া না পড়ে।", "The photo is too dark. Retake it in daylight without a shadow over the potato."],
+    photo_bright: ["ছবিতে আলো বেশি পড়ে অংশ সাদা হয়ে গেছে। ফ্ল্যাশ বন্ধ করে আবার তুলুন।", "The photo is washed out. Turn off the flash and retake it."],
+    photo_blurry: ["ছবিতে আলুর বিস্তারিত বোঝা যাচ্ছে না। ক্যামেরা স্থির রেখে আলুর গায়ে ট্যাপ করে ফোকাস করুন।", "The photo has too little detail. Hold the camera still and tap the potato to focus."],
+    model_timeout: ["ছবি পরীক্ষা করতে বেশি সময় লাগছে। সংযোগ দেখে আবার চেষ্টা করুন।", "The photo check took too long. Check your connection and retry."],
+  };
+  if (error && messages[error.code]) return messages[error.code][bn ? 0 : 1];
+  if (error?.stage === "leaf") return bn ? "পাতা শনাক্ত করার পরীক্ষাটি চালানো যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।" : "The leaf check could not run. Check your connection and retry.";
+  if (error?.stage === "condition") return bn ? "আলুর বাইরের দাগ পরীক্ষার মডেলটি চালানো যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।" : "The surface-check model could not run. Check your connection and retry.";
+  return bn ? "আলু শনাক্ত করার মডেলটি চালানো যায়নি। সংযোগ দেখে আবার চেষ্টা করুন।" : "The potato-recognition model could not run. Check your connection and retry.";
+}
+
 function statusText(status: Status, bn: boolean, finalCondition: TuberModelResult["label"] | null) {
   const messages = {
     empty: "",
     invalid: bn ? "৮ MB-এর মধ্যে JPG, PNG বা WebP ছবি দিন।" : "Choose a JPG, PNG or WebP up to 8 MB.",
     "ready-more": bn ? "আরেকটি ছবি প্রস্তুত। এবার পরীক্ষা করুন।" : "Another photo is ready. Check it now.",
-    "not-potato": bn ? "ছবিতে আলু শনাক্ত হয়নি।" : "No potato detected in this photo.",
-    "needs-potato": bn ? "ছবিতে আলু থাকতে পারে, তবে দূর থেকে অবস্থা বোঝা যাচ্ছে না। একটি আলু আলাদা করে কাছে থেকে পরিষ্কার ছবি দিন।" : "There may be potatoes, but they are too far away to check. Take a clear close-up photo of one potato on its own.",
+    "needs-potato": bn ? "এই ছবি থেকে আলু নিশ্চিতভাবে শনাক্ত করা যায়নি। একটি আলু আলাদা করে কাছে থেকে পরিষ্কার ছবি দিন।" : "This photo could not confirm a potato. Take a clear close-up photo of one potato on its own.",
     "needs-detail": bn ? "এই ছবিতে ফল পরিষ্কার নয়। একই আলুর আরেক দিক থেকে ছবি দিন।" : "The result is unclear. Take another photo of the same potato from a different side.",
     unclear: bn ? "এই ছবিগুলো থেকে আলু বা তার জাত নিশ্চিত করা যায়নি। নতুন করে দিনের আলোতে একটি পরিষ্কার ছবি তুলুন।" : "These photos could not confirm a potato or its variety. Start again with 1 clear photo in daylight.",
     error: bn ? "ছবিটি পরীক্ষা করা যায়নি। আবার চেষ্টা করুন।" : "The photo could not be checked. Please try again.",
@@ -66,6 +83,8 @@ export default function TuberScan({ onLeafPhoto }: {
 } = {}) {
   const { language } = useLanguage();
   const bn = language === "bn";
+  const [target, setTarget] = useState<"tuber" | "leaf">("tuber");
+  const [leafResult, setLeafResult] = useState<Awaited<ReturnType<typeof scanPotatoLeafOffline>> | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [readings, setReadings] = useState<Reading[]>([]);
@@ -76,12 +95,15 @@ export default function TuberScan({ onLeafPhoto }: {
   const [checked, setChecked] = useState(false);
   const [status, setStatus] = useState<Status>("empty");
   const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState<PhotoCheckError | null>(null);
+  const [varietyUnavailable, setVarietyUnavailable] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [demoId, setDemoId] = useState<string | null>(null);
   const [demoBusy, setDemoBusy] = useState(false);
   const demoTimer = useRef<number>();
   useEffect(() => () => window.clearTimeout(demoTimer.current), []);
   const [savedPhoto, setSavedPhoto] = useState<FieldAction | undefined>();
-  const text = statusText(status, bn, finalCondition);
+  const text = status === "error" ? failureText(failure, bn) : statusText(status, bn, finalCondition);
   const demo = PHOTO_DEMO_CASES.find(item => item.id === demoId);
 
   function savePhotoAdvice(entry: Pick<FieldAction, "status" | "details" | "variety" | "cropAge" | "cause" | "advice" | "title" | "body" | "image" | "tuberModelResult">) {
@@ -96,7 +118,9 @@ export default function TuberScan({ onLeafPhoto }: {
 
   function chooseDemo(item: typeof PHOTO_DEMO_CASES[number]) {
     if (demoBusy || busy) return;
+    setTarget("tuber"); setLeafResult(null);
     setFile(null); setPreview(item.image); setChecked(false); setNeedsMore(false);
+    setSaveFailed(false); setVarietyUnavailable(false); setFailure(null);
     setDemoId(item.id); setSavedPhoto(undefined); setStatus("empty");
     setDemoBusy(true);
     demoTimer.current = window.setTimeout(() => {
@@ -118,8 +142,10 @@ export default function TuberScan({ onLeafPhoto }: {
 
   function choose(next?: File) {
     if (!next || busy || demoBusy) return;
+    setLeafResult(null);
     setDemoId(null);
     setSavedPhoto(undefined);
+    setFailure(null); setVarietyUnavailable(false); setSaveFailed(false);
     if (!needsMore) {
       setReadings([]); setVariety(null); setAgeSigns(null); setFinalCondition(null); setChecked(false);
     }
@@ -132,30 +158,44 @@ export default function TuberScan({ onLeafPhoto }: {
     setStatus(needsMore ? "ready-more" : "empty");
   }
 
+  async function cropPhoto() {
+    if (!file || busy || demoBusy) return;
+    setBusy(true);
+    setLeafResult(null);
+    try {
+      const cropped = await centreCropPhoto(file);
+      setFile(cropped); setPreview(URL.createObjectURL(cropped));
+      setReadings([]); setNeedsMore(false); setChecked(false); setStatus("empty");
+      setVariety(null); setFinalCondition(null); setAgeSigns(null); setSaveFailed(false);
+    } catch (error) { setFailure(error instanceof PhotoCheckError ? error : new PhotoCheckError("photo_decode")); setStatus("error"); }
+    finally { setBusy(false); }
+  }
+
   async function inspect() {
     if (!file || busy) return;
     setBusy(true);
+    setLeafResult(null);
     setChecked(false);
     setAgeSigns(null);
+    setFailure(null); setVarietyUnavailable(false); setSaveFailed(false);
     const previous = needsMore ? readings : [];
     try {
-      const presence = await potatoPresenceScore(file);
-      if (presence <= REJECT_SCORE) {
-        setReadings([]); setNeedsMore(false); setChecked(false); setVariety(null);
-        setStatus("not-potato");
+      await checkPhotoQuality(file);
+      if (target === "leaf") {
+        setLeafResult(await modelCheck("leaf", scanPotatoLeafOffline(file)));
+        setStatus("empty");
         return;
       }
-
+      const presence = await modelCheck("presence", potatoPresenceScore(file));
       const reading: Reading = { presence };
       if (presence >= POTATO_MATCH_SCORE) {
-        const [condition, varietyResult] = await Promise.allSettled([
-          scanPotatoTuberOffline(file), scanPotatoVarietyOffline(file, presence),
-        ]);
-        if (condition.status === "fulfilled") {
-          reading.condition = condition.value;
-          if (reading.condition) reading.thumbnail = await photoThumbnail(file).catch(() => undefined);
-        }
-        if (varietyResult.status === "fulfilled") reading.variety = varietyResult.value;
+        const varietyTask = modelCheck("variety", scanPotatoVarietyOffline(file, presence))
+          .then(value => ({ value, failed: false }), () => ({ value: null, failed: true }));
+        reading.condition = await modelCheck("condition", scanPotatoTuberOffline(file));
+        if (reading.condition) reading.thumbnail = await photoThumbnail(file).catch(() => undefined);
+        const varietyResult = await varietyTask;
+        setVarietyUnavailable(varietyResult.failed);
+        if (varietyResult.value) reading.variety = varietyResult.value;
       }
       const next = [...previous, reading];
       setReadings(next);
@@ -164,37 +204,38 @@ export default function TuberScan({ onLeafPhoto }: {
       const surface = next.find(item => item.condition?.label === "defective")?.condition
         || next.find(item => item.condition?.label === "healthy")?.condition;
 
-      if (named.size === 1 && surface) {
-        const result = strong[0].variety!;
-        setVariety(result.label);
+      if (surface) {
+        const result = named.size === 1 ? strong[0].variety : null;
+        const varietyName = result ? VARIETY_NAMES[result.label] : (bn ? "জাত নিশ্চিত হয়নি" : "Variety could not be identified");
+        setVariety(result?.label ?? null);
         setFinalCondition(surface.label);
         setChecked(true);
         setNeedsMore(false);
         setStatus("done");
-        savePhotoAdvice({
-          status: surface.label === "healthy" ? (bn ? "সুস্থ" : "Healthy") : (bn ? "দাগ আছে" : "Visible marks"),
-          details: conditionText(surface.label, bn), variety: VARIETY_NAMES[result.label],
-          title: VARIETY_NAMES[result.label], body: conditionText(surface.label, bn),
+        try { savePhotoAdvice({
+          status: surface.label === "healthy" ? (bn ? "বড় দৃশ্যমান দাগ ধরা পড়েনি" : "No major visible marks") : (bn ? "দাগ থাকতে পারে" : "Possible visible marks"),
+          details: conditionText(surface.label, bn), variety: result ? VARIETY_NAMES[result.label] : undefined,
+          title: result ? varietyName : (bn ? "আলুর ছবির ফল" : "Potato photo result"), body: conditionText(surface.label, bn),
           cause: surface.label === "healthy"
-            ? (bn ? "আলুর গায়ে বড় দৃশ্যমান দাগ, নরম বা ভেজা অংশ ধরা পড়েনি।" : "No major visible mark, soft area or wet area was detected.")
-            : (bn ? "আলুর গায়ে দৃশ্যমান ক্ষত বা দাগ মিলেছে; এটি আঘাত, পচন বা অন্য সমস্যার লক্ষণ হতে পারে।" : "A visible mark or damaged area was found. It may come from injury, rot or another problem."),
+            ? (bn ? "এই ছবিতে আলুর গায়ে বড় দৃশ্যমান দাগ ধরা পড়েনি। ভেতরের অবস্থা বা দাগের কারণ এই পরীক্ষা বলে না।" : "No major surface mark was detected in this photo. This check does not assess the inside of the potato or identify the cause of a mark.")
+            : (bn ? "ছবিতে আলুর গায়ে দাগ বা ক্ষত থাকতে পারে। এর কারণ বা রোগের নাম এই পরীক্ষা বলে না।" : "The photo may show a surface mark or damaged area. This check does not identify its cause or a disease name."),
           advice: surface.label === "healthy" ? "healthy" : "observe",
           image: next.find(item => item.condition === surface)?.thumbnail,
           tuberModelResult: surface.label === "healthy" ? "healthy" : "defective",
-        });
+        }); } catch { setSaveFailed(true); }
         return;
       }
 
       setVariety(null); setChecked(false);
       if (next.length < MAX_PHOTOS) {
         setNeedsMore(true);
-        setFile(null); setPreview("");
         setStatus(presence < POTATO_MATCH_SCORE ? "needs-potato" : "needs-detail");
       } else {
         setNeedsMore(false);
         setStatus("unclear");
       }
-    } catch {
+    } catch (error) {
+      setFailure(error instanceof PhotoCheckError ? error : new PhotoCheckError("photo_decode"));
       setStatus("error");
     } finally {
       setBusy(false);
@@ -206,28 +247,42 @@ export default function TuberScan({ onLeafPhoto }: {
     <div className="section-heading"><div><p className="section-kicker"><ScanLine size={16} />{bn ? "ছবি স্ক্যানার" : "Photo check"}</p><h2>{bn ? "আলুর ছবি দেখুন বা ছবি দিন" : "Choose or add your potato photo"}</h2><p>{bn ? "ছবি বেছে নিলে তার ফল এখানেই দেখাবে।" : "Choose a photo to see its result here."}</p></div></div>
     <div className={`scan-workspace ${!file && !text ? "scan-workspace-empty" : ""}`}>
       <div className="scan-capture">
+        <fieldset className="photo-target"><legend>{bn ? "কীসের ছবি দেবেন?" : "What are you photographing?"}</legend>
+          {(["tuber", "leaf"] as const).map(value => <label key={value}><input type="radio" name="photo-target" value={value} checked={target === value} disabled={busy || demoBusy} onChange={() => {
+            setTarget(value); setLeafResult(null); setReadings([]); setNeedsMore(false); setChecked(false);
+            setVariety(null); setFinalCondition(null); setAgeSigns(null); setFailure(null); setStatus("empty"); setDemoId(null); setSavedPhoto(undefined);
+            if (!file) setPreview("");
+          }} />{value === "tuber" ? (bn ? "আলু" : "Potato") : (bn ? "আলু গাছের পাতা" : "Potato plant leaf")}</label>)}
+        </fieldset>
         <label className={`camera-stage ${preview ? "has-image" : ""}`}>
           <input aria-label={bn ? "ছবি বাছুন" : "Choose photo"} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || demoBusy} onChange={event => { choose(event.target.files?.[0]); event.currentTarget.value = ""; }} />
           {preview ? <img src={preview} alt={bn ? "বেছে নেওয়া ছবি" : "Selected photo"} /> : <div className="camera-empty"><span className="leaf-frame"><Camera size={52} /></span><strong>{needsMore ? (bn ? "আরেকটি ছবি দিন" : "Add another photo") : (bn ? "ছবি বাছুন" : "Choose photo")}</strong><small>JPG, PNG, WebP · {bn ? "সর্বোচ্চ ৮ MB" : "up to 8 MB"}</small></div>}
           {preview && <span className="replace-photo">{bn ? "অন্য ছবি দিন" : "Choose another photo"}</span>}
         </label>
-        <p className="photo-guidance">{bn ? "একটি আলুর পরিষ্কার, কাছের ছবি দিন।" : "Choose a clear, close-up photo of one potato."}</p>
+        <div className="photo-capture-actions"><PhotoCameraButton disabled={busy || demoBusy} onCapture={choose} />
+          {file && !checked && <button className="secondary-main" type="button" disabled={busy || demoBusy} onClick={cropPhoto}>{bn ? "মাঝের অংশ রাখুন" : "Keep centre square"}</button>}</div>
+        <p className="photo-guidance">{target === "leaf" ? (bn ? "একটি পাতা কাছে থেকে পরিষ্কারভাবে তুলুন। এই পরীক্ষায় আলু গাছের পাতা শনাক্ত করা হয়।" : "Take a clear close-up of one leaf. This checks whether it is potato foliage.") : (bn ? "একটি আলু মাঝখানে রেখে কাছ থেকে পরিষ্কার ছবি দিন। চারপাশ বেশি থাকলে মাঝের অংশ রাখুন, তারপর পুরো আলুটি দেখা যাচ্ছে কি না দেখুন।" : "Centre one potato and take a clear close-up. If there is too much background, keep the centre square and check that the whole potato is still visible.")}</p>
         {needsMore && <p className="text-sm">{bn ? `ছবি ${readings.length + 1} / ${MAX_PHOTOS} · একই আলুর অন্য দিক দেখান` : `Photo ${readings.length + 1} of ${MAX_PHOTOS} · show another side of the same potato`}</p>}
-        {!demo && <button className="main-button" disabled={!file || busy || demoBusy} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
+        {!demo && <button className="main-button" disabled={!file || busy || demoBusy || status === "needs-potato" || status === "needs-detail"} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
       </div>
       {demoBusy && <p className="result-stage photo-demo-calculating" role="status"><Loader2 size={20} className="animate-spin" />{bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…"}</p>}
+      {leafResult && <article className="result-stage leaf-result" aria-live="polite"><h3>{bn ? "পাতার ছবির ফল" : "Leaf photo result"}</h3>
+        <p>{leafResult.label === "potato_plant" ? (bn ? "ছবিতে আলু গাছের পাতা শনাক্ত হয়েছে।" : "Potato foliage identified in this photo.") : leafResult.label === "other_plant" ? (bn ? "এই ছবিতে আলু গাছের পাতা শনাক্ত হয়নি।" : "Potato foliage was not identified in this photo.") : (bn ? "এই ছবি থেকে আলু গাছের পাতা নিশ্চিত করা যায়নি। একটি পাতার পরিষ্কার ছবি দিন।" : "This photo could not confirm potato foliage. Take a clearer close-up of one leaf.")}</p>
+        {leafResult.label === "potato_plant" && onLeafPhoto && file && <button className="secondary-main" type="button" onClick={() => onLeafPhoto(file)}>{bn ? "পাতার লক্ষণ লিখুন" : "Record leaf symptoms"}</button>}
+      </article>}
       {!demoBusy && !demo && (busy || text) && <div className="result-stage tuber-result" aria-live="polite"><h3>{bn ? "ছবির ফল" : "Photo result"}</h3>
-        {checked && <p><strong>{bn ? "ছবিতে সবচেয়ে মিলছে: " : "Closest photo match: "}</strong>{VARIETY_NAMES[variety!]}<span className="block text-sm">{bn ? "এখন শুধু Diamant ও Asterix-এর সঙ্গে তুলনা হয়। অন্য জাত দিলেও এই দুটির একটি দেখাতে পারে। বিক্রির আগে বীজের রেকর্ড দেখুন।" : "This compares only Diamant and Asterix. Other varieties may also match one of these. Check the seed record before selling."}</span></p>}
+        {checked && variety && <p><strong>{bn ? "ছবিতে সবচেয়ে মিলছে: " : "Closest photo match: "}</strong>{VARIETY_NAMES[variety!]}<span className="block text-sm">{bn ? "Diamant, Asterix ও লাল পাকরির সঙ্গে তুলনা করা হয়েছে। বিক্রির আগে বীজের রেকর্ড মিলিয়ে নিন।" : "Compared with Diamant, Asterix and Lal Pakri. Confirm against seed records before selling."}</span></p>}
+        {checked && !variety && <p>{bn ? "আলুর অবস্থা পরীক্ষা হয়েছে। এই ছবি থেকে জাত নিশ্চিত করা যায়নি।" : "The potato condition was checked. Its variety could not be identified from this photo."}</p>}
         <p>{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…") : text}</p>
-        {checked && <div className="photo-result-action"><strong>{bn ? "করণীয়" : "Next step"}</strong><p>{bn ? "আলুটি ঘুরিয়ে অন্য পাশও দেখুন। নরম বা ভেজা অংশ থাকলে আলাদা রাখুন।" : "Turn the potato and check the other side. Keep it apart if you find soft or wet areas."}</p></div>}
+        {checked && varietyUnavailable && <p role="status">{bn ? "জাত পরীক্ষাটি চালানো যায়নি। আলুর বাইরের অবস্থার ফল দেখানো হয়েছে।" : "Variety check is unavailable. The surface result is still shown."}</p>}
+        {checked && saveFailed && <p role="alert">{bn ? "ফল দেখানো হয়েছে, কিন্তু সেভ হয়নি। ফোনে কিছু জায়গা খালি করে আবার পরীক্ষা করুন।" : "The result is shown, but could not be saved. Free some device storage and check again."}</p>}
         {checked && <fieldset className="mt-5 border-t border-stone-200 pt-4"><legend className="font-semibold">{bn ? "তোলার পর কতদিন?" : "How long since harvest?"}</legend><p className="my-2 text-sm">{bn ? "ছবিতে কী দেখছেন? অঙ্কুর বা কুঁচকানো আছে কি না বেছে নিন। এই মডেল এখনো নিজে তা চিনতে পারে না।" : "What do you see in the photo? Choose sprouts, wrinkles, both or neither. This model cannot find these signs by itself yet."}</p><div className="flex flex-wrap gap-2">{AGE_SIGNS.map(signs => <label key={signs} className={`cursor-pointer rounded-full border px-3 py-2 text-sm ${ageSigns === signs ? "border-emerald-800 bg-emerald-50" : "border-stone-300"}`}><input type="radio" className="sr-only" name="potato-age-signs" value={signs} checked={ageSigns === signs} onChange={() => setAgeSigns(signs)} />{({ none: bn ? "কোনোটিই না" : "Neither", sprouts: bn ? "অঙ্কুর আছে" : "Sprouts", shriveled: bn ? "কুঁচকে গেছে" : "Wrinkled", both: bn ? "দুটোই আছে" : "Both" })[signs]}</label>)}</div>{ageSigns && <p className="mt-3" role="status">{storageAgeReading(ageSigns, bn)}</p>}</fieldset>}
-        {onLeafPhoto && status === "not-potato" && file && <div className="mt-5 border-t border-stone-200 pt-4"><p>{bn ? "এতে আলু পাওয়া যায়নি—ছবি থেকে এটি পাতা কি না নিশ্চিত করা যায় না।" : "No potato was found. This check cannot confirm if the photo shows a leaf."}</p><button className="secondary-main mt-3" type="button" onClick={() => onLeafPhoto(file)}>{bn ? "পাতার ছবি হিসেবে চালিয়ে যান" : "Continue with leaf questions"}</button></div>}
+        {onLeafPhoto && (status === "needs-potato" || status === "unclear") && file && <div className="mt-5 border-t border-stone-200 pt-4"><p>{bn ? "এটি পাতার ছবি হলে পাতার প্রশ্নগুলোতে এগিয়ে যান।" : "If this is a leaf photo, continue with the leaf questions."}</p><button className="secondary-main mt-3" disabled={busy} type="button" onClick={() => onLeafPhoto(file)}>{bn ? "পাতার ছবি হিসেবে চালিয়ে যান" : "Continue with leaf questions"}</button></div>}
       </div>}
       {!demoBusy && demo && savedPhoto && <article className="result-stage photo-demo-result" aria-live="polite">
         <p className="section-kicker">{bn ? "ছবির ফল" : "Photo result"}</p><h3>{demo[language].title}</h3><p>{demo[language].body}</p>
-        <div className="photo-result-action"><strong>{bn ? "করণীয়" : "Next step"}</strong><p>{demo[language].action}</p></div>
       </article>}
-      {!demoBusy && !busy && (demo && savedPhoto || checked) && <div className="photo-next-action"><Link className="main-button" to="/farmer">{bn ? "আজকের কাজে যান" : "View today's tasks"}<span aria-hidden="true">→</span></Link></div>}
+      {!demoBusy && !busy && (demo && savedPhoto || checked) && <div className="photo-next-action"><Link className="main-button" to="/farmer">{bn ? "আজকের কাজে বিস্তারিত দেখুন" : "See details in today's tasks"}<span aria-hidden="true">→</span></Link></div>}
     </div>
     <section className="photo-demo-section" aria-labelledby="photo-demo-heading"><div className="photo-demo-heading"><div><strong id="photo-demo-heading">{bn ? "দেওয়া ছবি বেছে নিন" : "Choose an example photo"}</strong><small>{bn ? "ফল দেখতে একটি ছবিতে চাপুন।" : "Choose an example photo to see what a result looks like."}</small></div></div><div className="photo-demo-grid" aria-label={bn ? "আলুর ছবি" : "Potato photos"}>
       {PHOTO_DEMO_CASES.map((item, index) => <button key={item.id} type="button" className="photo-demo-card" aria-pressed={demoId === item.id} disabled={demoBusy || busy} onClick={() => chooseDemo(item)}>

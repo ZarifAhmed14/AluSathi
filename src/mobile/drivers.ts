@@ -10,6 +10,15 @@ const workspaceName = (name: string) => {
 type Batch = { name: string; committed: number; records: SavedRecord[] };
 
 export class NativeRecordDriver implements RecordDriver {
+  async remove(workspace: string) {
+    const cached = await Filesystem.readdir({ path: "", directory: Directory.Cache });
+    for (const file of cached.files) {
+      if (file.name === "backups" && file.type === "directory") await Filesystem.rmdir({ path: "backups", directory: Directory.Cache, recursive: true });
+      else if (/^AluSathi-\d{4}-\d{2}-\d{2}\.json$/.test(file.name)) await Filesystem.deleteFile({ path: file.name, directory: Directory.Cache });
+    }
+    await Filesystem.rmdir({ path: this.directory(workspace), directory: Directory.Data, recursive: true });
+    this.batches.delete(workspace);
+  }
   private batches = new Map<string, Batch[]>();
   private sequence = 0;
   private writing: Promise<void> = Promise.resolve();
@@ -66,6 +75,16 @@ export class NativeRecordDriver implements RecordDriver {
 }
 
 export class BrowserRecordDriver implements RecordDriver {
+  async remove(workspace: string) {
+    workspaceName(workspace); const db = await this.database();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction("records", "readwrite"), store = tx.objectStore("records"), request = store.openCursor();
+        request.onsuccess = () => { const cursor = request.result; if (!cursor) return; if (cursor.value.workspace === workspace) cursor.delete(); cursor.continue(); };
+        tx.oncomplete = () => resolve(); tx.onerror = tx.onabort = () => reject(tx.error || new Error("remove_failed"));
+      });
+    } finally { db.close(); }
+  }
   private async database() {
     return await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("alusathi-device-records", 1);

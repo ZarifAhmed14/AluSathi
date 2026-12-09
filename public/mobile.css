@@ -1,0 +1,52 @@
+#device-records { width:min(92vw,560px); max-height:85dvh; overflow:auto; border:1px solid #bed6cd; border-radius:24px; padding:24px; color:#173d30; background:#fffdf7; font-family:inherit; }
+#device-records::backdrop { background:#123b2c99; }
+#device-records h2 { padding-right:48px; }
+#device-records button, #device-records .device-buttons label { min-height:48px; padding:10px 16px; border:1px solid #bfd8cd; border-radius:12px; background:#edf5ef; color:#173d30; cursor:pointer; font:inherit; }
+#device-records button:disabled { opacity:.6; cursor:wait; }
+#device-records .device-close { float:right; font-size:24px; }
+#device-records .device-buttons { display:grid; gap:12px; }
+#device-records input { display:block; width:100%; margin-top:8px; font:inherit; }
+#device-records [data-conflicts] section { border-top:1px solid #bfd8cd; padding-block:12px; }
+#device-save-notice { position:fixed; bottom:calc(85px + env(safe-area-inset-bottom)); left:12px; right:12px; z-index:100; padding:12px; border:1px solid #a34a2c; border-radius:12px; background:#fff0e8; color:#78341e; font:inherit; }
+@media (max-width:760px) {
+  html { scroll-padding-top:88px; scroll-padding-bottom:100px; }
+  .farmer-v2, .site-wrap { padding-bottom:calc(90px + env(safe-area-inset-bottom)); }
+  .farmer-header, .topbar { padding-top:env(safe-area-inset-top); }
+  .farmer-header-inner { padding-inline:12px; gap:8px; }
+  .farmer-header .site-brand { min-width:0; }
+  .farmer-header .site-brand strong { font-size:23px; }
+  .farmer-header-actions { gap:6px; flex-shrink:0; }
+  .farmer-header-actions button, .farmer-header-actions summary, .header-actions button, .header-actions summary, .home-return-link { min-width:44px; min-height:48px; }
+  .farmer-v2 .farmer-header-actions :is(button,summary) { min-height:48px; }
+  .farmer-v2 .farmer-header-actions .farmer-more > summary { min-height:48px; }
+  .farmer-v2 .farmer-more > div :is(a,button) { min-height:48px; font-size:16px; }
+  .farmer-bottom-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); padding:6px 6px calc(6px + env(safe-area-inset-bottom)); }
+  .farmer-bottom-tabs a { min-width:0; min-height:54px; padding:6px 2px; gap:4px; }
+  .farmer-bottom-tabs a span { font-size:14px; white-space:normal; text-align:center; }
+  .farmer-v2 .photo-crop-age .photo-crop-age-help { width:44px; height:44px; min-height:44px; }
+  .farmer-v2[data-view="today"] .farmer-today .today-crop-age-help { width:44px; height:44px; min-height:44px; }
+  .farmer-v2 .season-upcoming-jump, .farmer-v2 .care-land-summary button { min-width:44px; min-height:44px; }
+  .farmer-v2 .season-advice-heading button { width:44px; height:44px; }
+  .farmer-v2 .farmer-photo-scene { height:auto; aspect-ratio:2170 / 278; background-size:contain; background-position:center; }
+  .farmer-v2 :is(.farmer-season-banner,.farmer-ledger-banner,.farmer-selling-banner,.farmer-market-banner),
+  .farmer-v2 .farmer-season-banner > img { height:auto; object-fit:contain; object-position:center; }
+  .farmer-v2 .farmer-ledger-banner { aspect-ratio:2172 / 304; }
+  .farmer-v2 :is(.fm-photo-strip,.fm-provided-photos,.fm-lot-list,.today-photo-context,.today-observation-content) img { object-fit:contain; object-position:center; }
+  .buyer-practice .buyer-purchases-banner { height:auto; }
+  .buyer-practice .buyer-purchases-banner img { height:auto; object-fit:contain; }
+  .mobile-nav { grid-template-columns:repeat(4,minmax(0,1fr)); padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
+  .mobile-nav .nav-link { min-height:54px; min-width:0; padding:6px 2px; font-size:12px; }
+  .keyboard-open .farmer-bottom-tabs, .keyboard-open .mobile-nav { display:none; }
+  input, select, textarea { font-size:max(16px,1rem) !important; scroll-margin-block:90px; }
+  .tool-form button, .personal-entry button, .notebook-form button { min-height:48px; }
+  .farmer-profile-drawer { max-height:100dvh; overflow:auto; padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  .account-page { padding:20px 14px calc(24px + env(safe-area-inset-bottom)); }
+  .account-card { min-width:0; width:100%; }
+}
+@media (max-width:420px) {
+  .farmer-more > summary > span { display:none; }
+  .farmer-header .site-brand strong { font-size:21px; }
+  .farmer-header .brand-mark { width:36px; height:40px; }
+  .farmer-profile-trigger span { display:none; }
+  .farmer-header-actions .home-return-link { padding:8px; }
+}

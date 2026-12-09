@@ -11,7 +11,6 @@ from ml import marketplace
 
 
 class MarketplaceSafety(unittest.TestCase):
-    @unittest.expectedFailure
     def test_simultaneous_requests_survive_refresh_rotation(self):
         lock = threading.Lock()
         consumed = set()
@@ -24,7 +23,7 @@ class MarketplaceSafety(unittest.TestCase):
         async def both():
             requests = [Request({'type': 'http', 'headers': [(b'cookie', b'alusathi_refresh=old')]}) for _ in range(2)]
             return await asyncio.gather(*(marketplace.current_user(r) for r in requests), return_exceptions=True)
-        with patch.object(marketplace, 'call', side_effect=refresh):
+        with patch('ml.auth.call', side_effect=refresh):
             results = asyncio.run(both())
         self.assertTrue(all(not isinstance(result, BaseException) for result in results))
 
@@ -46,13 +45,13 @@ class MarketplaceSafety(unittest.TestCase):
 
     def test_rotated_refresh_is_preserved(self):
         request = Request({"type": "http", "headers": [(b"cookie", b"alusathi_refresh=old")]})
-        with patch.object(marketplace, "call", return_value={"user": {"id": "u"}, "access_token": "a", "refresh_token": "new"}):
+        with patch("ml.auth.call", return_value={"user": {"id": "u"}, "access_token": "a", "refresh_token": "new"}):
             asyncio.run(marketplace.current_user(request))
         self.assertEqual(request.state.market_refresh_token, "new")
 
     def test_refresh_without_replacement_fails_closed(self):
         request = Request({"type": "http", "headers": [(b"cookie", b"alusathi_refresh=old")]})
-        with patch.object(marketplace, "call", return_value={"user": {"id": "u"}, "access_token": "a"}):
+        with patch("ml.auth.call", return_value={"user": {"id": "u"}, "access_token": "a"}):
             with self.assertRaises(HTTPException):
                 asyncio.run(marketplace.current_user(request))
 

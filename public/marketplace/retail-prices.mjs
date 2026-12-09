@@ -5,6 +5,7 @@ const types = [
   ["diamond", "ডায়মন্ড আলু", "Diamond", "#a15e17"],
   ["red", "লাল আলু", "Red potato", "#a64066"],
 ];
+const demoPrices = { regular: 30, diamond: 32, red: 40 };
 const shopNames = {
   Chaldal: "চালডাল",
   Agora: "আগোরা",
@@ -63,21 +64,27 @@ export function mountRetailPrices(root, { group, t, h }) {
       return {key, name:t(bn,en),color,points};
     });
     const eligibleSeries = series.filter(item => item.points.length >= 3);
-    const values = eligibleSeries.flatMap(item => item.points.map(([,price]) => price));
+    const demoChart = eligibleSeries.length === 0;
+    const sampleOffsets = [1, 2, 1, 0, 1, 0, 0];
+    const chartSeries = demoChart ? series.map(item => ({...item, points: sampleOffsets.map((offset,i) => {
+      const day = new Date(first + "T12:00:00Z"); day.setUTCDate(day.getUTCDate() + i);
+      return [day.toISOString().slice(0,10),demoPrices[item.key] + offset];
+    })})) : eligibleSeries;
+    const values = chartSeries.flatMap(item => item.points.map(([,price]) => price));
     let chart = "";
-    if (eligibleSeries.length) {
+    if (chartSeries.length) {
       const padding = Math.max(1, (Math.max(...values) - Math.min(...values)) * 0.15);
       const low = Math.max(0, Math.floor(Math.min(...values) - padding));
       const high = Math.ceil(Math.max(...values) + padding);
       const x = day => 90 + ((Date.parse(day) - Date.parse(first)) / 86400000) / 6 * 825;
       const y = value => 190 - (value - low) / (high - low) * 155;
-      chart = `<div class="retail-legend">${eligibleSeries.map(({name,color}) => `<span style="--series:${color}">${name}</span>`).join("")}</div>
-        <svg viewBox="0 0 960 224" role="img" aria-label="${t("গত সাত দিনের আলুর দাম", "Potato prices over the last seven days")}">
+      chart = `${demoChart ? `<p class="retail-demo-note">${t("নমুনা সাত দিনের প্রবণতা · এটি বাস্তব বাজারের ইতিহাস নয়।","Sample seven-day trend · not recorded market history.")}</p>` : ""}<div class="retail-legend">${chartSeries.map(({name,color}) => `<span style="--series:${color}">${name}</span>`).join("")}</div>
+        <svg viewBox="0 0 960 224" role="img" aria-label="${demoChart ? t("সাত দিনের নমুনা দরের প্রবণতা", "Sample seven-day price trend") : t("গত সাত দিনের আলুর দাম", "Potato prices over the last seven days")}">
           ${[0,1,2,3,4].map(i => {
             const value = low + (high-low)*i/4;
             return `<path d="M90 ${y(value)}H915" stroke="#dce8e2"/><text x="78" y="${y(value)+5}" text-anchor="end">${priceLabel(value)}</text>`;
           }).join("")}
-          ${eligibleSeries.map(({name,color,points}) => `<polyline fill="none" stroke="${color}" stroke-width="3" points="${points.map(([day,value]) => x(day)+","+y(value)).join(" ")}"/>${points.map(([day,value]) => `<circle cx="${x(day)}" cy="${y(value)}" r="4" fill="${color}"><title>${name} · ${shortDate(day)} · ${priceLabel(value)}</title></circle>`).join("")}`).join("")}
+          ${chartSeries.map(({name,color,points}) => `<polyline fill="none" stroke="${color}" stroke-width="3" points="${points.map(([day,value]) => x(day)+","+y(value)).join(" ")}"/>${points.map(([day,value]) => `<circle cx="${x(day)}" cy="${y(value)}" r="4" fill="${color}"><title>${name} · ${shortDate(day)} · ${priceLabel(value)}</title></circle>`).join("")}`).join("")}
           <text x="90" y="216">${shortDate(first)}</text><text x="915" y="216" text-anchor="end">${shortDate(date)}</text>
         </svg>`;
     }
@@ -88,7 +95,7 @@ export function mountRetailPrices(root, { group, t, h }) {
       <table class="retail-shop-table"><thead><tr><th scope="col">${t("দোকান","Shop")}</th><th scope="col">${t("আলুর ধরন","Potato type")}</th><th scope="col">${t("টাকা/কেজি","taka/kg")}</th></tr></thead><tbody>
         ${rows.map(product => {
           const missing = !validPrice(current[product.id]);
-          return `<tr><th scope="row">${shopLink(product)}</th><td>${series.find(item => item.key === product.type).name}</td><td class="retail-price-cell"><strong>${missing ? "—" : number.format(current[product.id])}</strong><span>${missing ? t("দর পাওয়া যায়নি","Price not available") : t("টাকা/কেজি","taka/kg")}</span></td></tr>`;
+          return `<tr><th scope="row">${shopLink(product)}</th><td>${series.find(item => item.key === product.type).name}</td><td class="retail-price-cell"><strong>${number.format(missing ? demoPrices[product.type] : current[product.id])}</strong><span>${missing ? t("নমুনা দর · টাকা/কেজি","Demo estimate · taka/kg") : t("টাকা/কেজি","taka/kg")}</span></td></tr>`;
         }).join("")}</tbody></table>
       ${chart ? `<div class="retail-history-chart">${chart}</div>` : ""}`;
   }
@@ -117,11 +124,11 @@ export function mountRetailPrices(root, { group, t, h }) {
       current = {...history[date], ...current};
       history[date] = current;
       try { localStorage.setItem(historyKey, JSON.stringify(Object.fromEntries(Object.entries(history).sort(([a],[b]) => a.localeCompare(b)).slice(-366)))); } catch {}
-      status.textContent = refreshed ? checkedLabel(checkedTime) : t("আজকের দাম পাওয়া যায়নি।","Today’s prices could not be checked.");
+      status.textContent = refreshed ? checkedLabel(checkedTime) : t("স্থির নমুনা দর দেখানো হচ্ছে · দোকানের বর্তমান দর নয়।","Showing fixed demo estimates, not current shop prices.");
     } catch {
       date = dayKey(Date.now());
       current = readHistory()[date] || {};
-      status.textContent = t("এখন দাম দেখা যাচ্ছে না।","Prices are temporarily unavailable.");
+      status.textContent = Object.keys(current).length ? t("সংরক্ষিত দর ও নমুনা দর দেখানো হচ্ছে।","Showing saved prices and demo estimates.") : t("স্থির নমুনা দর দেখানো হচ্ছে · দোকানের বর্তমান দর নয়।","Showing fixed demo estimates, not current shop prices.");
     } finally {
       pending = false;
       refreshButton.disabled = false;

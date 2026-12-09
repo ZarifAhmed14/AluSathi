@@ -9,11 +9,12 @@ import { useLanguage } from "@/contexts/LanguageContext";
 const AluSathiDashboard = lazy(() => import("@/components/AluSathiDashboard"));
 
 export default function Index({ farmerHome = false }: { farmerHome?: boolean }) {
-  const {user}=useAuth();
+  const {user, loading, recordOwnerId}=useAuth();
   const {demo}=useDemo();
   const { hash } = useLocation();
   const { language } = useLanguage();
-  if (farmerHome && !user && !demo) return <Navigate to="/auth" state={{ farmerHash: hash }} replace />;
+  if (farmerHome && loading) return <main className="app-shell py-12" role="status">{language === "bn" ? "আপনার খাতা খুলছে…" : "Opening your notebook…"}</main>;
+  if (farmerHome && !user && !demo && !recordOwnerId) return <Navigate to="/auth" state={{ farmerHash: hash }} replace />;
   return (
     <>
       <Helmet>
@@ -21,7 +22,7 @@ export default function Index({ farmerHome = false }: { farmerHome?: boolean }) 
         <meta name="theme-color" content="#112a20" />
       </Helmet>
       {farmerHome ? <Suspense fallback={<main className="app-shell" role="status">{language === "bn" ? "কৃষকের পাতা খুলছে…" : "Opening the farmer page…"}</main>}>
-        <AluSathiDashboard key={`${user?.id || 'guest'}-${farmerHome}`} farmerHome />
+        <AluSathiDashboard key={`${recordOwnerId || 'guest'}-${farmerHome}`} farmerHome />
       </Suspense> : <PublicLanding />}
     </>
   );
