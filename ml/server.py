@@ -16,6 +16,8 @@ from torchvision import models, transforms
 
 from ml.inference_policy import CONFIDENCE_THRESHOLD, MARGIN_THRESHOLD, image_quality, should_reject
 from ml.tuber import inspect_tubers
+from ml.scan_policy import POLICY, probabilities as calibrated_probabilities
+from hashlib import sha256
 from ml.auth import router as auth_router
 from ml.marketplace import router as marketplace_router
 
@@ -163,7 +165,10 @@ async def predict(request: Request, file: UploadFile = File(...)) -> dict:
 
     async with inference_slots:
         with torch.inference_mode():
-            probabilities = torch.softmax(model(preprocess(image).unsqueeze(0).to(device)), dim=1)[0].cpu()
+            logits = model(preprocess(image).unsqueeze(0).to(device))[0].cpu().tolist()
+            calibration = POLICY["leaf"].get("serverCalibration")
+            model_hash = sha256(MODEL_PATH.read_bytes()).hexdigest()
+            probabilities = torch.tensor(calibrated_probabilities(logits, calibration, model_hash))
     sorted_values, sorted_indexes = torch.sort(probabilities, descending=True)
     confidence = float(sorted_values[0])
     margin = float(sorted_values[0] - sorted_values[1])
@@ -175,20 +180,22 @@ async def predict(request: Request, file: UploadFile = File(...)) -> dict:
         rejection_reasons.append("close_competing_predictions")
     if not FIELD_VALIDATED:
         rejection_reasons.append("field_validation_pending")
-    uncertain = should_reject(confidence, margin, quality["issues"]) or not FIELD_VALIDATED
+    if not calibration:
+        rejection_reasons.append("calibration_pending")
+    uncertain = should_reject(confidence, margin, quality["issues"]) or not FIELD_VALIDATED or not calibration
     label = "unknown" if uncertain else predicted
 
     return {
         "label": label,
         "labels": LABELS[label],
-        "confidence": round(confidence, 4),
+        "confidence": 0.0 if uncertain else round(confidence, 4),
         "quality_warning": quality_warning,
         "quality": quality,
         "rejection_reasons": rejection_reasons,
         "field_validated": FIELD_VALIDATED,
         # Demo data has field-domain and false-negative risk, so every result stays advisory.
         "needs_expert_review": True,
-        "probabilities": {class_names[index]: round(float(probabilities[index]), 4) for index in range(len(class_names))},
+        "probabilities": {} if uncertain else {class_names[index]: round(float(probabilities[index]), 4) for index in range(len(class_names))},
         "next_steps": NEXT_STEPS[label],
         "model_scope": "This research model was trained using PlantVillage. Regional tests did not meet the standard for field use.",
         "treatment_status": "This is photo-check guidance only. Ask an agriculture expert before choosing chemicals.",

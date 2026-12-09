@@ -226,12 +226,9 @@ async function recordLeafPhoto(file: File, allowBlurry = false): Promise<Disease
     blurry = squares / count - (sum / count) ** 2 < 50;
     if (blurry && !allowBlurry) throw new Error("photo-blurry");
   } finally { bitmap.close(); }
-  return {
-    label: "unknown", labels: { bn: "পাতার লক্ষণ লিখে নিন", en: "Record leaf symptoms" }, confidence: 0,
-    quality_warning: blurry, quality: { brightness: 0, contrast: 0, issues: blurry ? ["possible_blur"] : [] }, rejection_reasons: ["field_validation_pending"],
-    field_validated: false, needs_expert_review: true, probabilities: {}, next_steps: { bn: [], en: [] },
-    model_scope: "Photo record and symptom triage; no disease classification", treatment_status: "Expert review before treatment",
-  };
+  const { scanPotatoLeafOffline } = await import("@/lib/leaf-offline-model");
+  const result = await scanPotatoLeafOffline(file);
+  return { ...result, quality_warning: blurry, quality: { ...result.quality, issues: blurry ? ["possible_blur"] : [] } };
 }
 
 function riskFromResults(results: DiseaseResult[], weather: WeatherData | null): Risk {
@@ -487,7 +484,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         saveDiary({
           id: crypto.randomUUID(), createdAt: new Date().toISOString(), mode, district, risk,
           label: dominantLabel(nextField, risk), scanCount: nextField.length, affectedCount,
-           humidity: weather?.humidity, followUpOf, triage: true, thumbnails: nextThumbnails,
+           humidity: weather?.humidity, followUpOf, triage: nextField.some(item => item.label === "unknown"), thumbnails: nextThumbnails,
         });
       }
     } catch (cause) {
@@ -590,15 +587,15 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         <span className="field-bird field-bird-two"><svg viewBox="0 0 62 28" fill="none"><path d="M2 21 Q15 2 30 17 Q45 2 60 21" /></svg></span>
       </div>}
       {farmerHome && farmerView === "photos" && <section className="app-shell photo-page-titlebar" aria-labelledby="photo-page-title"><div className="farmer-greeting"><div><h1 id="photo-page-title">{language === "bn" ? "আলুর ছবি দিন" : "Add a potato photo"}</h1><p>{language === "bn" ? "ছবি বাছুন → ফল দেখুন → আজকের কাজে যান।" : "Choose a photo → See the result → Go to today's tasks."}</p></div></div><p className="photo-crop-age"><span>{language === "bn" ? "চাষের সময়" : "Crop age"}</span><strong>{age !== null || demo ? `${(age ?? 8).toLocaleString(language === "bn" ? "bn-BD" : "en-GB")} ${language === "bn" ? "দিন" : "days"}` : (language === "bn" ? "দেওয়া নেই" : "Not provided")}</strong></p></section>}
-      <div hidden={farmerHome && farmerView !== "photos"} className={farmerHome ? "" : "landing-reveal"}><Suspense fallback={<div id="scan" className="app-shell py-12" role="status">{language === "bn" ? "ছবি স্ক্যানার খুলছে…" : "Opening photo check..."}</div>}><TuberScan /></Suspense></div>
-      {!farmerHome && <details className="app-shell leaf-check-details" open={leafOpen} onToggle={event => setLeafOpen(event.currentTarget.open)}><summary>{language === "bn" ? "গাছের পাতায় সমস্যা?" : "Problem with the plant’s leaves?"}</summary>
+      <div hidden={farmerHome && farmerView !== "photos"} className={farmerHome ? "" : "landing-reveal"}><Suspense fallback={<div id="scan" className="app-shell py-12" role="status">{language === "bn" ? "ছবি স্ক্যানার খুলছে…" : "Opening photo check..."}</div>}><TuberScan onLeafPhoto={leafFile => { startScan("quick"); setFile(leafFile); setPreview(URL.createObjectURL(leafFile)); }} /></Suspense></div>
+      {(!farmerHome || farmerView === "photos") && <details className="app-shell leaf-check-details" open={leafOpen} onToggle={event => setLeafOpen(event.currentTarget.open)}><summary>{language === "bn" ? "গাছের পাতায় সমস্যা?" : "Problem with the plant’s leaves?"}</summary>
       <section id="leaf-scan" ref={scanRef} className="app-shell scroll-mt-24 py-16 sm:py-24">
         <div className="section-heading"><div><p className="section-kicker"><ScanLine size={16} />{copy.scanKicker}</p><h2>{copy.scanTitle}</h2><p>{copy.scanBody}</p></div></div>
         {!fieldResults.length && !file && <button className="secondary-main mb-4" onClick={() => startScan(mode === "quick" ? "field" : "quick")}>{language === "bn" ? (mode === "quick" ? "চাইলে ৩টি ছবি দিন" : "১টি ছবি দিয়ে শুরু করুন") : (mode === "quick" ? "Use three photos instead" : "Use one photo instead")}</button>}
         {!scanComplete && (mode === "field" || fieldResults.length > 0) && <div className="field-progress-card"><div className="field-path" aria-label={`${fieldResults.length} of ${scanPoints.length} completed`}>{scanPoints.map((point, index) => <span key={point} className={index < fieldResults.length ? "done" : index === fieldResults.length ? "current" : ""}>{index < fieldResults.length ? <Check size={16} /> : point}</span>)}</div><div><p className="text-sm font-bold text-leaf">{copy.point} {fieldResults.length + 1} {copy.of} {scanPoints.length}</p><strong className="mt-1 block text-xl text-ink">{mode === "quick" ? copy.guidedInstructions[fieldResults.length] : copy.pointInstructions[fieldResults.length]}</strong></div></div>}
         <div className={`scan-workspace ${!file && !result ? "scan-workspace-empty" : ""}`}><div className="scan-capture"><label className={`camera-stage ${preview ? "has-image" : ""}`}><input disabled={loading || scanComplete || Boolean(result && !result.quality_warning)} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { chooseFile(event.target.files?.[0]); event.currentTarget.value = ""; }} />{preview ? <img src={preview} alt={language === "bn" ? "বাছাই করা আলু পাতা" : "Selected potato leaf"} /> : <div className="camera-empty"><span className="leaf-frame"><Leaf size={62} /></span><strong>{copy.choose}</strong><small>{copy.formats}</small></div>}{preview && <span className="replace-photo"><RefreshCw size={16} />{copy.replace}</span>}</label><div className="photo-tips"><span><Check />{language === "bn" ? "একটি পাতা" : "One leaf"}</span><span><Check />{language === "bn" ? "দিনের আলো" : "Daylight"}</span><span><Check />{language === "bn" ? "কাছে থেকে" : "Close view"}</span></div>{error && <p className="error-message" role="alert"><AlertTriangle size={18} />{error}</p>}{blurWarning && <button type="button" className="secondary-main" onClick={() => analyze(true)}>{language === "bn" ? "এই ছবিই ব্যবহার করুন" : "Use anyway"}</button>}<button className="main-button" disabled={!file || loading || scanComplete || Boolean(result && !result.quality_warning)} onClick={() => analyze()}>{loading ? <Loader2 className="animate-spin" /> : <ScanLine />}{loading ? copy.analyzing : copy.analyze}</button></div>
-           {(file || result) && <div className="result-stage" aria-live="polite">{scanComplete ? <div className="result-content field-summary animate-rise"><div className="result-symbol uncertain"><Check /></div><h3>{language === "bn" ? "ছবি রাখা হয়েছে" : "Photo saved"}</h3><p>{language === "bn" ? "নিচের প্রশ্নগুলোর উত্তর দিন। এটি রোগ নির্ণয় নয়।" : "Answer the questions below. This is not a disease diagnosis."}</p><button className="secondary-main mt-4" onClick={() => startScan(mode)}><RefreshCw size={18} />{copy.newScan}</button></div> : result ? <PhotoAccepted copy={copy} offline={false} /> : <div className="result-empty"><span><Leaf size={42} /></span><h3>{copy.noResult}</h3><p>{copy.noResultBody}</p></div>}{result && !scanComplete && <button className="next-button" onClick={nextFieldPoint}>{copy.nextPoint}<ArrowRight size={18} /></button>}</div>}</div>
-       {scanComplete && <ScanInsights key={reportImage} results={fieldResults} weather={weather} district={district} image={reportImage} cropAgeDays={age} />}
+           {(file || result) && <div className="result-stage" aria-live="polite">{scanComplete ? <div className="result-content field-summary animate-rise"><div className="result-symbol uncertain"><Check /></div><h3>{language === "bn" ? "ছবি রাখা হয়েছে" : "Photo saved"}</h3><p>{language === "bn" ? "নিচের প্রশ্নগুলোর উত্তর দিন। এটি রোগ নির্ণয় নয়।" : "Answer the questions below. This is not a disease diagnosis."}</p><button className="secondary-main mt-4" onClick={() => startScan(mode)}><RefreshCw size={18} />{copy.newScan}</button></div> : result ? <LeafModelReading result={result} bn={language === "bn"} /> : <div className="result-empty"><span><Leaf size={42} /></span><h3>{copy.noResult}</h3><p>{copy.noResultBody}</p></div>}{result && !scanComplete && <button className="next-button" onClick={nextFieldPoint}>{copy.nextPoint}<ArrowRight size={18} /></button>}</div>}</div>
+       {scanComplete && <><LeafModelReading result={fieldResults[fieldResults.length - 1]} bn={language === "bn"} /><ScanInsights key={reportImage} results={fieldResults} weather={weather} district={district} image={reportImage} cropAgeDays={age} /></>}
       </section>
 
       </details>}
@@ -637,8 +634,12 @@ function riskText(risk: Risk, copy: Copy) {
   return risk === "healthy" ? copy.fieldHealthy : risk === "watch" ? copy.fieldWatch : risk === "urgent" ? copy.fieldUrgent : copy.fieldUnknown;
 }
 
-function PhotoAccepted({ copy, offline }: { copy: Copy; offline: boolean }) {
-  return <div className="result-empty photo-accepted animate-rise"><span><Check size={38} /></span><h3>{copy.photoSaved}</h3><p>{copy.photoSavedBody}</p>{offline && <small className="offline-result"><WifiOff size={15} />{copy.offlineResult}</small>}</div>;
+function LeafModelReading({ result, bn }: { result: DiseaseResult; bn: boolean }) {
+  return <div className="result-content" role="status"><h3>{bn ? "পাতার মডেল পরীক্ষা হয়েছে" : "Leaf model check complete"}</h3>
+    <p>{bn ? "ছবিটি এই ডিভাইসেই পরীক্ষা হয়েছে।" : "The model checked this photo on this device."}</p>
+    <p>{result.label === "unknown" ? (bn ? "ফল অনিশ্চিত। মডেলের মাঠের যাচাই ও স্কোর যাচাই শেষ হয়নি। এটি রোগ নির্ণয় নয়।" : "The result is uncertain. Field validation and score calibration are pending. This is not a diagnosis.") : result.labels[bn ? "bn" : "en"]}</p>
+    <p>{result.next_steps[bn ? "bn" : "en"].join(" ")}</p>
+  </div>;
 }
 
 function DiaryCard({ entry, trend, language, copy, onDelete, onRecheck }: { entry: DiaryEntry; trend: Trend; language: "bn" | "en"; copy: Copy; onDelete: () => void; onRecheck: () => void }) {

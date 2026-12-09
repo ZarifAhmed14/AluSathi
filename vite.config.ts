@@ -2,11 +2,22 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import retailPotatoPrices from "./api/retail-potato-prices.mjs";
 import { VitePWA } from "vite-plugin-pwa";
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
+  define: {
+    __ML_ASSETS__: JSON.stringify(Object.fromEntries([
+      "models/potato_presence.onnx", "models/potato_object_clip.onnx", "models/potato_variety_pair.onnx",
+      "models/alusathi_tuber_binary.onnx", "models/potato_leaf.onnx",
+      "ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs",
+    ].map(file => {
+      const sha256 = createHash("sha256").update(readFileSync(path.resolve(__dirname, "public", file))).digest("hex");
+      return [path.basename(file), { url: `/${file}?v=${sha256}`, sha256 }];
+    }))),
+  },
   server: {
     host: "::",
     port: 8080,
@@ -106,15 +117,15 @@ export default defineConfig(() => ({
         ],
       },
       workbox: {
-        importScripts: ["/push-events.js"],
+        importScripts: ["/push-events.js", "/ml-cache-cleanup.js"],
         navigateFallbackDenylist: [/^\/marketplace(?:\/|$)/],
         globPatterns: ["**/*.{js,mjs,css,html,ico,svg,woff2,json}"],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.origin === self.location.origin && (/^\/models\/.*\.onnx$/.test(url.pathname) || /^\/ort-wasm.*\.wasm$/.test(url.pathname)),
+            urlPattern: ({ url }) => url.origin === self.location.origin && (/^\/models\/.*\.onnx$/.test(url.pathname) || /^\/ort-wasm.*\.(wasm|mjs)$/.test(url.pathname)),
             handler: "CacheFirst",
-            options: { cacheName: "ml-assets", cacheableResponse: { statuses: [200] } },
+            options: { cacheName: "ml-assets-v2", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 12 } },
           },
           {
             urlPattern: ({ url }) => url.origin === self.location.origin && /\.(png|webp)$/.test(url.pathname),

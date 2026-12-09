@@ -1,0 +1,50 @@
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const path = require('node:path');
+
+(async () => {
+  const server = await (await import('vite')).preview({preview:{host:'127.0.0.1',port:0}});
+  const browser = await chromium.launch({channel:'msedge'});
+  try {
+    const base = server.resolvedUrls.local[0];
+    const context = await browser.newContext();
+    await context.addInitScript(() => {
+      sessionStorage.setItem('alusathi-demo','true'); sessionStorage.setItem('alusathi-role','farmer');
+      localStorage.setItem('alusathi-lang','en');
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.route('**/cache-audit.html', route => route.fulfill({contentType:'text/html',body:'<!doctype html><title>Cache audit</title>'}));
+    await page.goto(base + 'cache-audit.html');
+    await page.evaluate(async () => {
+      const old = await caches.open('ml-assets');
+      await old.put('/models/potato_presence.onnx', new Response('outdated model'));
+    });
+    await page.goto(base + 'farmer#photos');
+    await page.waitForFunction(() => navigator.serviceWorker.controller, {timeout:60000});
+    await page.waitForFunction(async () => !(await caches.keys()).includes('ml-assets'));
+    const scanner = page.locator('.potato-scan');
+    const photo = path.resolve('tests/fixtures/potato-diamant.jpg');
+    async function check() {
+      await scanner.locator('input[type=file]').setInputFiles(photo);
+      await scanner.getByRole('button',{name:'Check photo',exact:true}).click();
+      await scanner.locator('.tuber-result').getByText('Potato detected',{exact:true}).waitFor({timeout:90000});
+    }
+    await check();
+    await page.waitForFunction(async () => {
+      const cache = await caches.open('ml-assets-v2');
+      return (await cache.keys()).length >= 5;
+    });
+    const urls = await page.evaluate(async () => (await (await caches.open('ml-assets-v2')).keys()).map(r=>r.url));
+    assert.ok(urls.some(url=>/potato_object_clip\.onnx\?v=[a-f0-9]{64}$/.test(url)));
+    assert.ok(urls.some(url=>/ort-wasm.*\.mjs\?v=[a-f0-9]{64}$/.test(url)));
+    assert.ok(urls.some(url=>/ort-wasm.*\.wasm\?v=[a-f0-9]{64}$/.test(url)));
+    await context.setOffline(true);
+    await page.reload();
+    await check();
+    assert.deepEqual(errors, []);
+    console.log('Production: legacy model cache removed; hash-versioned models and runtime cached; actual inference passed after offline reload.');
+    await context.close();
+  } finally { await browser.close(); await new Promise(resolve=>server.httpServer.close(resolve)); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

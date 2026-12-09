@@ -1,6 +1,6 @@
 import * as ort from "onnxruntime-web/wasm";
+import { loadModel } from "@/lib/model-assets";
 
-const MODEL_URL = "/models/alusathi_tuber_binary.onnx";
 const DECISION_THRESHOLD = 0.41;
 const UNCERTAINTY_BAND = 0.1;
 let sessionPromise: Promise<ort.InferenceSession> | null = null;
@@ -12,9 +12,7 @@ export type TuberModelResult = {
 
 function getSession() {
   if (!sessionPromise) {
-    ort.env.wasm.numThreads = 1;
-    ort.env.wasm.wasmPaths = "/";
-    sessionPromise = ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] }).catch(error => {
+    sessionPromise = loadModel("alusathi_tuber_binary.onnx").catch(error => {
       sessionPromise = null;
       throw error;
     });

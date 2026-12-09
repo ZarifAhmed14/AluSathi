@@ -1,9 +1,9 @@
 import * as ort from "onnxruntime-web/wasm";
+import { loadModel, modelAssets } from "@/lib/model-assets";
+import { scanPolicy, probabilities } from "@/lib/scan-policy";
 import { potatoImageTensor } from "@/lib/potato-image";
-import { POTATO_MATCH_SCORE } from "@/lib/potato-presence-model";
 
 const CLASSES = ["diamant", "asterix"] as const;
-const MODEL_URL = "/models/potato_variety_pair.onnx";
 let sessionPromise: Promise<ort.InferenceSession | null> | null = null;
 
 async function getSession() {
@@ -16,9 +16,7 @@ async function getSession() {
           JSON.stringify(metadata.classes) !== JSON.stringify(CLASSES)) {
         throw new Error("Invalid variety model manifest");
       }
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.wasmPaths = "/";
-      return ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
+      return loadModel("potato_variety_pair.onnx");
     })().catch(error => {
       sessionPromise = null;
       throw error;
@@ -27,8 +25,8 @@ async function getSession() {
   return sessionPromise;
 }
 
-export async function scanPotatoVarietyOffline(file: File, presence: number): Promise<{ label: typeof CLASSES[number]; score: number } | null> {
-  if (!(presence >= POTATO_MATCH_SCORE)) return null;
+export async function scanPotatoVarietyOffline(file: File, potatoDetected: boolean): Promise<{ label: typeof CLASSES[number]; score: number } | null> {
+  if (!potatoDetected) return null;
   const session = await getSession();
   if (!session) return null;
   const output = await session.run({ [session.inputNames[0]]: await potatoImageTensor(file) });
@@ -37,6 +35,6 @@ export async function scanPotatoVarietyOffline(file: File, presence: number): Pr
     throw new Error("Invalid variety model output");
   }
   const best = logits.indexOf(Math.max(...logits));
-  const relative = logits.map(value => Math.exp(value - logits[best]));
-  return { label: CLASSES[best], score: 1 / relative.reduce((sum, value) => sum + value, 0) };
+  const scores = probabilities(logits, scanPolicy.variety.calibration, modelAssets["potato_variety_pair.onnx"].sha256);
+  return { label: CLASSES[best], score: scores[best] };
 }
