@@ -1,11 +1,12 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const base = process.env.BASE_URL || 'http://127.0.0.1:4182';
+const width = Number(process.env.TEST_WIDTH || 390);
 const owner = '33333333-3333-4333-8333-333333333333';
 (async () => {
   const browser = await chromium.launch();
   try {
-    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 844 } });
     await context.addInitScript(() => localStorage.setItem('alusathi-lang', 'en'));
     let signedIn = false; const actions = [];
     await context.route('**/api/auth/*', route => {
@@ -26,7 +27,11 @@ const owner = '33333333-3333-4333-8333-333333333333';
     await page.getByLabel('Email', { exact: true }).fill('farmer@example.invalid');
     await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
     await page.locator('.account-success').waitFor(); assert(actions.includes('recover'));
+    const recoveredSession = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/api/auth/session' && signedIn && response.ok());
     await page.goto(base + '/account?code=abcdefghijklmnop');
+    // Workspace binding reloads the app; finish that reload before testing a manual one.
+    await recoveredSession;
     await page.getByRole('button', { name: 'Update password', exact: true }).waitFor();
     assert.equal(await page.evaluate(() => sessionStorage.getItem('alusathi-auth-recovery')), owner);
     await page.reload();
@@ -35,7 +40,7 @@ const owner = '33333333-3333-4333-8333-333333333333';
     await page.getByRole('button', { name: 'Update password', exact: true }).click();
     await page.waitForURL('**/farmer#photos');
     assert(actions.includes('password')); assert.equal(await page.evaluate(() => sessionStorage.getItem('alusathi-auth-recovery')), null);
-    const expiredContext = await browser.newContext({ serviceWorkers: 'block' });
+    const expiredContext = await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 844 } });
     await expiredContext.addInitScript(() => localStorage.setItem('alusathi-lang', 'en'));
     await expiredContext.route('**/api/auth/*', route => route.fulfill({ status: 400, json: { detail: 'auth_failed' } }));
     const expired = await expiredContext.newPage();
