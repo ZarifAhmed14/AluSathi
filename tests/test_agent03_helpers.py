@@ -33,7 +33,6 @@ class Agent03Tests(unittest.TestCase):
         self.assertTrue(validate_interpretation(value)['needsHumanReview'])
         with self.assertRaises(ValueError): validate_interpretation({**value,'quantityKg':float('nan')})
 
-if __name__ == '__main__': unittest.main()
 
 class ReplyTests(unittest.TestCase):
     def test_bangla_numerals_and_partial_offer(self):
@@ -69,3 +68,5 @@ class MessageTemplateTests(unittest.TestCase):
         from ml.agent03 import farmer_summary
         summary=farmer_summary({'quantityKg':500})
         self.assertNotIn('টাকা/কেজি',summary);self.assertNotIn('[',summary)
+
+if __name__ == '__main__': unittest.main()
