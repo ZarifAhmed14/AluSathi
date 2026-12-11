@@ -12,4 +12,3 @@ const lot='11111111-1111-4111-8111-111111111111',lead='22222222-2222-4222-8222-2
  await page.getByLabel('যোগাযোগের অনুমতির প্রমাণ').fill('প্রকাশ্য সম্মত যোগাযোগ');await page.getByRole('checkbox').check();await page.getByRole('button',{name:'অনুমোদন করুন'}).click();await page.getByText('এই সংস্করণ অনুমোদিত').waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'no horizontal overflow');await page.close();}
  console.log('Agent 03 dashboard: desktop and mobile fixture checks passed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
-
