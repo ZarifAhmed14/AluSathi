@@ -1,0 +1,11 @@
+import {useEffect,useState} from 'react';
+import {useAuth} from '@/contexts/AuthContext';
+import '@/agent03.css';
+type Offer={offer_id:string;lot_id:string;lot_variety:string;lot_district:string;terms:Record<string,unknown>;created_at:string;decision:string|null};
+export default function Agent03FarmerOffers(){
+ const {user}=useAuth();const [offers,setOffers]=useState<Offer[]>([]),[error,setError]=useState('');
+ useEffect(()=>{if(!user)return;fetch('/api/agent03/offers',{credentials:'same-origin'}).then(async r=>{if(!r.ok)throw Error();setOffers(await r.json())}).catch(()=>setError('প্রস্তাব এখন দেখা যাচ্ছে না।'));},[user]);
+ async function decide(id:string,decision:string){try{const r=await fetch('/api/agent03/decision',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-AluSathi-Request':'1'},body:JSON.stringify({offerId:id,decision})});if(!r.ok)throw Error();setOffers(current=>current.map(o=>o.offer_id===id?{...o,decision}:o));}catch{setError('সিদ্ধান্ত রাখা যায়নি। আবার চেষ্টা করুন।')}}
+ if(!user)return null;
+ return <section className="agent03-card"><h2>ক্রেতার প্রস্তাব</h2>{error&&<p role="alert">{error}</p>}{!offers.length&&!error&&<p>এখনও কোনো প্রস্তাব নেই।</p>}{offers.map(o=><article key={o.offer_id}><p>তালিকা: {o.lot_variety} · {o.lot_district}</p><p>দাম: {String(o.terms.pricePerKg??'জানা যায়নি')} টাকা/কেজি · পরিমাণ: {String(o.terms.quantityKg??'জানা যায়নি')} কেজি</p><p>সংগ্রহ: {String(o.terms.collectionDateText??'জানা যায়নি')} · পরিবহন: {String(o.terms.transportCostResponsibility??'জানা যায়নি')} · পেমেন্ট: {String(o.terms.paymentTiming??'জানা যায়নি')} {String(o.terms.paymentMethod??'')}</p><p>{o.terms.buyerConfirmed===true?"ক্রেতা শর্ত নিশ্চিত করেছেন।":"ক্রেতার শর্ত নিশ্চিত করা বাকি।"}</p><p>শর্ত: {Array.isArray(o.terms.conditions)&&o.terms.conditions.length?o.terms.conditions.map(String).join("; "):"জানা যায়নি"} · অস্পষ্ট বিষয়: {Array.isArray(o.terms.missingFields)&&o.terms.missingFields.length?o.terms.missingFields.map(String).join(", "):"আরও যাচাই প্রয়োজন"}</p><p>ক্রেতার শর্ত ও অস্পষ্ট তথ্য যাচাই করুন। বিক্রির সিদ্ধান্ত আপনার।</p><button onClick={()=>void decide(o.offer_id,'discuss')}>আলোচনা এগিয়ে নিতে চাই</button> <button onClick={()=>void decide(o.offer_id,'not_now')}>এখন নয়</button>{o.decision&&<p>আপনার পছন্দ সংরক্ষিত।</p>}</article>)}</section>;
+}

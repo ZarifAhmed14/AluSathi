@@ -13,6 +13,7 @@ import SupportPage from "@/pages/SupportPage";
 import AboutPage from "@/pages/AboutPage";
 import PolicyPage from "@/pages/PolicyPage";
 import Footer from "@/components/Footer";
+import Agent03Admin from "@/pages/Agent03Admin";
 
 function PageTitle() {
   const { pathname } = useLocation();
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/farmer" element={<Index farmerHome />} />
           <Route path="/auth" element={<DemoEntry />} />
           <Route path="/account" element={<Auth />} />
+          <Route path="/admin/agents" element={<Agent03Admin />} />
           <Route path="/contact" element={<SupportPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PolicyPage />} />
