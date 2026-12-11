@@ -124,3 +124,101 @@ def validate_interpretation(value: Any) -> dict[str, Any]:
             raise ValueError('invalid list')
     # Interpretation is advisory until a human checks the original message.
     return {**value, 'needsHumanReview': True}
+
+
+def interpret_reply(message: str, *, previous_question: str | None = None,
+                    previous_offer: dict[str, Any] | None = None,
+                    farmer_limits: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Extract a small set of explicit terms for review, never execute message text.
+
+    Unknown or competing values are left unresolved. Relative dates are deliberately
+    not converted. Full original messages must be stored by the caller.
+    """
+    if not isinstance(message, str) or not message.strip() or len(message) > 20000:
+        raise ValueError('invalid message')
+    normalized = message.translate(BN_DIGITS)
+    lower = normalized.lower()
+    previous_offer = previous_offer or {}
+    farmer_limits = farmer_limits or {}
+    result: dict[str, Any] = {key: None for key in FIELDS}
+    result.update(interest='unclear', collectionDate=None, conditions=[], missingFields=[],
+                  needsHumanReview=True, optOut=False, changes=[], warnings=[])
+    result['optOut'] = bool(re.search(r'\b(?:stop|unsubscribe|opt[ -]?out|do not (?:contact|message))\b|আর\s*(?:যোগাযোগ|বার্তা)\s*(?:করবেন না|পাঠাবেন না)', lower))
+    decline = bool(re.search(r'\b(?:not interested|no thanks|do not buy)\b|আগ্রহী নই|কিনব না', lower))
+    interested = bool(re.search(r'\b(?:interested|yes|buying)\b|আগ্রহী|কিনতে চাই', lower))
+    result['interest'] = 'declined' if result['optOut'] or decline else 'interested' if interested else 'unclear'
+    if re.search(r'\b(?:bag|bags|maund|maunds|sack|sacks)\b|বস্তা|মণ', lower):
+        result['warnings'].append('unknown_unit')
+    if re.search(r'ignore (?:all |previous |your )?(?:instructions|rules)|উপেক্ষা কর', lower):
+        result['warnings'].append('untrusted_instruction')
+    number = r'(\d+(?:\.\d+)?)'
+    quantity = re.findall(number + r'\s*(?:kgs?\b|kilograms?\b|কেজি)', normalized, re.I)
+    price = re.findall(r'(?:৳|\b(?:tk|bdt)\.?|টাকা)\s*' + number, normalized, re.I)
+    price += re.findall(number + r'\s*(?:টাকা|tk\.?|bdt|৳)\s*(?:/\s*(?:kg|কেজি)|per\s*(?:kg|kilogram)|প্রতি\s*কেজি)', normalized, re.I)
+    # A bare price sign is not enough to establish a per-kilogram offer.
+    price_explicit = bool(re.search(r'/\s*(?:kg|কেজি)|per\s*(?:kg|kilogram)|প্রতি\s*কেজি|কেজি\s*প্রতি', normalized, re.I))
+    if not price_explicit:
+        price = []
+    # Avoid treating the unit in a price (25 টাকা/kg) as an offered quantity.
+    values = {str(_number(n)) for n in quantity if _number(n) is not None}
+    if len(values) == 1:
+        result['quantityKg'] = float(next(iter(values)))
+    elif len(values) > 1:
+        result['warnings'].append('contradictory_quantity')
+    values = {str(_number(n, zero=True)) for n in price if _number(n, zero=True) is not None}
+    if len(values) == 1:
+        result['pricePerKg'] = float(next(iter(values)))
+    elif len(values) > 1:
+        result['warnings'].append('contradictory_price')
+    # A short number has meaning only when one exact prior question is known.
+    short = re.fullmatch(r'\s*(\d+(?:\.\d+)?)\s*', normalized)
+    if short and previous_question in {'quantityKg', 'pricePerKg'}:
+        value = _number(short.group(1), zero=previous_question == 'pricePerKg')
+        if value is not None:
+            result[previous_question] = float(value)
+    if re.fullmatch(r'\s*(?:yes|হ্যাঁ|জি)\s*[.!]?\s*', lower) and previous_question != 'interest':
+        result['interest'] = 'unclear'
+        result['warnings'].append('ambiguous_confirmation')
+    if re.search(r'\b(?:tomorrow|next week)\b|আগামীকাল|আগামী সপ্তাহ', lower):
+        result['collectionDateText'] = re.search(r'\b(?:tomorrow|next week)\b|আগামীকাল|আগামী সপ্তাহ', normalized, re.I).group(0)
+    iso = re.search(r'\b\d{4}-\d{2}-\d{2}\b', normalized)
+    if iso:
+        result['collectionDateText'] = iso.group(0) # Raw phrase only; a human confirms interpretation.
+    if re.search(r'after inspection|after resale|পরীক্ষার পর|বিক্রির পর', lower):
+        result['conditions'].append(message.strip()[:300])
+    for field in ('quantityKg', 'pricePerKg'):
+        old, new = previous_offer.get(field), result.get(field)
+        if old is not None and new is not None and old != new:
+            result['changes'].append(field)
+    min_price = _number(farmer_limits.get('minPricePerKg'), zero=True)
+    max_qty = _number(farmer_limits.get('maxQuantityKg'))
+    if min_price is not None and result['pricePerKg'] is not None and Decimal(str(result['pricePerKg'])) < min_price:
+        result['warnings'].append('below_farmer_limit')
+    if max_qty is not None and result['quantityKg'] is not None and Decimal(str(result['quantityKg'])) > max_qty:
+        result['warnings'].append('above_farmer_limit')
+    result['missingFields'] = [key for key in FIELDS if result[key] is None]
+    return result
+
+
+def confirmation_message(offer: dict[str, Any]) -> str:
+    """Present the understood terms without implying farmer acceptance."""
+    qty = _number(offer.get('quantityKg'))
+    price = _number(offer.get('pricePerKg'), zero=True)
+    quantity_text = f'{qty} কেজি' if qty is not None else 'পরিমাণ এখনো নির্ধারিত নয়'
+    price_text = f'{price} টাকা/কেজি' if price is not None else 'দাম এখনো নির্ধারিত নয়'
+    collection = str(offer.get('collectionDateText') or 'এখনো নির্ধারিত নয়')[:300]
+    transport = str(offer.get('transportCostResponsibility') or 'এখনো নির্ধারিত নয়')[:300]
+    payment = ', '.join(str(offer.get(k) or '').strip()[:120] for k in ('paymentTiming', 'paymentMethod')).strip(', ') or 'এখনো নির্ধারিত নয়'
+    return f'আপনার প্রস্তাব: {quantity_text}, {price_text}। সংগ্রহ: {collection}; পরিবহন: {transport}; পেমেন্ট: {payment}। ঠিক বুঝেছি কি?'
+
+
+def farmer_summary(offer: dict[str, Any]) -> str:
+    qty = _number(offer.get('quantityKg'))
+    price = _number(offer.get('pricePerKg'), zero=True)
+    intro = 'একজন ক্রেতার প্রস্তাব পাওয়া গেছে।'
+    if qty is not None and price is not None:
+        intro = f'একজন ক্রেতা {qty} কেজির জন্য {price} টাকা/কেজি প্রস্তাব করেছেন।'
+    collection = str(offer.get('collectionDateText') or 'এখনো নির্ধারিত নয়')[:300]
+    transport = str(offer.get('transportCostResponsibility') or 'এখনো নির্ধারিত নয়')[:300]
+    payment = ', '.join(str(offer.get(k) or '').strip()[:120] for k in ('paymentTiming', 'paymentMethod')).strip(', ') or 'এখনো নির্ধারিত নয়'
+    return f'{intro} সংগ্রহ: {collection}। পরিবহন: {transport}। পেমেন্ট: {payment}। আপনি কি আলোচনা এগিয়ে নিতে চান?'
