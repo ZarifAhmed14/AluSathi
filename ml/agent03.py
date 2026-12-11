@@ -96,11 +96,13 @@ def clarification(offer: dict[str, Any]) -> str | None:
 
 def validate_interpretation(value: Any) -> dict[str, Any]:
     """Reject malformed model output; no unvalidated result may drive actions."""
-    allowed = set(FIELDS) | {'interest', 'collectionDate', 'conditions', 'missingFields', 'needsHumanReview', 'optOut'}
+    allowed = set(FIELDS) | {'interest', 'collectionDate', 'conditions', 'missingFields', 'needsHumanReview', 'optOut', 'changes', 'warnings', 'buyerConfirmed'}
     if not isinstance(value, dict) or set(value) - allowed:
         raise ValueError('invalid interpretation')
     if value.get('interest') not in {'interested', 'declined', 'unclear'}:
         raise ValueError('invalid interest')
+    if 'buyerConfirmed' in value and not isinstance(value['buyerConfirmed'], bool):
+        raise ValueError('invalid confirmation')
     for field in ('needsHumanReview', 'optOut'):
         if not isinstance(value.get(field), bool):
             raise ValueError('invalid boolean')
@@ -119,11 +121,13 @@ def validate_interpretation(value: Any) -> dict[str, Any]:
                 raise ValueError()
         except ValueError:
             raise ValueError('invalid date') from None
-    for field in ('conditions', 'missingFields'):
+    for field in ('conditions', 'missingFields', 'changes', 'warnings'):
+        if field not in value and field in ('changes', 'warnings'):
+            continue
         if not isinstance(value.get(field), list) or len(value[field]) > 30 or any(not isinstance(x, str) or len(x) > 300 for x in value[field]):
             raise ValueError('invalid list')
     # Interpretation is advisory until a human checks the original message.
-    return {**value, 'needsHumanReview': True}
+    return {**value, 'missingFields': [field for field in FIELDS if value.get(field) in (None, '')], 'needsHumanReview': True}
 
 
 def interpret_reply(message: str, *, previous_question: str | None = None,
@@ -222,3 +226,37 @@ def farmer_summary(offer: dict[str, Any]) -> str:
     transport = str(offer.get('transportCostResponsibility') or 'এখনো নির্ধারিত নয়')[:300]
     payment = ', '.join(str(offer.get(k) or '').strip()[:120] for k in ('paymentTiming', 'paymentMethod')).strip(', ') or 'এখনো নির্ধারিত নয়'
     return f'{intro} সংগ্রহ: {collection}। পরিবহন: {transport}। পেমেন্ট: {payment}। আপনি কি আলোচনা এগিয়ে নিতে চান?'
+
+
+def adapt_agent02_lead(lead: Any) -> dict[str, str]:
+    """Map the existing preview's checked lead to the shared lead contract.
+
+    This does not establish contact eligibility or farmer permission.
+    """
+    from urllib.parse import urlsplit
+    if not isinstance(lead, dict) or not isinstance(lead.get('sourceCheck'), dict):
+        raise ValueError('source check required')
+    source = lead['sourceCheck']
+    if source.get('status') != 'checked':
+        raise ValueError('source check required')
+    address = source.get('contact')
+    if not isinstance(address, str) or not re.fullmatch(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', address):
+        raise ValueError('email not available')
+    link = source.get('finalUrl') or lead.get('url')
+    if not isinstance(link, str) or len(link)>2048:
+        raise ValueError('invalid source')
+    parts = urlsplit(link)
+    if parts.scheme not in {'http','https'} or not parts.hostname or parts.username or parts.password:
+        raise ValueError('invalid source')
+    name, evidence, checked = lead.get('title'), source.get('potatoEvidence'), source.get('checkedAt')
+    if not all(isinstance(v, str) and v.strip() for v in (name,evidence,checked)):
+        raise ValueError('source evidence missing')
+    from datetime import datetime
+    try:
+        parsed = datetime.fromisoformat(checked.replace('Z','+00:00'))
+        if parsed.tzinfo is None:
+            raise ValueError()
+    except ValueError:
+        raise ValueError('invalid checked time') from None
+    return {'sourceUrl':link,'businessName':name[:180],'channel':'email','contact':address,
+            'evidence':evidence[:2000],'checkedAt':checked}

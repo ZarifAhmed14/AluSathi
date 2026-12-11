@@ -70,3 +70,13 @@ class MessageTemplateTests(unittest.TestCase):
         self.assertNotIn('টাকা/কেজি',summary);self.assertNotIn('[',summary)
 
 if __name__ == '__main__': unittest.main()
+
+class Agent02AdapterTests(unittest.TestCase):
+    def test_preview_checked_source_maps_without_permission(self):
+        from ml.agent03 import adapt_agent02_lead
+        lead={'url':'https://example.test','title':'Potential supplier','sourceCheck':{'status':'checked','finalUrl':'https://example.test/contact','contact':'contact@example.test','potatoEvidence':'Potato supplier','checkedAt':'2026-12-11T12:00:00Z'}}
+        result=adapt_agent02_lead(lead)
+        self.assertEqual(result['channel'],'email');self.assertNotIn('permission',result)
+        with self.assertRaises(ValueError): adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],'status':'unavailable'}})
+        with self.assertRaises(ValueError): adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],'contact':'unknown'}})
+        with self.assertRaises(ValueError): adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],'finalUrl':'javascript:alert(1)'}})

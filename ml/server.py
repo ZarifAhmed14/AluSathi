@@ -20,6 +20,7 @@ from ml.scan_policy import POLICY, probabilities as calibrated_probabilities
 from hashlib import sha256
 from ml.auth import router as auth_router
 from ml.marketplace import router as marketplace_router
+from ml.agent03_api import router as agent03_router
 
 
 MODEL_PATH = Path(os.getenv("ALUSATHI_MODEL", "ml/artifacts/potato_mobilenet_v3.pt"))
@@ -60,6 +61,7 @@ NEXT_STEPS = {
 app = FastAPI(title="AluSathi demo disease API", version="0.1.0", docs_url=None, redoc_url=None)
 app.include_router(auth_router)
 app.include_router(marketplace_router)
+app.include_router(agent03_router)
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 model = None
 class_names: list[str] = []
