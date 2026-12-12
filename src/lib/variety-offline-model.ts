@@ -1,10 +1,9 @@
 import * as ort from "onnxruntime-web/wasm";
 import { potatoImageTensor } from "@/lib/potato-image";
-import { POTATO_MATCH_SCORE } from "@/lib/potato-presence-model";
+import { loadModel } from "@/lib/model-assets";
 import { SCAN_MODEL_VERSIONS } from "@/lib/photo-check";
 
 const CLASSES = ["asterix", "diamant", "lal_pakri"] as const;
-const MODEL_URL = `/models/potato_variety.onnx?v=${SCAN_MODEL_VERSIONS.variety}`;
 let sessionPromise: Promise<ort.InferenceSession | null> | null = null;
 let knownThreshold = 1;
 let classThreshold = 1;
@@ -23,9 +22,7 @@ async function getSession() {
       }
       knownThreshold = metadata.knownThreshold;
       classThreshold = metadata.classThreshold;
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.wasmPaths = "/";
-      return ort.InferenceSession.create(MODEL_URL, { executionProviders: ["wasm"] });
+      return loadModel("potato_variety.onnx");
     })().catch(error => {
       sessionPromise = null;
       throw error;
@@ -34,8 +31,8 @@ async function getSession() {
   return sessionPromise;
 }
 
-export async function scanPotatoVarietyOffline(file: File, presence: number): Promise<{ label: typeof CLASSES[number]; score: number } | null> {
-  if (!(presence >= POTATO_MATCH_SCORE)) return null;
+export async function scanPotatoVarietyOffline(file: File, potatoDetected: boolean): Promise<{ label: typeof CLASSES[number]; score: number } | null> {
+  if (!potatoDetected) return null;
   const session = await getSession();
   if (!session) return null;
   const output = await session.run({ [session.inputNames[0]]: await potatoImageTensor(file) });

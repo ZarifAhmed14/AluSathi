@@ -11,6 +11,7 @@ from PIL import Image
 from torchvision import models, transforms
 
 from train_potato_presence import CHECKPOINT, rows
+from scan_policy import presence_decision
 
 checkpoint = torch.load(CHECKPOINT, map_location="cpu", weights_only=True)
 model = models.mobilenet_v3_small(weights=None)
@@ -38,7 +39,8 @@ else:
         print(source, "potato" if label else "other", len(scores),
               "min/p10/median/p90/max", *(round(scores[int((len(scores) - 1) * quantile)], 4)
                                             for quantile in (0, 0.1, 0.5, 0.9, 1)),
-              "reject/ask/accept", sum(s <= 0.001 for s in scores),
-              sum(0.001 < s < 0.8 for s in scores), sum(s >= 0.8 for s in scores))
+              "reject/ask/accept", sum(presence_decision(s) == "rejected" for s in scores),
+              sum(presence_decision(s) == "uncertain" for s in scores),
+              sum(presence_decision(s) == "accepted" for s in scores))
         if label:
             print("lowest", [(round(value, 3), str(path)) for value, path in sorted(values)[:5]])

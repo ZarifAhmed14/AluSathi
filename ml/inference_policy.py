@@ -3,8 +3,13 @@ from __future__ import annotations
 from PIL import Image, ImageStat
 
 
-CONFIDENCE_THRESHOLD = 0.72
-MARGIN_THRESHOLD = 0.18
+try:
+    from ml.scan_policy import POLICY
+except ModuleNotFoundError:
+    from scan_policy import POLICY
+
+CONFIDENCE_THRESHOLD = POLICY["leaf"]["minimumScore"]
+MARGIN_THRESHOLD = POLICY["leaf"]["minimumMargin"]
 
 
 def image_quality(image: Image.Image) -> dict:

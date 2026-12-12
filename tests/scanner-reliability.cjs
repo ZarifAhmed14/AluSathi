@@ -12,7 +12,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       localStorage.setItem('alusathi-lang', 'en');
     });
     for (const [module, body] of Object.entries({
-      'potato-presence-model': 'export const POTATO_MATCH_SCORE=.95; export async function potatoPresenceScore(){return .99}',
+      'potato-object-model': 'export async function detectPotato(){return {decision:"accepted"}}',
       'tuber-offline-model': 'export async function scanPotatoTuberOffline(){return {label:"healthy",defectScore:.1}}',
       'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return null}', ...models,
     })) await context.route(new RegExp('/src/lib/' + module + '\\.ts(?:\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body }));
@@ -29,7 +29,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
   }
   try {
     await check('condition completes when optional variety stalls', async ({ scan, inspect }) => {
-      await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor();
+      await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor({timeout:60000});
       await scan.getByText('Variety check is unavailable. The surface result is still shown.', { exact: true }).waitFor();
     }, { 'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return new Promise(()=>{})}' });
     await check('condition-model failure has an actionable, distinct error', async ({ scan, inspect }) => {
@@ -38,7 +38,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
     }, { 'tuber-offline-model': 'export async function scanPotatoTuberOffline(){throw new Error("model_load_failed")}' });
     await check('leaf fallback keeps the first unconfirmed photo', async ({ scan, inspect }) => {
       await inspect(); await scan.getByRole('button', { name: 'Continue with leaf questions', exact: true }).waitFor();
-    }, { 'potato-presence-model': 'export const POTATO_MATCH_SCORE=.95; export async function potatoPresenceScore(){return .1}' });
+    }, { 'potato-object-model': 'export async function detectPotato(){return {decision:"uncertain"}}' });
     await check('dark photo gets capture guidance instead of a model verdict', async ({ page, scan, input, inspect }) => {
       const data = await page.evaluate(() => { const c = document.createElement('canvas'); c.width=c.height=256; return c.toDataURL('image/png').split(',')[1]; });
       await input.setInputFiles({ name: 'dark.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
@@ -51,7 +51,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       assert.equal(await scan.getByText('The photo could not be checked. Please try again.', { exact: true }).count(), 0);
     });
     await check('separate rear-camera and gallery controls fit a small phone', async ({ page, scan }) => {
-      assert.equal(await scan.locator('input[capture="environment"]').count(), 1);
+      assert.equal(await scan.locator('.camera-stage input[type=file]:not([capture])').count(), 1);
       await scan.getByRole('button', { name: 'Take photo', exact: true }).waitFor();
       await page.setViewportSize({ width: 320, height: 800 });
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

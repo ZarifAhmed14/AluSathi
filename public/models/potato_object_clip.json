@@ -1,0 +1,14 @@
+{
+  "model": "potato_object_clip.onnx",
+  "architecture": "CLIP ViT-B/32, quantized vision encoder",
+  "source": "https://huggingface.co/Xenova/clip-vit-base-patch32",
+  "revision": "6b7c523703ae26e39be4b03774966f8571c7f523",
+  "upstream": "https://huggingface.co/openai/clip-vit-base-patch32",
+  "license": "MIT",
+  "licenseFile": "CLIP-LICENSE.txt",
+  "bytes": 89117001,
+  "sha256": "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299",
+  "preprocessing": "RGB; shortest side 224; centre crop 224; divide by 255; CLIP mean/std; NCHW",
+  "textReferences": "src/lib/potato-object-anchors.json",
+  "limits": "Zero-shot object comparison, not field-validated disease or variety diagnosis. Similarities are not calibrated probabilities."
+}

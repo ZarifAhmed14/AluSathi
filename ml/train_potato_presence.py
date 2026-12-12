@@ -19,6 +19,11 @@ CHECKPOINT = ROOT / "potato_presence.pt"
 CLASSES = ("not_potato", "potato")
 SEED = 43
 
+try:
+    from ml.scan_policy import POLICY
+except ModuleNotFoundError:
+    from scan_policy import POLICY
+
 
 def rows():
     if not ZENODO.is_dir() or not BOGURA.is_dir() or not COCO.is_dir():
@@ -122,8 +127,8 @@ def train(epochs: int, batch_size: int):
         "validation_accuracy": best_score,
         "test_by_source": {source: {"potato_photos": sum(label for _, label, name in test if name == source),
                                     "other_photos": sum(1 - label for _, label, name in test if name == source),
-                                    "accepted_potato": sum(score >= 0.8 for score, label, name in test if name == source and label),
-                                    "rejected_other": sum(score <= 0.2 for score, label, name in test if name == source and not label)}
+                                    "accepted_potato": sum(score >= POLICY["presence"]["accept"] for score, label, name in test if name == source and label),
+                                    "rejected_other": sum(score <= POLICY["presence"]["reject"] for score, label, name in test if name == source and not label)}
                            for source in sorted({name for _, _, name in test})},
         "limits": ["COCO negatives are broad but not guaranteed potato-free or representative of all objects.",
                    "Bogura photos may show repeated tubers; specimen IDs are unavailable.",

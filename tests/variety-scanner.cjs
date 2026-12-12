@@ -48,10 +48,10 @@ async function toggleLanguage(page) {
       const unsupportedMatch = await page.evaluate(async () => {
         const image = await fetch('/tests/fixtures/not-potato-orange.jpg').then(response => response.blob());
         const file = new File([image], 'not-potato-orange.jpg', { type: 'image/jpeg' });
-        const [{ potatoPresenceScore }, { scanPotatoVarietyOffline }] = await Promise.all([
-          import('/src/lib/potato-presence-model.ts'), import('/src/lib/variety-offline-model.ts'),
+        const [{ detectPotato }, { scanPotatoVarietyOffline }] = await Promise.all([
+          import('/src/lib/potato-object-model.ts'), import('/src/lib/variety-offline-model.ts'),
         ]);
-        return scanPotatoVarietyOffline(file, await potatoPresenceScore(file));
+        return scanPotatoVarietyOffline(file, (await detectPotato(file)).decision === 'accepted');
       });
       if (unsupportedMatch) throw new Error('Variety model must reject a non-potato before naming Diamant or Asterix');
 

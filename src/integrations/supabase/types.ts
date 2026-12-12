@@ -124,6 +124,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      agent03_farmer_messages: {
+        Args: { p_before?: number; p_limit?: number }
+        Returns: { seq: number; thread: string; business: string; variety: string; district: string; direction: string; body: string; received_at: string }[]
+      }
       claim_due_reminders: {
         Args: never
         Returns: {

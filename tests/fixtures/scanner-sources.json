@@ -1,0 +1,26 @@
+[
+  {
+    "source": "https://commons.wikimedia.org/wiki/File%3AOnion_on_White.JPG",
+    "author": "Colin",
+    "license": "CC BY-SA 3.0",
+    "sha256": "827ca2553e1f99e5af8d3daf734ae8d21029cf6749ec9c4461f2f230212e69b5",
+    "file": "not-potato-onion.jpg",
+    "changes": "Wikimedia-provided 960px thumbnail; no further edits"
+  },
+  {
+    "source": "https://commons.wikimedia.org/wiki/File%3ARed_Apple.jpg",
+    "author": "Abhijit Tembhekar from Mumbai, India",
+    "license": "CC BY 2.0",
+    "sha256": "60baaee8cff7502bc7cde3cefaf940247a8a9ee5bff7522efc515710b54f36ce",
+    "file": "not-potato-apple.jpg",
+    "changes": "Wikimedia-provided 960px thumbnail; no further edits"
+  },
+  {
+    "source": "https://commons.wikimedia.org/wiki/File%3APatates.jpg",
+    "author": "Scott Bauer, USDA ARS",
+    "license": "Public domain",
+    "sha256": "8475a764162fabc6738dc989e683842e8b2c9434f0370beb0900d9653887384a",
+    "file": "potato-mixed-varieties.jpg",
+    "changes": "Wikimedia-provided 960px thumbnail; no further edits"
+  }
+]

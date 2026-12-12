@@ -16,6 +16,7 @@ import Footer from "@/components/Footer";
 import Admin from "@/pages/Admin";
 import AgentMailbox from "@/pages/AgentMailbox";
 import AgentTheatre from "@/pages/AgentTheatre";
+import Agent03Admin from "@/pages/Agent03Admin";
 
 function PageTitle() {
   const { pathname } = useLocation();
@@ -61,6 +62,7 @@ export default function App() {
           <Route path="/admin" element={<Admin />} />
           <Route path="/agent-mailbox" element={<AgentMailbox />} />
           <Route path="/agent-theatre" element={<AgentTheatre />} />
+          <Route path="/admin/agents" element={<Agent03Admin />} />
           <Route path="/contact" element={<SupportPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/privacy" element={<PolicyPage />} />
