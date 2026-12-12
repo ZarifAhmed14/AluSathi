@@ -303,6 +303,7 @@
 .public-landing .public-nav { gap: clamp(12px,1.5vw,26px); }
 .public-landing .public-nav a,.public-landing .trade-bridge { color: var(--home-ink); }
 .public-landing .home-eyebrow,.public-landing h1 em,.public-landing h2 em { color: var(--home-leaf); }
+.public-landing .home-eyebrow { color: #36763f; }
 .public-landing .brand-mark,.public-landing .step-icon,.public-landing .button-secondary .role-card-icon { background: var(--home-soft); color: var(--home-green); }
 .public-landing .tool-arrow { background: var(--home-green); }
 .public-landing .button-primary:hover,.public-landing .header-start:hover { background: var(--home-green); filter: brightness(.92); }

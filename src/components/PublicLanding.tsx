@@ -22,6 +22,9 @@ type BuyerPreview = "overview" | "news" | "find";
 type FarmerPreview = "photos" | "today" | "diary";
 
 const buyerPath = "/marketplace/buyer.html";
+function homeImageSources(src: string, width: number) {
+  return [240, 640, 960].map(size => `${src.replace(".webp", `-${size}.webp`)} ${size}w`).concat(`${src} ${width}w`).join(", ");
+}
 const homeThemes = [
   { id: "river", name: "River", bn: "নদী", color: "#edf6f8" },
   { id: "monsoon", name: "Monsoon", bn: "বর্ষা", color: "#e1efeb" },
@@ -102,6 +105,7 @@ export default function PublicLanding() {
 
   const farmerContent = { today: {
     image: "/alusathi-home-today-work-v3.webp",
+    imageWidth: 1122,
     alt: bn ? "খড়ের টুপি পরা একজন প্রবীণ কৃষক আলুর জমিতে আগাছা তুলছেন" : "An older farmer in a straw hat weeding a potato field",
     eyebrow: bn ? "প্রতিদিনের মাঠের কাজ" : "Your field, day by day",
     cardTitle: bn ? "আজকের কাজ" : "Today's tasks",
@@ -113,6 +117,7 @@ export default function PublicLanding() {
     action: bn ? "আজকের কাজ দেখুন" : "See today's tasks",
   }, diary: {
     image: "/alusathi-home-field-record-v2.webp",
+    imageWidth: 1122,
     alt: bn ? "জমির খাতায় ছবি ও কাজের নোট রাখছেন একজন কৃষক" : "A farmer keeping photos and field notes in a notebook",
     eyebrow: bn ? "ছবি ও নোট" : "Photos and notes",
     cardTitle: bn ? "জমির খাতা" : "Field Khata",
@@ -124,6 +129,7 @@ export default function PublicLanding() {
     action: bn ? "জমির খাতা দেখুন" : "Open Field Khata",
   }, photos: {
     image: "/alusathi-home-photo-guide.webp",
+    imageWidth: 1536,
     alt: bn ? "আলুর পাতার পরিষ্কার ছবি তুলছেন একজন নারী কৃষক" : "A woman farmer taking a clear photo of a potato leaf",
     eyebrow: bn ? "ছবি থেকে সহায়তা" : "Help from your photos",
     cardTitle: bn ? "ছবি দিয়ে শুরু" : "Start with a photo",
@@ -149,6 +155,7 @@ export default function PublicLanding() {
   const buyerContent = {
     overview: {
       image: "/alusathi-home-market.webp",
+      imageWidth: 1672,
       alt: bn ? "আলুর বাজারে কৃষক ও ক্রেতা কথা বলছেন" : "A farmer and buyer talking at a potato market",
       title: bn ? <>ভালো আলু।<br /><em>ভেবেচিন্তে কেনা।</em></> : <>Good potatoes.<br /><em>Thoughtful buying.</em></>,
       cardTitle: bn ? "ভেবেচিন্তে কেনা" : "Thoughtful buying",
@@ -160,6 +167,7 @@ export default function PublicLanding() {
     },
     news: {
       image: "/alusathi-home-market-news-v2.webp",
+      imageWidth: 1122,
       alt: bn ? "ঢাকার পাইকারি আলুর বাজারে ফোন ও ক্যালকুলেটরে খরচের হিসাব করছেন একজন ব্যবসায়ী" : "A trader calculating buying and transport costs at a Dhaka wholesale potato market",
       title: bn ? "বাজারের খবর" : "Market Insights",
       cardTitle: bn ? "বাজারের খবর" : "Market Insights",
@@ -173,6 +181,7 @@ export default function PublicLanding() {
     },
     find: {
       image: "/alusathi-home-find-potatoes-v2.webp",
+      imageWidth: 1122,
       alt: bn ? "ঢাকার পাইকারি বাজারে ফোনের লটের তথ্যের সঙ্গে দুই জাতের আলু তুলনা করছেন একজন ক্রেতা" : "A buyer comparing two potato varieties with phone listings at a Dhaka wholesale market",
       title: bn ? "আলু খুঁজুন" : "Find potatoes",
       cardTitle: bn ? "আলু খুঁজুন" : "Find potatoes",
@@ -255,7 +264,7 @@ export default function PublicLanding() {
           </header>
         <section className="workflow-section" id="how-it-works" aria-labelledby="workflow-title">
           <div className="workflow-art-wrap" data-preview={farmerPreview}>
-            <img src={farmerPanel.image} alt={farmerPanel.alt} loading="lazy" />
+            <img src={farmerPanel.image} srcSet={homeImageSources(farmerPanel.image, farmerPanel.imageWidth)} sizes={`(max-width: 760px) calc(100vw - 48px), ${farmerPanel.imageWidth}px`} alt={farmerPanel.alt} loading="lazy" />
             <span className="art-stamp"><Camera size={19} />{farmerPanel.action}</span>
           </div>
           <div className="workflow-copy">
@@ -276,7 +285,7 @@ export default function PublicLanding() {
           {farmerPanels.cards.map(preview => {
             const card = farmerContent[preview];
             return <button key={preview} type="button" className="tool-card" aria-controls="how-it-works" onClick={() => showFarmerPreview(preview)}>
-              <img src={card.image} alt="" loading="lazy" />
+              <img src={card.image} srcSet={homeImageSources(card.image, card.imageWidth)} sizes={`(max-width: 760px) 100px, ${card.imageWidth}px`} alt="" loading="lazy" />
               <span className="tool-copy"><small>{card.eyebrow}</small><strong>{card.cardTitle}</strong><span>{card.intro}</span></span>
               <span className="tool-arrow"><ArrowRight /></span>
             </button>;
@@ -303,7 +312,7 @@ export default function PublicLanding() {
             <a className="button-primary business-cta" href={buyerPanel.href} onClick={enterBuyerPage}>{buyerPanel.action}<ArrowRight size={19} /></a>
           </div>
           <div className="business-art-wrap" data-preview={buyerPanels.active}>
-            <img src={buyerPanel.image} alt={buyerPanel.alt} loading="lazy" />
+            <img src={buyerPanel.image} srcSet={homeImageSources(buyerPanel.image, buyerPanel.imageWidth)} sizes={`(max-width: 760px) calc(100vw - 48px), ${buyerPanel.imageWidth}px`} alt={buyerPanel.alt} loading="lazy" />
             <span className="trade-stamp"><UsersRound size={18} />{bn ? "পরিচয় থেকে সম্পর্ক" : "From introductions to relationships"}</span>
           </div>
         </section>
@@ -311,7 +320,7 @@ export default function PublicLanding() {
           {buyerPanels.cards.map(preview => {
             const card = buyerContent[preview];
             return <button key={preview} type="button" className="tool-card" aria-controls="business" onClick={() => showBuyerPreview(preview)}>
-              <img src={card.image} alt="" loading="lazy" />
+              <img src={card.image} srcSet={homeImageSources(card.image, card.imageWidth)} sizes={`(max-width: 760px) 100px, ${card.imageWidth}px`} alt="" loading="lazy" />
               <span className="tool-copy"><small>{card.eyebrow}</small><strong>{card.cardTitle}</strong><span>{card.intro}</span></span>
               <span className="tool-arrow"><ArrowRight /></span>
             </button>;

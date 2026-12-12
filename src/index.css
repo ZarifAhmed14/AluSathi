@@ -80,6 +80,12 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Keep the footer below the phone viewport while the photo page loads. */
+@media (max-width: 760px) {
+  .farmer-photo-page-loading,
+  .farmer-v2[data-view="photos"] .photo-scanner-loading { min-height: 100svh; }
+}
+
 .crop-photo-thumb {
   width: 34px;
   height: 34px;

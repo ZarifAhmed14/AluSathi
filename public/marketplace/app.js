@@ -938,15 +938,23 @@ function cataloguePhotos(lot) {
 }
 
 const publicPhotoLabel = () => t("নমুনা লটের নাম, ছবি ও দর শুধু দেখার জন্য।", "Names, photos and prices in sample lots are examples.");
-function publicLotImage(src) {
-  return `${src ? `<img class="lot-photo" src="${h(src)}" alt="${t("আলুর ছবি", "Potato photo")}" loading="lazy">` : ""}<span class="public-photo-fallback" ${src ? "hidden" : ""}>${t("ছবি পাওয়া যায়নি", "Photo unavailable")}</span>`;
+function catalogueImageSources(src) {
+  if (!/^\/marketplace\/demo-lots\/(?:potato-01|potato-0[2-5]-v2|potato-gallery-0[1-5])\.webp$/.test(src)) return "";
+  const width = src.includes("gallery") ? 960 : src.endsWith("potato-01.webp") ? 720 : 1254;
+  const candidates = [320, 640].map(size => `${src.replace(".webp", `-${size}.webp`)} ${size}w`).concat(width > 960 ? `${src.replace(".webp", "-960.webp")} 960w` : `${src} ${width}w`);
+  return `<source media="(max-width: 760px)" srcset="${h(candidates.join(", "))}" sizes="calc(100vw - 64px)">`;
+}
+function publicLotImage(src, thumbnail = false) {
+  const image = src ? `<img class="lot-photo" src="${h(src)}" alt="${t("আলুর ছবি", "Potato photo")}" loading="lazy">` : "";
+  const sources = thumbnail ? catalogueImageSources(src) : "";
+  return `${sources ? `<picture>${sources}${image}</picture>` : image}<span class="public-photo-fallback" ${src ? "hidden" : ""}>${t("ছবি পাওয়া যায়নি", "Photo unavailable")}</span>`;
 }
 
 function catalogueRowPhoto(lot) {
   const photos = cataloguePhotos(lot);
 
   const visible = photos.length ? photos.slice(0, 3) : [""];
-  return `<div class="catalogue-row-gallery${lot.sample ? " public-sample-gallery" : ""}" data-index="0"><div class="catalogue-row-gallery-window"><div class="catalogue-row-gallery-track">${visible.map((src, i) => `<div class="catalogue-row-gallery-slide" aria-hidden="${i !== 0}">${publicLotImage(src)}</div>`).join("")}</div>${visible.length > 1 ? `<button type="button" class="catalogue-row-prev" data-action="catalogue-row-photo" data-step="-1" aria-label="${t("আগের ছবি", "Previous photo")}">‹</button><button type="button" class="catalogue-row-next" data-action="catalogue-row-photo" data-step="1" aria-label="${t("পরের ছবি", "Next photo")}">›</button>` : ""}</div>${visible.length > 1 ? `<div class="catalogue-row-dots">${visible.map((_, i) => `<button type="button" data-action="catalogue-row-photo" data-slide="${i}" aria-pressed="${i === 0}" aria-label="${t("ছবি", "Photo")} ${formatter.format(i + 1)}"></button>`).join("")}</div>` : ""}${photos.length > 3 ? `<small class="catalogue-photo-count">${formatter.format(photos.length)} ${t("টি ছবি", "photos")}</small>` : ""}</div>`;
+  return `<div class="catalogue-row-gallery${lot.sample ? " public-sample-gallery" : ""}" data-index="0"><div class="catalogue-row-gallery-window"><div class="catalogue-row-gallery-track">${visible.map((src, i) => `<div class="catalogue-row-gallery-slide" aria-hidden="${i !== 0}">${publicLotImage(src, true)}</div>`).join("")}</div>${visible.length > 1 ? `<button type="button" class="catalogue-row-prev" data-action="catalogue-row-photo" data-step="-1" aria-label="${t("আগের ছবি", "Previous photo")}">‹</button><button type="button" class="catalogue-row-next" data-action="catalogue-row-photo" data-step="1" aria-label="${t("পরের ছবি", "Next photo")}">›</button>` : ""}</div>${visible.length > 1 ? `<div class="catalogue-row-dots">${visible.map((_, i) => `<button type="button" data-action="catalogue-row-photo" data-slide="${i}" aria-pressed="${i === 0}" aria-label="${t("ছবি", "Photo")} ${formatter.format(i + 1)}"></button>`).join("")}</div>` : ""}${photos.length > 3 ? `<small class="catalogue-photo-count">${formatter.format(photos.length)} ${t("টি ছবি", "photos")}</small>` : ""}</div>`;
 }
 
 function cataloguePhoto(lot) {

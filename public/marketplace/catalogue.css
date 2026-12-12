@@ -15,6 +15,7 @@
 .catalogue-row-gallery[data-index="2"] .catalogue-row-gallery-track { transform: translateX(-200%); }
 .catalogue-row-gallery-slide { position: relative; flex: 0 0 100%; }
 .catalogue-row-gallery-slide img { display: block; }
+.catalogue-row-gallery-slide picture { display: contents; }
 .catalogue-row-gallery-window button { position: absolute; top: 50%; transform: translateY(-50%); border: 0; border-radius: 5px; width: 24px; height: 30px; padding: 0; background: #102e25e8; color: white; font-size: 22px; cursor: pointer; }
 .catalogue-row-prev { left: 3px; }
 .catalogue-row-next { right: 3px; }
