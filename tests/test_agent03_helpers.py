@@ -76,7 +76,55 @@ class Agent02AdapterTests(unittest.TestCase):
         from ml.agent03 import adapt_agent02_lead
         lead={'url':'https://example.test','title':'Potential supplier','sourceCheck':{'status':'checked','finalUrl':'https://example.test/contact','contact':'contact@example.test','potatoEvidence':'Potato supplier','checkedAt':'2026-12-11T12:00:00Z'}}
         result=adapt_agent02_lead(lead)
+        duplicate=adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],
+            'finalUrl':'https://example.test/contact#sales','contact':'Contact@Example.test'}})
+        self.assertEqual(result,duplicate)
         self.assertEqual(result['channel'],'email');self.assertNotIn('permission',result)
         with self.assertRaises(ValueError): adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],'status':'unavailable'}})
         with self.assertRaises(ValueError): adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],'contact':'unknown'}})
         with self.assertRaises(ValueError): adapt_agent02_lead({**lead,'sourceCheck':{**lead['sourceCheck'],'finalUrl':'javascript:alert(1)'}})
+
+
+class FastConversationTests(unittest.TestCase):
+    def review(self, *lines):
+        from ml.agent03 import review_thread
+        return review_thread([dict(id=str(i), body=line, direction='outbound' if i%2 else 'inbound')
+                              for i,line in enumerate(lines)], '0')
+
+    def test_inventory(self):
+        self.assertIn('350 কেজি', opening_message(dict(quantity_kg=500,reserved_kg=150)))
+        with self.assertRaises(ValueError):
+            opening_message(dict(quantity_kg=500,reserved_kg=500))
+
+    def test_short_bangla_reply(self):
+        result=self.review('২৫','কেজি প্রতি কত দিতে পারবেন?', '৫০০ কেজি নিতে চাই')
+        self.assertEqual(result['pricePerKg'],25)
+        self.assertIsNone(result['quantityKg'])
+        self.assertEqual(result['suggestedReply'],'কবে নিতে চান?')
+
+    def test_price_and_transport(self):
+        result=self.review('I can buy 1,500 kg at 25 per kg. Transport BDT 500. I will collect and pay cash on pickup.')
+        self.assertEqual(result['quantityKg'],1500)
+        self.assertEqual(result['pricePerKg'],25)
+        self.assertEqual(result['paymentMethod'],'cash')
+        self.assertEqual(result['suggestedReply'],'What day works for pickup?')
+
+    def test_review_only(self):
+        for line in ('STOP','No thanks','500 kg or 600 kg','Can you deliver 500 kg?', '20 bags'):
+            self.assertIsNone(self.review(line)['suggestedReply'])
+        self.assertIsNone(self.review('500 kg','How many kilos would you like?', 'STOP')['suggestedReply'])
+
+    def test_listing_questions(self):
+        from ml.agent03 import review_thread
+        def ask(message, **lot):
+            return review_thread([dict(id='m',body=message,direction='inbound')], 'm', lot)['suggestedReply']
+        self.assertIn('25',ask('দাম কত?',asking_price=25))
+        self.assertIn('350 kg',ask('How much is available?',quantity_kg=500,reserved_kg=150))
+        self.assertIsNone(ask('Price?'))
+        self.assertIsNone(ask('Can you lower the price?',asking_price=25))
+
+    def test_confirmation_and_payment_context(self):
+        self.assertEqual(self.review('জি।','এখন আলু নিচ্ছেন কি?')['suggestedReply'],'কত কেজি নিতে চান?')
+        self.assertIsNone(self.review('জি।')['suggestedReply'])
+        self.assertIsNone(self.review("I can't pay cash")['paymentMethod'])
+        self.assertIsNone(self.review("Transport quoted at 500 BDT")['pricePerKg'])

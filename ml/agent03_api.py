@@ -6,7 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 from ml.auth import guard
 from ml.marketplace import api, current_user, text
-from ml.agent03 import opening_message, interpret_reply, validate_interpretation, adapt_agent02_lead
+from ml.agent03 import opening_message, review_thread, validate_interpretation, adapt_agent02_lead
 
 router = APIRouter(prefix='/agent03')
 
@@ -33,14 +33,14 @@ def rpc(name: str, token: str, body: dict):
 @router.get('/admin')
 async def admin(request: Request):
     _, token = await operator(request)
-    paths = ['market_lots?published=eq.true&select=id,seller_id,variety,quantity_kg,district,ready_date,asking_price,version&order=updated_at.desc&limit=100',
-             'agent02_leads?select=*&order=created_at.desc&limit=200',
-             'agent03_conversations?select=*&order=created_at.desc&limit=200',
-             'agent03_drafts?select=*&order=created_at.desc&limit=500',
-             'agent03_approvals?select=*&order=approved_at.desc&limit=500',
-             'agent03_messages?select=*&order=received_at.desc&limit=500',
-             'agent03_offers?select=*&order=created_at.desc&limit=500',
-             'agent03_send_attempts?select=*&order=created_at.desc&limit=500']
+    paths = ['market_lots?published=eq.true&select=id,variety,quantity_kg,district&order=updated_at.desc&limit=100',
+             'agent02_leads?select=id,lot_id,business_name,source_url,contact,channel,evidence,checked_at,opted_out&order=created_at.desc&limit=200',
+             'agent03_conversations?select=id,lot_id,lead_id&order=created_at.desc&limit=200',
+             'agent03_drafts?select=id,conversation_id,version,body,created_at&order=created_at.desc&limit=500',
+             'agent03_approvals?select=draft_id,approved_at&order=approved_at.desc&limit=500',
+             'agent03_messages?select=id,conversation_id,direction,body,received_at&order=received_at.desc&limit=500',
+             'agent03_offers?select=id,conversation_id,terms&order=created_at.desc&limit=500',
+             'agent03_send_attempts?select=id,draft_id,status,error_code,created_at&order=created_at.desc&limit=500']
     rows = await asyncio.gather(*(asyncio.to_thread(api, path, token=token) for path in paths))
     return dict(zip(('lots','leads','conversations','drafts','approvals','messages','offers','attempts'), rows)) | {'providerConfigured': False}
 
@@ -70,12 +70,14 @@ async def draft(request: Request):
     conversation_id=uuid(data.get('conversationId'))
     body=data.get('body')
     if body is None:
-        conversations=await asyncio.to_thread(api,f'agent03_conversations?id=eq.{conversation_id}&select=lot_id',token=token)
-        if not conversations: raise HTTPException(404,'Conversation not found')
-        lot_id=uuid(conversations[0]['lot_id'])
-        lots=await asyncio.to_thread(api,f'market_lots?id=eq.{lot_id}&published=eq.true&select=*',token=token)
-        if not lots: raise HTTPException(404,'Lot not found')
-        body=opening_message(lots[0])
+        # One joined read, restricted to the fields used in the opening.
+        fields='quantity_kg,reserved_kg,variety,district,ready_date,asking_price'
+        rows=await asyncio.to_thread(api,
+            f'agent03_conversations?id=eq.{conversation_id}&select=market_lots!inner({fields})&market_lots.published=eq.true',
+            token=token)
+        if not rows: raise HTTPException(404,'Published lot not found')
+        try: body=opening_message(rows[0]['market_lots'])
+        except ValueError as exc: raise HTTPException(409,str(exc)) from exc
     return await asyncio.to_thread(rpc,'agent03_save_draft',token,{'p_conversation_id':conversation_id,'p_body':text(body,4000,'message')})
 
 
@@ -110,9 +112,9 @@ async def farmer_decision(request: Request):
 async def interpret(request: Request):
     data=await guard(request); _,token=await operator(request)
     message_id=uuid(data.get('messageId'))
-    rows=await asyncio.to_thread(api,f'agent03_messages?id=eq.{message_id}&direction=eq.inbound&select=body',token=token)
-    if not rows: raise HTTPException(404,'Reply not found')
-    return interpret_reply(rows[0]['body'])
+    context=await asyncio.to_thread(rpc,'agent03_reply_context',token,{'p_message':message_id})
+    if not context: raise HTTPException(404,'Reply not found')
+    return review_thread(context['messages'],message_id,context.get('lot'))
 
 
 @router.post('/offer')

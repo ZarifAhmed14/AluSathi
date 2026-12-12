@@ -1,3 +1,4 @@
+import FarmerUpdates from "./FarmerUpdates";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertTriangle, ArrowLeft, ArrowRight, Camera, Check, ChevronDown, CloudRain, Sun, Cloud,
@@ -309,7 +310,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
   const location = useLocation();
   useEffect(() => {
     if (!farmerHome) return;
-    const update = () => { const hash = window.location.hash.slice(1); const candidate = hash === "tuber" ? "photos" : hash === "hisab" ? "diary" : hash || "today"; const view = ["today", "season", "photos", "diary", "profile", "market", "my-listings", "interest", "settings", "tools", "help"].includes(candidate) ? candidate : "today"; setFarmerView(view); window.scrollTo({ top: 0, behavior: "instant" }); };
+    const update = () => { const hash = window.location.hash.slice(1); const candidate = hash === "profile-messages" ? "profile" : hash === "tuber" ? "photos" : hash === "hisab" ? "diary" : hash || "today"; const view = ["today", "season", "photos", "diary", "profile", "market", "my-listings", "interest", "settings", "tools", "help"].includes(candidate) ? candidate : "today"; setFarmerView(view); window.scrollTo({ top: 0, behavior: "instant" }); };
     update(); window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, [farmerHome, location.hash]);
@@ -545,6 +546,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
     {syncedCount > 0 && <div className="sync-notice" role="status"><div className="app-shell"><Check size={18} /><strong>{language === "bn" ? `${syncedCount}${copy.syncDone}` : `${syncedCount} ${copy.syncDone}`}</strong><button onClick={() => setSyncedCount(0)} aria-label={copy.stop}><X size={17} /></button></div></div>}
 
     <main id="main" tabIndex={-1}>
+      {farmerHome && <FarmerUpdates key={user?.id || "guest"} userId={user?.id} bn={language === "bn"} view={farmerView} district={district} plantingDate={plantingDate} />}
       {!farmerHome && <section id="top" className="hero-section"><div className="hero-photo" aria-hidden="true" /><div className="hero-wash" aria-hidden="true" /><div className="nakshi-pattern" aria-hidden="true" />
         <div className="app-shell relative grid min-h-[760px] items-end pb-12 pt-28 sm:min-h-[720px] sm:pb-16 lg:grid-cols-[1.05fr_.95fr] lg:items-center lg:pb-8">
           <div className="hero-copy animate-rise"><h1>{farmerHome ? (language === "bn" ? "আমার আলুর জমি" : "My potato field") : copy.heroTitle}<br /><em>{farmerHome ? (language === "bn" ? "আজকের কাজ" : "Today's tasks") : copy.heroAccent}</em></h1><p className="hero-body">{farmerHome ? (language === "bn" ? "জমির সময়, আবহাওয়া আর আগের কাজ—সব এক জায়গায়।" : "Your crop's age, weather and past work in one place.") : copy.heroBody}</p>

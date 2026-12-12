@@ -31,12 +31,17 @@ def opening_message(lot: dict[str, Any]) -> str:
     area = str(lot.get('district') or '').strip()[:60]
     variety = str(lot.get('variety') or '').strip()[:80]
     qty = _number(lot.get('quantity_kg'))
+    reserved = _number(lot.get('reserved_kg', 0), zero=True)
+    if qty is not None:
+        if reserved is None or reserved >= qty:
+            raise ValueError('No available quantity')
+        qty -= reserved
     price = _number(lot.get('asking_price'), zero=True)
     ready = str(lot.get('ready_date') or '').strip()
-    parts = ['আসসালামু আলাইকুম। আমি আলুসাথীর স্বয়ংক্রিয় সহকারী, একজন কৃষকের পক্ষে যোগাযোগ করছি।']
-    details = ' '.join(filter(None, [f'{area}-তে' if area else '', f'{qty} কেজি' if qty is not None else '', f'{variety} আলু' if variety else 'আলু']))
+    parts = ['সালাম। কৃষকের পক্ষে আলুসাথীর স্বয়ংক্রিয় সহকারী বলছি।']
+    details = ' '.join(filter(None, [f'{area} ·' if area else '', f'{qty} কেজি' if qty is not None else '', f'{variety} আলু' if variety else 'আলু']))
     if area or qty is not None or variety:
-        parts.append(f'তাঁর কাছে {details} আছে।')
+        parts.append(f'{details} আছে।')
     if price is not None:
         parts.append(f'চাওয়া দাম {price} টাকা/কেজি।')
     if re.fullmatch(r'\d{4}-\d{2}-\d{2}', ready):
@@ -46,7 +51,7 @@ def opening_message(lot: dict[str, Any]) -> str:
             parts.append(f'{ready} থেকে সংগ্রহ করা যাবে।')
         except ValueError:
             pass
-    parts.append('আপনি কি বর্তমানে আলু কিনছেন?')
+    parts.append('এখন আলু নিচ্ছেন কি?')
     return ' '.join(parts)
 
 
@@ -140,7 +145,7 @@ def interpret_reply(message: str, *, previous_question: str | None = None,
     """
     if not isinstance(message, str) or not message.strip() or len(message) > 20000:
         raise ValueError('invalid message')
-    normalized = message.translate(BN_DIGITS)
+    normalized = re.sub(r'(?<=\d),(?=\d{3}(?!\d))', '', message.translate(BN_DIGITS))
     lower = normalized.lower()
     previous_offer = previous_offer or {}
     farmer_limits = farmer_limits or {}
@@ -149,7 +154,7 @@ def interpret_reply(message: str, *, previous_question: str | None = None,
                   needsHumanReview=True, optOut=False, changes=[], warnings=[])
     result['optOut'] = bool(re.search(r'\b(?:stop|unsubscribe|opt[ -]?out|do not (?:contact|message))\b|আর\s*(?:যোগাযোগ|বার্তা)\s*(?:করবেন না|পাঠাবেন না)', lower))
     decline = bool(re.search(r'\b(?:not interested|no thanks|do not buy)\b|আগ্রহী নই|কিনব না', lower))
-    interested = bool(re.search(r'\b(?:interested|yes|buying)\b|আগ্রহী|কিনতে চাই', lower))
+    interested = bool(re.search(r'\b(?:interested|yes|buying)\b|আগ্রহী|কিনতে চাই|নিতে চাই', lower))
     result['interest'] = 'declined' if result['optOut'] or decline else 'interested' if interested else 'unclear'
     if re.search(r'\b(?:bag|bags|maund|maunds|sack|sacks)\b|বস্তা|মণ', lower):
         result['warnings'].append('unknown_unit')
@@ -157,12 +162,20 @@ def interpret_reply(message: str, *, previous_question: str | None = None,
         result['warnings'].append('untrusted_instruction')
     number = r'(\d+(?:\.\d+)?)'
     quantity = re.findall(number + r'\s*(?:kgs?\b|kilograms?\b|কেজি)', normalized, re.I)
-    price = re.findall(r'(?:৳|\b(?:tk|bdt)\.?|টাকা)\s*' + number, normalized, re.I)
-    price += re.findall(number + r'\s*(?:টাকা|tk\.?|bdt|৳)\s*(?:/\s*(?:kg|কেজি)|per\s*(?:kg|kilogram)|প্রতি\s*কেজি)', normalized, re.I)
-    # A bare price sign is not enough to establish a per-kilogram offer.
-    price_explicit = bool(re.search(r'/\s*(?:kg|কেজি)|per\s*(?:kg|kilogram)|প্রতি\s*কেজি|কেজি\s*প্রতি', normalized, re.I))
-    if not price_explicit:
-        price = []
+    # Bind currency and unit locally so a transport charge cannot become the bid.
+    unit = r'\s*(?:/\s*(?:kg\b|কেজি)|per\s*(?:kg\b|kilogram\b)|প্রতি\s*কেজি)'
+    price = re.findall(r'(?:৳|\b(?:tk|bdt)\.?|টাকা)\s*' + number + unit, normalized, re.I)
+    price += re.findall(number + r'\s*(?:টাকা|tk\.?|bdt|৳)' + unit, normalized, re.I)
+    price += re.findall(r'\bat\s+' + number + unit, normalized, re.I)
+    price += re.findall(r'(?:কেজি\s*প্রতি\s*|প্রতি\s*কেজি\s*)' + number + r'\s*(?:টাকা|tk|bdt|৳)', normalized, re.I)
+    # Do not turn a negation or a question into a transport/payment agreement.
+    if not re.search(r"[?？]|\b(?:no|not|cannot|won't|can't|never)\b|না(?:\s|।|$)", lower):
+        if re.search(r"\bi (?:will|can) (?:collect|pick up)\b|আমি সংগ্রহ করব", lower):
+            result['transportResponsibility'] = 'buyer'
+        if re.search(r'\bpay cash\b|নগদ দেব', lower):
+            result['paymentMethod'] = 'cash'
+        if re.search(r'\bpay (?:cash )?(?:on|at) pickup\b|সংগ্রহের সময় নগদ দেব', lower):
+            result['paymentTiming'] = 'on pickup'
     # Avoid treating the unit in a price (25 টাকা/kg) as an offered quantity.
     values = {str(_number(n)) for n in quantity if _number(n) is not None}
     if len(values) == 1:
@@ -180,9 +193,12 @@ def interpret_reply(message: str, *, previous_question: str | None = None,
         value = _number(short.group(1), zero=previous_question == 'pricePerKg')
         if value is not None:
             result[previous_question] = float(value)
-    if re.fullmatch(r'\s*(?:yes|হ্যাঁ|জি)\s*[.!]?\s*', lower) and previous_question != 'interest':
-        result['interest'] = 'unclear'
-        result['warnings'].append('ambiguous_confirmation')
+    if re.fullmatch(r'\s*(?:yes|হ্যাঁ|জি)\s*[.!।]?\s*', lower):
+        if previous_question == 'interest':
+            result['interest'] = 'interested'
+        else:
+            result['interest'] = 'unclear'
+            result['warnings'].append('ambiguous_confirmation')
     if re.search(r'\b(?:tomorrow|next week)\b|আগামীকাল|আগামী সপ্তাহ', lower):
         result['collectionDateText'] = re.search(r'\b(?:tomorrow|next week)\b|আগামীকাল|আগামী সপ্তাহ', normalized, re.I).group(0)
     iso = re.search(r'\b\d{4}-\d{2}-\d{2}\b', normalized)
@@ -258,5 +274,66 @@ def adapt_agent02_lead(lead: Any) -> dict[str, str]:
             raise ValueError()
     except ValueError:
         raise ValueError('invalid checked time') from None
-    return {'sourceUrl':link,'businessName':name[:180],'channel':'email','contact':address,
+    return {'sourceUrl':parts._replace(fragment='').geturl(),'businessName':name[:180],'channel':'email','contact':address.lower(),
             'evidence':evidence[:2000],'checkedAt':checked}
+
+
+# The exact preceding question can disambiguate a one-number answer.
+QUESTIONS = {
+    'quantityKg': ('কত কেজি নিতে চান?', 'How many kilos would you like?'),
+    'pricePerKg': ('কেজি প্রতি কত দিতে পারবেন?', 'What price per kilo works for you?'),
+    'collectionDateText': ('কবে নিতে চান?', 'What day works for pickup?'),
+    'transportResponsibility': ('গাড়ি কি আপনি পাঠাবেন?', 'Will you arrange pickup?'),
+    'transportCostResponsibility': ('গাড়ি ভাড়া কে দেবেন?', 'Who would cover transport?'),
+    'paymentTiming': ('কখন টাকা দেবেন?', 'When would you pay?'),
+    'paymentMethod': ('কীভাবে টাকা দেবেন?', 'How would you pay?'),
+}
+
+
+def listing_answer(message: str, lot: dict) -> str | None:
+    """Answer narrow factual questions only. Never agree to a sale or a discount."""
+    query = message.lower().rstrip(' ?？।.!')
+    bn = bool(re.search(r'[\u0980-\u09ff]', query))
+    if re.fullmatch(r"(?:what(?:'s| is) (?:the |your )?)?(?:asking )?price(?: per (?:kg|kilo))?|দাম কত|কত করে|কেজি কত|কত চাচ্ছেন", query):
+        price = _number(lot.get('asking_price'))
+        if price:
+            return f'কৃষক কেজি প্রতি {price} টাকা চাইছেন।' if bn else f'The farmer is asking Tk {price} per kg.'
+    if re.fullmatch(r'how (?:many (?:kg|kilos)|much) (?:is available|do you have)|কত (?:কেজি |আলু )?আছে', query):
+        qty = _number(lot.get('quantity_kg'))
+        reserved = _number(lot.get('reserved_kg'), zero=True)
+        if qty and reserved is not None and qty > reserved:
+            return f'এখন {qty-reserved} কেজি আছে।' if bn else f'{qty-reserved} kg available right now.'
+    if query in ('which variety', 'what variety', 'কোন জাত', 'কোন জাতের আলু') and lot.get('variety'):
+        return f"{lot['variety']} জাতের আলু।" if bn else f"{lot['variety']} potatoes."
+    if query in ('where', 'where is pickup', 'কোথায়', 'কোন জেলা') and lot.get('district'):
+        return f"জেলা {lot['district']}।" if bn else f"Pickup district: {lot['district']}."
+    return None
+
+
+def review_thread(rows: list[dict], message_id: str, lot: dict | None = None) -> dict:
+    """Newest first. History guides wording only, never fills a new offer."""
+    index = next(i for i, row in enumerate(rows) if row['id'] == message_id)
+    known = {}
+    question = None
+    blocked = index != 0
+    for row in reversed(rows[index:]):
+        body = row['body'].strip()
+        if row['direction'] == 'outbound':
+            question = next((k for k, pair in QUESTIONS.items() if body in pair), None)
+            if body.endswith(('এখন আলু নিচ্ছেন কি?', 'আপনি কি বর্তমানে আলু কিনছেন?', 'Are you buying potatoes?')):
+                question = 'interest'
+            continue
+        terms = interpret_reply(body, previous_question=question, previous_offer=known)
+        question = None
+        if terms['optOut'] or terms['interest'] == 'declined':
+            blocked = True
+        known.update({k: terms[k] for k in FIELDS if terms[k] is not None})
+    suggestion = None if blocked else listing_answer(body, lot or {})
+    if not (suggestion or blocked or terms['warnings'] or terms['changes'] or terms['conditions']
+            or re.search(r'[?？]|\b(?:no|not|cannot|cancel)\b|না(?:\s|।|$)', body, re.I)):
+        if terms['interest'] == 'interested' or any(terms[k] is not None for k in FIELDS):
+            language_sample = next((r['body'] for r in rows if re.search(r'[a-zA-Z\u0980-\u09ff]',r['body'])),body)
+            english = not re.search(r'[\u0980-\u09ff]', language_sample)
+            suggestion = next((pair[int(english)] for key, pair in QUESTIONS.items()
+                               if key not in known), None)
+    return {**terms, 'suggestedReply': suggestion}

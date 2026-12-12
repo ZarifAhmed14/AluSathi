@@ -22,4 +22,15 @@ class Agent03ApiTests(unittest.TestCase):
         with patch('ml.agent03_api.guard',new=AsyncMock(return_value={'reviewed':True,'terms':{'interest':'interested'}})), patch('ml.agent03_api.operator',new=AsyncMock(return_value=(USER,'token'))):
             self.assertEqual(self.client.post('/agent03/offer',json={}).status_code,400)
 
+    def test_draft_uses_one_joined_read(self):
+        lot = {'quantity_kg':1000,'reserved_kg':200,'variety':'Diamond'}
+        with (patch('ml.agent03_api.guard',new=AsyncMock(return_value={'conversationId':USER['id']})),
+              patch('ml.agent03_api.operator',new=AsyncMock(return_value=(USER,'token'))),
+              patch('ml.agent03_api.api',return_value=[{'market_lots':lot}]) as lookup,
+              patch('ml.agent03_api.rpc',return_value={}) as save):
+            self.assertEqual(self.client.post('/agent03/draft',json={}).status_code,200)
+            lookup.assert_called_once()
+            self.assertIn('market_lots!inner',lookup.call_args.args[0])
+            self.assertIn('800 কেজি',save.call_args.args[2]['p_body'])
+
 if __name__=='__main__': unittest.main()
