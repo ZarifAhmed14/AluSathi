@@ -1,0 +1,77 @@
+.farmer-updates {
+  padding-block: 12px;
+  color: #164834;
+  overflow-wrap: anywhere;
+}
+.farmer-updates .update-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  background: #ecf6ee;
+  border: 1px solid #cde4d3;
+  border-radius: 16px;
+  padding: 6px 16px;
+}
+.farmer-updates :is(a, label) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+.farmer-updates input {
+  background: white;
+  border-radius: 8px;
+  padding: 6px;
+}
+.farmer-updates .unread {
+  color: white;
+  background: #146344;
+  padding: 4px 14px;
+  border-radius: 12px;
+}
+.farmer-updates section {
+  margin-top: 12px;
+  background: white;
+  padding: 16px;
+  border-radius: 16px;
+  scroll-margin-top: 100px;
+}
+.farmer-updates h2 {
+  font-weight: 700;
+  font-size: 1.15rem;
+  margin-bottom: 8px;
+}
+.farmer-updates .message-feed {
+  max-height: 45vh;
+  overflow: auto;
+  padding: 4px;
+}
+.farmer-updates article {
+  background: #f2f5f7;
+  padding: 12px 16px;
+  border-radius: 14px;
+  width: fit-content;
+  max-width: 88%;
+  margin-bottom: 10px;
+}
+.farmer-updates article.outbound {
+  background: #e1f4e7;
+  margin-left: auto;
+}
+.farmer-updates small {
+  display: block;
+  color: #486456;
+  margin: 3px 0;
+}
+.farmer-updates p {
+  white-space: pre-wrap;
+}
+.farmer-updates button {
+  color: #18573a;
+  font-weight: 700;
+  padding: 10px;
+}
