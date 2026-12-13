@@ -16,6 +16,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       'tuber-offline-model': 'export async function scanPotatoTuberOffline(){return {label:"healthy",defectScore:.1}}',
       'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return null}', ...models,
     })) await context.route(new RegExp('/src/lib/' + module + '\\.ts(?:\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body }));
+    await context.route('**/api/today-ai', route => route.fulfill({json:{mode:'offline'}}));
     try {
       const page = await context.newPage(); page.setDefaultTimeout(10000);
       await page.goto(base + '/farmer#photos', { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -28,6 +29,30 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
     finally { await context.close(); }
   }
   try {
+    const rejected = { 'potato-object-model': 'export async function prepareDetector(){} export async function detectPotato(){return {decision:"rejected"}}' };
+    await check('Groq recovery saves marks for Today', async ({ page, scan, inspect }) => {
+      let calls = 0;
+      await page.route('**/api/today-ai', route => {
+        calls++;
+        const payload = route.request().postDataJSON();
+        assert.deepEqual(Object.keys(payload).sort(), ['data','review']);
+        assert.match(payload.data, /^data:image\/jpeg;base64,/);
+        return route.fulfill({json:{ mode:'ai', choice:'potato', variety:'asterix', damage:'marks' }});
+      });
+      await inspect();
+      await scan.getByText(/Possible variety: Asterix/).waitFor();
+      await scan.getByRole('link', { name: /See details in today/ }).click();
+      await page.locator('[data-photo-action="separate_spotted"]').waitFor();
+      assert.equal(calls,1);
+    }, rejected);
+    await check('device-only rejection sends no photo', async ({ page, scan, inspect }) => {
+      let calls = 0;
+      page.on('request', r => { if (r.url().endsWith('/api/today-ai')) calls++; });
+      await scan.getByRole('checkbox', {name:/Groq/}).uncheck();
+      await inspect();
+      await scan.getByText(/No potato detected/).waitFor();
+      assert.equal(calls,0);
+    }, rejected);
     await check('condition completes when optional variety stalls', async ({ scan, inspect }) => {
       await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor({timeout:60000});
       await scan.getByText('Variety check is unavailable. The surface result is still shown.', { exact: true }).waitFor();

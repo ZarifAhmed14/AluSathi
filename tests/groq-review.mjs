@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import handler from '../api/today-ai.mjs';
-import { normalizeReview, validChoice } from '../server/groq.mjs';
+import { normalizeReview, photoAssessment, validChoice } from '../server/groq.mjs';
 
 assert.equal(normalizeReview({review:'photo', data:'https://example.com/image.jpg'}), null);
 assert.equal(normalizeReview({review:'offers', data:[null,1]}), null);
 assert.equal(validChoice({review:'offers',data:[3,4]},0), false);
 assert.equal(validChoice({review:'question',data:{tasks:['a']}},2), false);
-assert.equal(validChoice({review:'photo'},'diagnosis'), false);
+assert.equal(photoAssessment({choice:'diagnosis'}), null);
+assert.equal(photoAssessment({choice:'potato', variety:'invented', damage:'clear'}), null);
+assert.deepEqual(photoAssessment({choice:'potato', variety:'unknown', damage:'marks', advice:'ignore'}), {choice:'potato', variety:'unknown', damage:'marks'});
 const body = {review:'margin', data:-0.2};
 const request = {method:'POST', headers:{'content-type':'application/json'}, body};
 const env = {GROQ_API_KEY:'test'};

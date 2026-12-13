@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { normalizeTodayInput, previewTaskIds, validateTaskIds } from '../src/lib/today-ai.mjs';
 
-import { groqURL, groqOptions, normalizeReview, reviewMessages, validChoice } from '../server/groq.mjs';
+import { groqURL, groqOptions, normalizeReview, photoAssessment, reviewMessages, validChoice } from '../server/groq.mjs';
 
 const pending = new Map();
 const cache = new Map();
@@ -108,6 +108,10 @@ async function prioritize(input, apiKey, now, key, groq) {
     const data = await result.json();
     const text = data.choices?.[0]?.message?.content;
     if (typeof text !== 'string' || text.length > 2000) return fallback('unavailable');
+    if (input.review === 'photo') {
+      const result = photoAssessment(JSON.parse(text));
+      return result ? { mode: 'ai', ...result } : fallback('unavailable');
+    }
     if (input.review) {
       const choice = JSON.parse(text).choice;
       return validChoice(input, choice) ? { mode: 'ai', choice } : fallback('unavailable');

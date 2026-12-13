@@ -54,7 +54,7 @@ const pause = () => new Promise(resolve => setTimeout(resolve, 500));
     assert(await scanner.getByRole('button', { name: 'Check photo', exact: true }).isEnabled());
     console.log('PASS: signed Android app requests native camera permission, streams the emulator camera, captures JPEG into farmer scanner.');
     const photo = fs.readFileSync(path.join(__dirname, 'fixtures/leaf-field-potato.jpg')).toString('base64');
-    await scanner.getByLabel('Potato plant leaf', { exact: true }).check();
+    await scanner.locator('.camera-stage').waitFor();
     await page.evaluate(base64 => {
       const bytes = Uint8Array.from(atob(base64), c => c.charCodeAt(0));
       const transfer = new DataTransfer(); transfer.items.add(new File([bytes], 'leaf.jpg', { type: 'image/jpeg' }));

@@ -14,7 +14,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4176';
   try {
     const check = async () => {
       const scanner = page.locator('#scan');
-      await scanner.getByLabel('Potato plant leaf', { exact: true }).check();
+      await scanner.locator('.camera-stage').waitFor();
       await scanner.locator('input[type=file]').setInputFiles(path.join(__dirname, 'fixtures/leaf-field-potato.jpg'));
       await scanner.getByRole('button', { name: 'Check photo', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('#scan .leaf-result') ||

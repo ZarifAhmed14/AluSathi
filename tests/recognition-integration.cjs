@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
     });
     await page.goto((process.env.BASE_URL || 'http://127.0.0.1:4176') + '/farmer#photos', { waitUntil: 'domcontentloaded' });
     const scan = page.locator('#scan');
-    await scan.getByLabel('Potato plant leaf', { exact: true }).check();
+    await scan.locator('.camera-stage').waitFor();
     await scan.locator('input[type=file]').setInputFiles(path.join(__dirname, 'fixtures/leaf-field-potato.jpg'));
     await scan.getByRole('button', { name: 'Check photo', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('#scan .leaf-result') ||
@@ -34,7 +34,7 @@ const { chromium } = require('playwright');
     assert.doesNotMatch(await scan.locator('.leaf-result').innerText(), /Potato foliage identified/);
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: 'test-results/leaf-integrated-mobile.png', fullPage: true });
-    await scan.getByLabel('Potato', { exact: true }).check();
+    await scan.locator('.camera-stage').waitFor();
     await scan.locator('input[type=file]').setInputFiles(path.join(__dirname, 'fixtures/potato-diamant.jpg'));
     await scan.getByRole('button', { name: 'Check photo', exact: true }).click();
     await scan.getByText(/The photo was checked on this device/).waitFor({ timeout: 90000 });
