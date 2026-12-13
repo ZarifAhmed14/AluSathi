@@ -13,8 +13,13 @@
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
   ],
   "rewrites": [
+    { "source": "/api/public-listings/:id", "destination": "/api/public-listings" },
+    { "source": "/api/public-listings/:id/photos/:index", "destination": "/api/public-listings" },
     { "source": "/account", "destination": "/index.html" },
     { "source": "/signup", "destination": "/index.html" },
+    { "source": "/admin/agents", "destination": "/index.html" },
+    { "source": "/agent-mailbox", "destination": "/index.html" },
+    { "source": "/agent-theatre", "destination": "/index.html" },
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/auth", "destination": "/index.html" },
     { "source": "/farmer", "destination": "/index.html" },

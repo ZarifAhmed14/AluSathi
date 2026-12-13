@@ -12,7 +12,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       localStorage.setItem('alusathi-lang', 'en');
     });
     for (const [module, body] of Object.entries({
-      'potato-object-model': 'export async function detectPotato(){return {decision:"accepted"}}',
+      'potato-object-model': 'export async function prepareDetector(){} export async function detectPotato(){return {decision:"accepted"}}',
       'tuber-offline-model': 'export async function scanPotatoTuberOffline(){return {label:"healthy",defectScore:.1}}',
       'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return null}', ...models,
     })) await context.route(new RegExp('/src/lib/' + module + '\\.ts(?:\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body }));
@@ -38,7 +38,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
     }, { 'tuber-offline-model': 'export async function scanPotatoTuberOffline(){throw new Error("model_load_failed")}' });
     await check('leaf fallback keeps the first unconfirmed photo', async ({ scan, inspect }) => {
       await inspect(); await scan.getByRole('button', { name: 'Continue with leaf questions', exact: true }).waitFor();
-    }, { 'potato-object-model': 'export async function detectPotato(){return {decision:"uncertain"}}' });
+    }, { 'potato-object-model': 'export async function prepareDetector(){} export async function detectPotato(){return {decision:"uncertain"}}' });
     await check('dark photo gets capture guidance instead of a model verdict', async ({ page, scan, input, inspect }) => {
       const data = await page.evaluate(() => { const c = document.createElement('canvas'); c.width=c.height=256; return c.toDataURL('image/png').split(',')[1]; });
       await input.setInputFiles({ name: 'dark.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });

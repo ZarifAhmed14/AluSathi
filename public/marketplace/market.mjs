@@ -5,6 +5,7 @@ export const todayPlus = days => {
 };
 
 export function completeDemoListing(lot) {
+  if (lot.sample !== true) return lot;
   return {
     ...lot,
     condition: lot.condition || 'harvested',
@@ -61,32 +62,13 @@ const extraSampleLots = [
 
 export const catalogueListings = () => [...sampleLots, ...extraSampleLots].map((lot, i) => {
   const {images, readyIn, ...details} = lot;
-  return {id:`illustrative-lot-${i + 1}`,sample:true,...completeDemoListing(details),priceKg:details.askingPriceKg,
+  return {id:`illustrative-lot-${i + 1}`,sample:true,...completeDemoListing({...details, sample:true}),priceKg:details.askingPriceKg,
     readyDate:todayPlus(readyIn),createdAt:new Date().toISOString(),photo:photo(images[0]),photos:images.map(name=>({src:photo(name)}))};
 });
 
 // Refresh the three local showcase listings without changing their IDs or prices.
 export function refreshShowcaseLots(listings) {
-  const oldDemoCutoff = "2026-11-20T11:31:04.357Z";
-  listings = listings.map(lot => {
-    const name = String(lot.farmerName || lot.farmerNameBn || "").trim().toLowerCase();
-    const photos = [lot.photo, ...(Array.isArray(lot.photos) ? lot.photos.map(item => typeof item === "string" ? item : item?.src) : [])].filter(Boolean);
-    const oldDemo = !lot.sample && !lot.archivedAt && ["zarif ahmed", "জারিফ আহমেদ", "abdul majid", "আবদুল মজিদ"].includes(name)
-      && lot.district === "Rangpur" && lot.variety === "Diamant" && Number(lot.quantityKg) === 1000
-      && Number(lot.askingPriceKg ?? lot.priceKg) === 22 && (!lot.createdAt || Date.parse(lot.createdAt) < Date.parse(oldDemoCutoff))
-      && photos.length > 0 && photos.every(src => /^\/marketplace\/listing-photos\/potato-0[123]\.webp$/.test(src));
-    return oldDemo ? { ...lot, archivedAt: oldDemoCutoff } : lot;
-  });
-  const replacements = sampleLots.slice(0, 3);
-  let index = 0;
-  return listings.map(lot => {
-    if (index >= replacements.length || lot.sample || lot.archivedAt || lot.hiddenAt ||
-        !["farzana begum", "ফারজানা বেগম"].includes(String(lot.farmerName || lot.farmerNameBn || "").trim().toLowerCase()) ||
-        lot.district !== "Rangpur" || String(lot.upazila).trim().toLowerCase() !== "pirganj" ||
-        (lot.variety && lot.variety !== "Potatoes") || lot.potatoVariety) return lot;
-    const { variety, farmerName, farmerNameBn, district, upazila, images } = replacements[index++];
-    return { ...lot, variety, farmerName, farmerNameBn, district, upazila, photo: photo(images[0]), photos: images.map(name => ({ src: photo(name) })) };
-  });
+  return listings.map(completeDemoListing);
 }
 
 export const initialData = () => ({

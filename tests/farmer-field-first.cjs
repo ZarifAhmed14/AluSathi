@@ -5,13 +5,21 @@ const path = require('node:path');
 const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
 const weather = humid => ({
   current: { temperature_2m: 23, relative_humidity_2m: humid, precipitation: 0, weather_code: 3 },
-  daily: { time: ['2026-10-10', '2026-10-11', '2026-10-12'], temperature_2m_min: [18, 18, 18], temperature_2m_max: [25, 25, 25], precipitation_sum: [0, 0, 0], wind_gusts_10m_max: [8, 8, 8], weather_code: [3, 3, 3] },
+  daily: { time: ['2026-10-10', '2026-10-11', '2026-10-12'], temperature_2m_min: [18, 18, 18], temperature_2m_max: [25, 25, 25], precipitation_sum: [0, 0, humid > 90 ? 50 : 0], wind_gusts_10m_max: [8, 8, 8], weather_code: [3, 3, 3] },
   hourly: { time: ['2026-10-10', '2026-10-11', '2026-10-12'].flatMap(date => Array.from({ length: 24 }, (_, hour) => `${date}T${String(hour).padStart(2, '0')}:00`)), temperature_2m: Array(72).fill(18), relative_humidity_2m: Array(72).fill(humid) },
 });
 
 async function lowContrast(page) {
   return page.evaluate(() => {
-    const rgb = value => (value.match(/[\d.]+/g) || []).map(Number);
+    // Chromium returns color(srgb ...) for color-mix. Convert to 8-bit sRGB before measuring.
+    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently:true });
+    const rgb = value => {
+      ctx.clearRect(0,0,1,1);
+      ctx.fillStyle = value;
+      ctx.fillRect(0,0,1,1);
+      const [r,g,b,a] = ctx.getImageData(0,0,1,1).data;
+      return [r,g,b,a/255];
+    };
     const blend = (front, back) => front.slice(0, 3).map((v, i) => v * (front[3] ?? 1) + back[i] * (1 - (front[3] ?? 1)));
     const luminance = channels => channels.slice(0, 3).map(v => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
     const failures = [];
@@ -48,76 +56,72 @@ async function lowContrast(page) {
   try {
     for (const width of [375, 1280]) {
       const context = await browser.newContext({ viewport: { width, height: width === 375 ? 667 : 800 }, serviceWorkers: 'block', timezoneId: 'Asia/Dhaka' });
-      await context.addInitScript(() => { localStorage.setItem('alusathi-lang', 'bn'); sessionStorage.setItem('alusathi-demo', 'true'); sessionStorage.setItem('alusathi-role', 'farmer'); });
+      await context.addInitScript(() => { localStorage.setItem('alusathi-lang', 'bn'); if (!localStorage.getItem('alusathi-farmer-profile-v1')) localStorage.setItem('alusathi-farmer-profile-v1', JSON.stringify({name:'Test farmer'})); sessionStorage.setItem('alusathi-demo', 'true'); sessionStorage.setItem('alusathi-role', 'farmer'); });
       await context.route('https://api.open-meteo.com/**', route => route.fulfill({ json: weather(95) }));
       const page = await context.newPage();
       await page.clock.setFixedTime(new Date('2026-10-12T02:00:00Z'));
       await page.goto(`${base}/farmer`);
-      await page.locator('.weather-chip').getByText('২৩°').waitFor();
-      assert.equal(await page.locator('.farmer-stage').count(), 0, 'No default crop stage');
+      await page.locator('.weather-current').getByText('২৩°').waitFor();
+      assert.equal(await page.locator('.farmer-settings input[type=date]').inputValue(), '');
       assert.equal(await page.locator('.field-card-illustration').count(), 0, 'The field illustration is shown once, above the page content');
-      assert.equal(await page.locator('.field-risk-banner').count(), 0, 'No alert without a crop');
+      assert.match(await page.locator('.weather-readings').innerText(), /৯৫/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      const railLayout = await page.evaluate(() => {
-        const rail = document.querySelector('.today-utility-rail');
-        const actions = rail?.querySelector('.today-helpline');
-        const weatherChip = rail?.querySelector('.weather-chip');
-        return Boolean(rail && actions && weatherChip && (actions.compareDocumentPosition(weatherChip) & Node.DOCUMENT_POSITION_FOLLOWING));
-      });
-      assert.equal(railLayout, true, 'Compact weather sits below the help rail contact');
-      await page.locator('.today-photo-action button').focus();
+      assert.equal(await page.locator('.today-helpline').getAttribute('href'),'tel:16123');
+      await page.locator('.today-record-links a[href="/farmer#photos"]').focus();
       await page.keyboard.press('Tab');
       assert.ok(await page.locator('.today-helpline').evaluate(el => el.matches(':focus-visible') && getComputedStyle(el).outlineStyle !== 'none'), 'Keyboard focus follows the primary action and stays visible');
-      assert.doesNotMatch(await page.locator('.weather-chip').innerText(), /[0-9]/, 'Weather chip uses Bangla numerals');
+      assert.doesNotMatch(await page.locator('.weather-current').innerText(), /[0-9]/, 'Weather chip uses Bangla numerals');
       assert.deepEqual(await lowContrast(page), [], 'Farmer home low-contrast text');
       await page.screenshot({ path: `test-results/field-first-${width}.png` });
+      await page.locator('.today-age-editor summary').click();
       await page.locator('.planting-choices').first().getByRole('button', { name: '১–২ মাস', exact: true }).click();
-      assert.match(await page.locator('.farmer-stage').innerText(), /প্রায় ১–২ মাস/);
-      await page.locator('.field-risk-banner').waitFor();
-      await page.locator('.today-photo-action button').click();
-      await page.locator('.today-inline-photo #leaf-scan').waitFor();
-      assert.equal(await page.locator('.farmer-today').isVisible(), true, 'Photo flow opens inline without leaving Today');
-      const photosTop = await page.locator('#leaf-scan').evaluate(el => el.getBoundingClientRect().top);
+      assert.match(await page.locator('.today-crop-context').innerText(), /প্রায় ১–২ মাস/);
+      const rain = page.locator('.today-weather-card .today-weather-reason');
+      await rain.waitFor();
+      assert.equal(await page.locator('.today-task .today-weather-reason').first().innerText(), await rain.innerText());
+      await page.locator('.today-record-links a[href="/farmer#photos"]').click();
+      await page.locator('#scan .camera-stage').waitFor();
+      assert.equal(await page.locator('.farmer-today').isVisible(), false);
+      const photosTop = await page.locator('#scan').evaluate(el => el.getBoundingClientRect().top);
       const headerBottom = await page.locator('.farmer-header').evaluate(el => el.getBoundingClientRect().bottom);
       assert.ok(photosTop >= headerBottom, 'Photos section clears sticky header');
       assert.deepEqual(await lowContrast(page), [], 'Photo section low-contrast text');
       await page.locator(width === 375 ? '.farmer-bottom-tabs a[href="/farmer#diary"]' : '.farmer-tabs a[href="/farmer#diary"]').click();
       await page.locator('#diary').waitFor();
-      assert.ok(await page.locator('.empty-diary').evaluate(el => el.getBoundingClientRect().height <= 160));
+      assert.ok(await page.locator('.notebook-empty').evaluate(el => el.scrollHeight <= el.clientHeight && el.getBoundingClientRect().height < innerHeight / 2));
       assert.ok(await page.locator('#diary').evaluate(el => el.getBoundingClientRect().top) >= headerBottom);
       assert.deepEqual(await lowContrast(page), [], 'Diary low-contrast text');
       await page.screenshot({ path: `test-results/field-diary-${width}.png` });
       await page.locator(width === 375 ? '.farmer-bottom-tabs a[href="/farmer#photos"]' : '.farmer-tabs a[href="/farmer#photos"]').click();
       await page.locator('.leaf-check-details > summary').click();
-      await page.locator('#leaf-scan input[type=file]').setInputFiles(path.resolve('public/alusathi-field-hero.webp'));
-      await page.locator('#leaf-scan .main-button').click();
+      await page.locator('#leaf-scan input[type=file]').setInputFiles(path.resolve('public/life-cycle/growth-foliage.png'));
+      await page.locator('#leaf-scan').getByRole('button',{name:'ছবি যোগ করুন'}).click();
       await page.locator('.symptom-check fieldset').first().waitFor();
       assert.equal(await page.locator('.symptom-check fieldset').count(), 4);
       assert.deepEqual(await lowContrast(page), [], 'Photo questions low-contrast text');
       await page.screenshot({ path: `test-results/field-photos-${width}.png`, fullPage: true });
-      await page.goto(`${base}/farmer#tools`);
-      await page.locator('#tools').waitFor();
-      assert.doesNotMatch(await page.locator('#tools').innerText(), /[0-9]/, 'Calculators use Bangla numerals');
+      await page.goto(base+'/farmer#diary');
+      await page.getByRole('button',{name:'হিসাব করুন',exact:true}).click();
+      const calculator = page.locator('.notebook-calculator');
+      assert.equal(await calculator.locator('input[inputmode=decimal]').count(),2);
+      assert.doesNotMatch(await calculator.innerText(), /[0-9]/);
       assert.deepEqual(await lowContrast(page), [], 'Calculator low-contrast text');
-      await page.goto(`${base}/selling-preparation`);
-      await page.locator('.selling-estimate').waitFor();
-      assert.equal(await page.locator('[name=saleQuantity]').getAttribute('inputmode'), 'decimal');
-      assert.equal(await page.locator('[name=salePrice]').getAttribute('inputmode'), 'decimal');
-      assert.equal(await page.locator('[name=saleFreight]').getAttribute('inputmode'), 'decimal');
-      const inputTops = await page.locator('.selling-inputs input').evaluateAll(elements => elements.map(el => Math.round(el.getBoundingClientRect().top)));
-      if (width === 1280) assert.equal(new Set(inputTops).size, 1, 'Selling inputs align');
+      await page.keyboard.press('Escape');
+      await page.goto(base+'/selling-preparation');
+      await page.locator('.selling-shell').waitFor();
+      assert.equal(await page.locator('.selling-next a').getAttribute('href'),'/farmer#market');
       assert.deepEqual(await lowContrast(page), [], 'Selling page low-contrast text');
       await page.screenshot({ path: `test-results/field-selling-${width}.png`, fullPage: true });
       await context.close();
     }
     const context = await browser.newContext({ serviceWorkers: 'block' });
-    await context.addInitScript(() => { localStorage.setItem('alusathi-lang', 'bn'); sessionStorage.setItem('alusathi-demo', 'true'); sessionStorage.setItem('alusathi-role', 'farmer'); localStorage.setItem('alusathi-planting-age', '30to60'); localStorage.setItem('alusathi-planting-age-recorded', '2026-10-12'); });
+    await context.addInitScript(() => { localStorage.setItem('alusathi-lang', 'bn'); if (!localStorage.getItem('alusathi-farmer-profile-v1')) localStorage.setItem('alusathi-farmer-profile-v1', JSON.stringify({name:'Test farmer'})); sessionStorage.setItem('alusathi-demo', 'true'); sessionStorage.setItem('alusathi-role', 'farmer'); localStorage.setItem('alusathi-planting-age', '30to60'); localStorage.setItem('alusathi-planting-age-recorded', '2026-10-12'); });
     await context.route('https://api.open-meteo.com/**', route => route.fulfill({ json: weather(50) }));
-    const page = await context.newPage(); await page.goto(`${base}/farmer`);
-    await page.locator('.weather-chip').getByText('২৩°').waitFor();
-    assert.equal(await page.locator('.field-risk-banner').count(), 0, 'No alert under low weather risk');
-    assert.ok(await page.locator('.farmer-stage').isVisible());
+    const page = await context.newPage(); await page.clock.setFixedTime(new Date('2026-10-12T02:00:00Z')); await page.goto(`${base}/farmer`);
+    await page.locator('.weather-current').getByText('২৩°').waitFor();
+    assert.equal(await page.locator('.today-weather-reason').count(), 0, 'No alert under low weather risk');
+    assert.match(await page.locator('.today-crop-context').innerText(), /১–২ মাস/);
     await context.close();
-    console.log('Farmer field-first layout, conditional alerts, numerals, contrast and selling inputs passed.');
+    console.log('Farmer field-first layout, conditional alerts, numerals, contrast, calculator inputs and selling navigation passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

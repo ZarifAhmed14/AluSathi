@@ -2,7 +2,7 @@ import {useCallback, useEffect, useState} from 'react';
 import {Bell, CalendarPlus, Check, Trash2} from 'lucide-react';
 import {useAuth} from '@/contexts/AuthContext';
 import {useLanguage} from '@/contexts/LanguageContext';
-import {supabase} from '@/integrations/supabase/client';
+import {getSupabase} from '@/integrations/supabase/client';
 import type {Database} from '@/integrations/supabase/types';
 import {enablePush, disablePush} from '@/lib/push';
 import {calendarReminder, downloadFile} from '@/lib/farmer-tools';
@@ -15,7 +15,7 @@ export default function TreatmentReminders({ compact = false }: { compact?: bool
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false); const [enabled, setEnabled] = useState(false);
   const load = useCallback(async () => {
     if (!user) return;
-    const {data, error} = await supabase.from('treatment_reminders').select('*').eq('user_id',user.id).order('due_at').limit(100);
+    const {data, error} = await getSupabase().from('treatment_reminders').select('*').eq('user_id',user.id).order('due_at').limit(100);
     if (error) throw error;
     setRows(data || []);
   }, [user]);
@@ -23,7 +23,7 @@ export default function TreatmentReminders({ compact = false }: { compact?: bool
     let active = true; setRows([]); setMessage(''); setEnabled(false);
     if (!user) return;
     const refresh = async () => {
-      const {data, error} = await supabase.from('treatment_reminders').select('*').eq('user_id', user.id).order('due_at').limit(100);
+      const {data, error} = await getSupabase().from('treatment_reminders').select('*').eq('user_id', user.id).order('due_at').limit(100);
       if (!active) return;
       if (error) setMessage(bn ? 'খাতা লোড হয়নি। ইন্টারনেট দেখে আবার খুলুন।' : 'Could not open Khata. Check your internet and open it again.');
       else setRows(data || []);
@@ -32,7 +32,7 @@ export default function TreatmentReminders({ compact = false }: { compact?: bool
     navigator.serviceWorker?.getRegistration().then(async reg => {
       const sub = await reg?.pushManager.getSubscription();
       if (!sub) return;
-      const {data} = await supabase.from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',sub.endpoint).maybeSingle();
+      const {data} = await getSupabase().from('push_subscriptions').select('id').eq('user_id',user.id).eq('endpoint',sub.endpoint).maybeSingle();
       if (active) setEnabled(Boolean(data));
     }).catch(() => {});
     const timer = setInterval(refresh, 60000); window.addEventListener('online', refresh);
@@ -42,7 +42,7 @@ export default function TreatmentReminders({ compact = false }: { compact?: bool
     event.preventDefault(); if (!user || busy) return; setBusy(true); setMessage('');
     try {
       calendarReminder(title, due);
-      const {error} = await supabase.from('treatment_reminders').insert({user_id:user.id, title:title.trim(), due_at:new Date(due).toISOString()});
+      const {error} = await getSupabase().from('treatment_reminders').insert({user_id:user.id, title:title.trim(), due_at:new Date(due).toISOString()});
       if (error) throw error;
       await load(); setTitle(''); setDue(''); setMessage(bn ? 'মনে রাখার সময় সেভ হয়েছে।' : 'Reminder saved.');
     } catch {setMessage(bn ? 'সেভ হয়নি। কাজ, ভবিষ্যতের সময় ও ইন্টারনেট দেখুন।' : 'Could not save. Check the task, future time and connection.');}
@@ -50,7 +50,7 @@ export default function TreatmentReminders({ compact = false }: { compact?: bool
   }
   async function update(id: string, remove = false) {
     if (!user) return;
-    const query = remove ? supabase.from('treatment_reminders').delete() : supabase.from('treatment_reminders').update({completed:true});
+    const query = remove ? getSupabase().from('treatment_reminders').delete() : getSupabase().from('treatment_reminders').update({completed:true});
     const {error} = await query.eq('id',id).eq('user_id',user.id);
     if (error) setMessage(bn ? 'পরিবর্তন হয়নি। আবার চেষ্টা করুন।' : 'Change not saved. Try again.');
     else await load();

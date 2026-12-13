@@ -45,13 +45,17 @@ async function imageTensor(file: File) {
   } finally { bitmap.close(); }
 }
 
-export async function detectPotato(file: File): Promise<PotatoDetection> {
+export function prepareDetector(signal?: AbortSignal) {
   if (modelAssets["potato_object_clip.onnx"].sha256 !== anchors.visionSha256) {
     throw new Error("Object model does not match its text references");
   }
-  if (!sessionPromise) sessionPromise = loadModel("potato_object_clip.onnx")
+  if (!sessionPromise) sessionPromise = loadModel("potato_object_clip.onnx", signal)
     .catch(error => { sessionPromise = null; throw error; });
-  const [session, tensor] = await Promise.all([sessionPromise, imageTensor(file)]);
+  return sessionPromise;
+}
+
+export async function detectPotato(file: File): Promise<PotatoDetection> {
+  const [session, tensor] = await Promise.all([prepareDetector(), imageTensor(file)]);
   const output = await session.run({ [session.inputNames[0]]: tensor });
   const vector = Array.from(output[session.outputNames[0]].data, Number);
   const norm = Math.hypot(...vector);

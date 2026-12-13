@@ -26,7 +26,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
     await conditions.getByText('Cloudy now', { exact: true }).waitFor();
     await conditions.getByText('Heavy rain is forecast.', { exact: true }).waitFor();
     await page.locator('.today-task').first().getByText('Heavy rain is forecast.', { exact: true }).waitFor();
-    assert.match(await page.locator('.today-crop-context').innerText(), /Day 20/);
+    assert.match(await page.locator('.today-crop-context').innerText(), /Day 21/);
     assert.ok(forecastUrls.some(url => url.includes('latitude=25.81') && url.includes('longitude=89.64')), 'Weather uses Kurigram coordinates');
     assert.deepEqual(errors, []);
     await context.close();

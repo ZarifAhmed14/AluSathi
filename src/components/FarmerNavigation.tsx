@@ -84,6 +84,7 @@ export default function FarmerNavigation({ active = "today" }: { active?: string
         }}>
           <Link to="/farmer#profile">{bn ? "প্রোফাইল" : "Profile"}</Link>
           <Link to="/farmer#market">{bn ? "বাজারে দিন" : "List for sale"}</Link>
+          <Link to="/farmer#settings">{bn ? "জেলা ও চাষের সময়" : "District and planting time"}</Link>
           <Link to="/farmer#my-listings">{bn ? "আমার তালিকা" : "My listings"}</Link>
           <button type="button" data-device-store>{bn ? "সেভ ও ব্যাকআপ" : "Saving & backup"}</button>
           <button type="button" onClick={() => setLanguage(bn ? "en" : "bn")}>{bn ? "English" : "বাংলা"}</button>

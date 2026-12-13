@@ -42,9 +42,9 @@ try {
   assert.equal((await call({ ...input, tasks: [{ ...input.tasks[0], id: '<script>' }] })).statusCode, 400);
   assert.equal((await call('x'.repeat(33000))).statusCode, 413);
   process.env.OPENROUTER_API_KEY = 'unit-test-only';
-  let calls = 0;
+  let calls = 0, bytes = 0;
   globalThis.fetch = async (url, options) => {
-    calls++;
+    calls++; bytes += Buffer.byteLength(options.body);
     assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
     const body = JSON.parse(options.body);
     assert.equal(body.model, 'openrouter/free');
@@ -53,7 +53,13 @@ try {
     assert(!body.messages[1].content.includes('private-photo-or-phone'));
     return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ taskIds: ['photo:spread-prevention', 'field:rain-heavy'] }) } }] }) };
   };
-  const ai = await call({ ...input, model: 'paid/model', image: 'private-photo-or-phone' });
+  const [ai, duplicate] = await Promise.all([
+    call({ ...input, model: 'paid/model', image: 'private-photo-or-phone' }, {ip:'same'}),
+    call(input, {ip:'same'}),
+  ]);
+  assert.deepEqual(duplicate.body, ai.body);
+  assert.equal(calls, 1);
+  console.log('Provider body bytes for duplicate pair', bytes);
   assert.equal(ai.body.mode, 'ai');
   assert(!JSON.stringify(ai.body).includes('unit-test-only'));
   assert.equal((await call(input)).body.mode, 'ai');

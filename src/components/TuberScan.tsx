@@ -1,10 +1,11 @@
+import CloudReview from "./CloudReview";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import "@/farmer-photo.css";
 import { Camera, Loader2, ScanLine } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { varietyDecision, type VarietyMatch } from "@/lib/scan-policy";
-import { detectPotato, type PotatoDetection } from "@/lib/potato-object-model";
+import { prepareDetector, detectPotato, type PotatoDetection } from "@/lib/potato-object-model";
 import { scanPotatoTuberOffline, type TuberModelResult } from "@/lib/tuber-offline-model";
 import { scanPotatoVarietyOffline } from "@/lib/variety-offline-model";
 import { PHOTO_DEMO_ADVICE, PHOTO_DEMO_CASES } from "@/lib/photo-demo-cases";
@@ -96,6 +97,9 @@ export default function TuberScan({ onLeafPhoto }: {
   const [finalCondition, setFinalCondition] = useState<TuberModelResult["label"] | null>(null);
   const [checked, setChecked] = useState(false);
   const [status, setStatus] = useState<Status>("empty");
+  const download = useRef<AbortController>();
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => () => download.current?.abort(), []);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<PhotoCheckError | null>(null);
   const [varietyUnavailable, setVarietyUnavailable] = useState(false);
@@ -188,6 +192,19 @@ export default function TuberScan({ onLeafPhoto }: {
         setStatus("empty");
         return;
       }
+      const controller = new AbortController();
+      download.current = controller;
+      setPreparing(true);
+      try {
+        await prepareDetector(controller.signal);
+        if (controller.signal.aborted) return;
+      } catch {
+        if (controller.signal.aborted) return;
+        throw new PhotoCheckError("model_unavailable", "presence");
+      } finally {
+        setPreparing(false);
+        download.current = undefined;
+      }
       const presence = await modelCheck("presence", detectPotato(file));
       if (presence.decision === "rejected") {
         setReadings([]); setNeedsMore(false); setChecked(false); setVariety(null); setCandidate(null);
@@ -274,6 +291,10 @@ export default function TuberScan({ onLeafPhoto }: {
         {!demo && <button className="main-button" disabled={!file || busy || demoBusy || status === "needs-potato" || status === "needs-detail"} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
       </div>
       {demoBusy && <p className="result-stage photo-demo-calculating" role="status"><Loader2 size={20} className="animate-spin" />{bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…"}</p>}
+      {preview && !busy && (checked || leafResult || status === "needs-potato" || status === "unclear") &&
+        <CloudReview bn={bn} review="photo" data={preview} answers={bn
+          ? { potato: "সম্ভবত আলু", leaf: "সম্ভবত আলুর পাতা", other: "অন্য কিছু মনে হচ্ছে", unclear: "স্পষ্ট নয়" }
+          : { potato: "Likely potato tubers", leaf: "Likely potato foliage", other: "Likely another subject", unclear: "Unclear" }} />}
       {leafResult && <article className="result-stage leaf-result" aria-live="polite"><h3>{bn ? "পাতার ছবির ফল" : "Leaf photo result"}</h3>
         <p>{leafResult.label === "potato_plant" ? (bn ? "ছবিতে আলু গাছের পাতা শনাক্ত হয়েছে।" : "Potato foliage identified in this photo.") : leafResult.label === "other_plant" ? (bn ? "এই ছবিতে আলু গাছের পাতা শনাক্ত হয়নি।" : "Potato foliage was not identified in this photo.") : (bn ? "এই ছবি থেকে আলু গাছের পাতা নিশ্চিত করা যায়নি। একটি পাতার পরিষ্কার ছবি দিন।" : "This photo could not confirm potato foliage. Take a clearer close-up of one leaf.")}</p>
         {leafResult.label === "potato_plant" && onLeafPhoto && file && <button className="secondary-main" type="button" onClick={() => onLeafPhoto(file)}>{bn ? "পাতার লক্ষণ লিখুন" : "Record leaf symptoms"}</button>}
@@ -285,7 +306,11 @@ export default function TuberScan({ onLeafPhoto }: {
         {checked && !candidate && <p>{bn ? "জাতের ফল পাওয়া যায়নি। আলুর শনাক্তকরণ ও অবস্থার ফল আলাদা।" : "Variety is not available. Potato detection and condition are separate results."}</p>}
         {checked && readings.length < MAX_PHOTOS && <button className="secondary-main" type="button" onClick={() => { setNeedsMore(true); setFile(null); setPreview(""); setStatus("ready-more"); }}>{bn ? "আরেক দিকের ছবি দিন" : "Add another angle"}</button>}
 
-        <p>{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…") : text}</p>
+        {preparing ? <>
+          <p role="status">{bn ? "মডেল প্রস্তুত হচ্ছে। প্রথমবার প্রায় ৯০ এমবি লাগতে পারে।" : "Preparing scanner. First download is about 90 MB."}</p>
+          <progress aria-label={bn ? "প্রস্তুত হচ্ছে" : "Preparing scanner"} />
+          <button type="button" className="secondary-main" onClick={() => download.current?.abort()}>{bn ? "বাতিল" : "Cancel"}</button>
+        </> : <p>{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…") : text}</p>}
         {checked && varietyUnavailable && <p role="status">{bn ? "জাত পরীক্ষাটি চালানো যায়নি। আলুর বাইরের অবস্থার ফল দেখানো হয়েছে।" : "Variety check is unavailable. The surface result is still shown."}</p>}
         {checked && failure?.stage === "condition" && <p role="status">{failureText(failure, bn)}</p>}
         {checked && saveFailed && <p role="alert">{bn ? "ফল দেখানো হয়েছে, কিন্তু সেভ হয়নি। ফোনে কিছু জায়গা খালি করে আবার পরীক্ষা করুন।" : "The result is shown, but could not be saved. Free some device storage and check again."}</p>}

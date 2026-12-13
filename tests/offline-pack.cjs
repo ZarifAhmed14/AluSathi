@@ -5,13 +5,30 @@ const { chromium } = require('playwright');
   const browser = await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }));
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   try {
-    await page.goto(process.env.BASE_URL || 'http://127.0.0.1:4175/', { waitUntil: 'networkidle' });
-    await page.getByRole('button', { name: /অফলাইনে চালাতে ফাইল নামান|Download for offline use/ }).click();
-    await page.getByText(/আলুর ছবি পরীক্ষার ফাইল এই ফোনে রাখা হয়েছে|Potato scanner files are saved/).waitFor({ timeout: 120000 });
-    const count = await page.evaluate(async () => (await (await caches.open('ml-assets')).keys()).length);
-    assert.equal(count, 4);
-    await page.locator('.potato-scan details summary').click();
-    assert.match(await page.locator('.potato-scan details').innerText(), /not field validated|মাঠে যাচাই হয়নি/);
-    console.log('offline pack: 4 potato scanner assets cached OK');
+    await page.addInitScript(() => {
+      sessionStorage.setItem('alusathi-role','farmer');
+      sessionStorage.setItem('alusathi-demo','true');
+      localStorage.setItem('alusathi-lang','en');
+    });
+    await page.route('**/api/auth/**', route => route.fulfill({json:{user:null}}));
+    await page.goto(new URL('/farmer#photos', process.env.BASE_URL || 'http://127.0.0.1:4175').href);
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    for (const offline of [false, true]) {
+      if (offline) {
+        await page.context().setOffline(true);
+        await page.reload({ waitUntil:'domcontentloaded' });
+      }
+      const scanner = page.locator('#scan');
+      await scanner.locator('input[type=file]').setInputFiles(require('node:path').join(__dirname,'fixtures/potato-diamant.jpg'));
+      await scanner.getByRole('button',{name:'Check photo',exact:true}).click();
+      const result = scanner.locator('.tuber-result');
+      await result.getByText('Potato detected',{exact:true}).waitFor({timeout:180000});
+      assert.match(await result.innerText(), /does not confirm a disease/i);
+      const paths = await page.evaluate(async () => (await (await caches.open('ml-assets-v2')).keys()).map(r=>new URL(r.url).pathname));
+      for (const name of ['potato_object_clip','potato_presence','potato_variety','alusathi_tuber_binary']) {
+        assert(paths.includes('/models/'+name+'.onnx'), name);
+      }
+    }
+    console.log('PASS: verified four cached models and actual offline screening after reload');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

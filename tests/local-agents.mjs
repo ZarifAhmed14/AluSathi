@@ -1,11 +1,12 @@
+import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { createPublicListings } from '../api/public-listings.mjs';
-import { createLocalAgents } from '../api/local-agents.mjs';
+import { createPublicListings } from '../server/public-listings.mjs';
+import { createLocalAgents } from '../server/local-agents.mjs';
 
 const folder = mkdtempSync(join(tmpdir(), 'alusathi-agent-'));
 const file = join(folder, 'store.sqlite');
@@ -22,10 +23,17 @@ const publish = cookie => fetch(`${base}/api/public-listings/${id}`, { method: '
 const action = body => fetch(`${base}/api/local-agents`, { method: 'POST', headers, body: JSON.stringify(body) });
 async function settled() { for (let i = 0; i < 100; i++) { await agents.tick(); if (!agents.snapshot().runs.some(run => ['queued','running'].includes(run.status))) return; await new Promise(resolve => setTimeout(resolve, 10)); } throw new Error('Worker did not settle'); }
 try {
+  await agents.close();
   let response = await publish(); assert.equal(response.status, 200);
+  agents = createLocalAgents(file, { pollMs:60000, request:async () => { network++; throw new Error('Unexpected network'); } });
   const cookie = response.headers.get('set-cookie').split(';')[0];
   await settled();
   let snapshot = agents.snapshot();
+  const audit = new DatabaseSync(file);
+  try {
+    assert.deepEqual(JSON.parse(audit.prepare('SELECT terms FROM local_agent_runs WHERE lot_id=?').get(id).terms),
+      {minimumNetPrice:20, paymentDays:0});
+  } finally { audit.close(); }
   assert.equal(snapshot.runs.length, 1); assert.equal(snapshot.runs[0].status, 'blocked'); assert.match(snapshot.runs[0].reason, /AI key missing/); assert.equal(network, 0);
   const liveId = snapshot.runs[0].id;
   assert.equal((await publish(cookie)).status, 200); await settled();

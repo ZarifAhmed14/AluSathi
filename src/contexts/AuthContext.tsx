@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
-import { accountRequest, getAccessToken, setAccessToken } from '@/integrations/supabase/client';
+import { cloudConfigured, accountRequest, getAccessToken, setAccessToken } from '@/integrations/supabase/client';
 import { disablePush } from '@/lib/push';
 import { bindAccount, syncRecords, recordOwnerId } from '@/mobile/runtime';
 import { nativeAuth, nativeRecovery, finishNativeRecovery } from '@/mobile/native-auth';
@@ -12,7 +12,7 @@ interface AuthContextType {
   signOut: () => Promise<void>; finishRecovery: () => void;
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
-const configured = import.meta.env.VITE_ENABLE_ACCOUNTS === 'true';
+const configured = cloudConfigured && import.meta.env.VITE_ENABLE_ACCOUNTS === 'true';
 export function AuthProvider({ children }: {children: ReactNode}) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);

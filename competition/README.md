@@ -1,12 +1,16 @@
 # AluSathi Competition Package
 
+## FarmMarket workflow
+
+Run `npm ci` with Node 24 and `npm run dev` for local guest use. Planting day is day 1. The first whole-potato check downloads a large detector (about 89 MB) plus runtime and supporting models. Allow the first check to finish online.
+
+Vite development uses local SQLite for shared lots and agent jobs. A browser save alone does not publish a lot to other devices. Static hosting needs a durable listing backend and authenticated agent services. Account sync requires Supabase configuration and migrations. Search, AI and outbound messaging require separate provider setup. No sale is automatic.
+
 ## One-line pitch
 
-AluSathi helps Bangladesh potato farmers record leaf symptoms, check relevant weather and share a photo report with an agricultural expert before treatment.
+AluSathi helps potato farmers track the growing season and reach buyers. Buyers can compare lots and estimate delivered cost and profit. Farmers decide whether to accept an offer.
 
-## Why it matters
-
-Leaf-disease AI often performs well on clean online images and poorly in real fields. After weak regional validation, AluSathi stopped running the leaf classifier in the farmer flow. Farmers can still record observations and share them with an expert. The separate tuber variety/condition scanner remains experimental.
+Browser screening can suggest Asterix, Diamant or Lal Pakri, or leave variety unknown. Plant recognition is separate from disease screening. Unvalidated disease results are withheld.
 
 ## Evidence status
 

@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import handler from '../api/today-ai.mjs';
+import { normalizeReview, validChoice } from '../server/groq.mjs';
+
+assert.equal(normalizeReview({review:'photo', data:'https://example.com/image.jpg'}), null);
+assert.equal(normalizeReview({review:'offers', data:[null,1]}), null);
+assert.equal(validChoice({review:'offers',data:[3,4]},0), false);
+assert.equal(validChoice({review:'question',data:{tasks:['a']}},2), false);
+assert.equal(validChoice({review:'photo'},'diagnosis'), false);
+const body = {review:'margin', data:-0.2};
+const request = {method:'POST', headers:{'content-type':'application/json'}, body};
+const env = {GROQ_API_KEY:'test'};
+let result;
+const response = {setHeader(){}, end(value){result = JSON.parse(value);}};
+const original = globalThis.fetch;
+let calls = 0;
+try {
+  globalThis.fetch = async url => {
+    calls++;
+    assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
+    return Response.json({choices:[{message:{content:'{"choice":"loss"}'}}]});
+  };
+  await handler(request,response,env);
+  assert.equal(calls,0);
+  assert.equal(result.mode,'offline');
+  env.GROQ_FREE_CONFIRMED = 'true';
+  await handler(request,response,env);
+  assert.equal(result.choice,'loss');
+  await handler({...request,body:{...body,data:1}},response,env);
+  assert.equal(result.mode,'offline');
+  assert.equal(calls,2);
+} finally { globalThis.fetch = original; }
+console.log('Groq opt-in, input checks and response validation passed');

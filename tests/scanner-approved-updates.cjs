@@ -16,7 +16,7 @@ const fixture = path.resolve('tests/fixtures/potato-diamant.jpg');
         localStorage.setItem('alusathi-lang', lang);
       }, lang);
       // Controlled outputs isolate UI decisions; real ONNX replay follows below.
-      await context.route('**/src/lib/potato-object-model.ts*', route => route.fulfill({contentType: 'text/javascript', body: `export async function detectPotato(){return {decision:'accepted'};}`}));
+      await context.route('**/src/lib/potato-object-model.ts*', route => route.fulfill({contentType: 'text/javascript', body: `export async function prepareDetector(){} export async function detectPotato(){return {decision:'accepted'};}`}));
       await context.route('**/src/lib/tuber-offline-model.ts*', route => route.fulfill({contentType: 'text/javascript', body: `export async function scanPotatoTuberOffline(){return {label:'healthy',defectScore:.1};}`}));
       const unavailable = width === 390 && lang === 'en';
       await context.route('**/src/lib/variety-offline-model.ts*', route => route.fulfill({contentType: 'text/javascript', body: `export async function scanPotatoVarietyOffline(){return ${unavailable ? 'null' : "{label:'diamant',score:.55}"};}`}));

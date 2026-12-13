@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Bell, MessagesSquare } from "lucide-react";
-import { supabase, getAccessToken } from "@/integrations/supabase/client";
+import { getSupabase, getAccessToken } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { localToday } from "@/lib/local-date";
 import { seasonDay } from "@/lib/crop-advice";
@@ -112,7 +112,7 @@ export default function FarmerUpdates(props: Props) {
       pending = true;
       try {
         if (profile && loaded) {
-          const head = await supabase
+          const head = await getSupabase()
             .rpc("agent03_farmer_messages", { p_limit: 1 })
             .select("seq")
             .abortSignal(AbortSignal.timeout(12000));
@@ -123,7 +123,7 @@ export default function FarmerUpdates(props: Props) {
             return;
           }
         }
-        const query = supabase.rpc("agent03_farmer_messages", {
+        const query = getSupabase().rpc("agent03_farmer_messages", {
           p_limit: profile ? pageSize : 1,
         });
         const result = await (
@@ -179,7 +179,7 @@ export default function FarmerUpdates(props: Props) {
     setLoading(true);
     try {
       const cursor = rows[rows.length - 1].seq;
-      const { data, error } = await supabase.rpc("agent03_farmer_messages", {
+      const { data, error } = await getSupabase().rpc("agent03_farmer_messages", {
         p_before: cursor,
         p_limit: pageSize,
       });

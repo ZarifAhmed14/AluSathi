@@ -61,7 +61,7 @@ function contrast(a, b) {
       await card.locator(`[data-slide="${slide}"]`).click();
       await image.scrollIntoViewIfNeeded(); await image.evaluate(el => el.decode());
       const source = await image.evaluate(el => ({ src: el.src, current: el.currentSrc }));
-      assert(width === 1440 ? source.current === source.src : /-(320|640|960)\.webp$/.test(source.current), JSON.stringify(source));
+      assert(/-(320|640|960)\.webp$/.test(source.current), JSON.stringify(source));
       await card.locator('[data-action="view-lot"]').click();
       const detail = page.locator('.catalogue-detail-dialog .lot-photo');
       await detail.evaluate(el => el.decode());

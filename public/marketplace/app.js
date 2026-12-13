@@ -3,7 +3,7 @@ import { ready } from "/mobile-runtime.js";
 import { mountRetailPrices } from "./retail-prices.mjs";
 import { projectFooter } from "../project-footer.mjs";
 import { parsePotatoRequest, startPotatoVoice } from "./buyer-search.mjs";
-import { initialData, catalogueListings, estimateOffer, availableKg, storageBreakEven, todayPlus , refreshShowcaseLots, completeDemoListing } from "./market.mjs";
+import { initialData, catalogueListings, estimateOffer, availableKg, storageBreakEven, todayPlus } from "./market.mjs";
 import { offerSummary, offerTerms, passportDocument, passportText } from "./lot-tools.mjs";
 import { potatoDetailsForm, readPotatoDraft, potatoDraftKey } from "./potato-details.mjs";
 import { mountTransport, disposeTransport } from "./transport.mjs";
@@ -89,13 +89,8 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(storeKey));
     if (saved && ["listings", "offers", "deals", "quotes"].every(key => Array.isArray(saved[key]))) {
-      const completed = refreshShowcaseLots(saved.listings).map(completeDemoListing);
-      if (JSON.stringify(completed) !== JSON.stringify(saved.listings)) {
-        saved.listings = completed;
-        try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch { /* Keep completed details usable if storage is full. */ }
-      }
       const examples = initialData();
-      saved.listings = [...saved.listings.filter(lot => !lot.sample), ...examples.listings];
+      saved.listings = [...saved.listings.filter(lot => lot.sample !== true), ...examples.listings];
       saved.offers = [...saved.offers.filter(offer => !offer.sample), ...examples.offers];
       saved.deals = saved.deals.filter(deal => !deal.sample);
       saved.quotes = saved.quotes.filter(quote => !quote.sample);
@@ -396,7 +391,7 @@ function renderBuyerHome() {
   const filtered = lots.filter(lot => (!buyerCatalogueDistrict || lot.district === buyerCatalogueDistrict)
     && (!buyerCatalogueVariety || lot.variety === buyerCatalogueVariety)
     && (!buyerCatalogueQuantity || availableKg(lot, data.deals) >= buyerCatalogueQuantity)
-    && (!buyerCatalogueMaxPrice || publicKgPrice(lot) <= buyerCatalogueMaxPrice));
+    && (!buyerCatalogueMaxPrice || (publicKgPrice(lot) ?? Infinity) <= buyerCatalogueMaxPrice));
   const searchLots = buyerSearch ? getBuyerPicks(filtered, buyerSearch) : [];
   const selected = lots.filter(lot => catalogueSelection.includes(lot.id));
   const cards = items => items.map(lot => {
@@ -507,7 +502,7 @@ function openCatalogueComparison() {
     }
     const calculations = lots.map(lot => calculateBudget({ ...values,
       ...(expenseMode === 'estimate' ? { ...Object.fromEntries(expenseFields.map(([key]) => [key, ''])), ...routeExpenses(lot.district) } : {}),
-      expenseMode, price: String(publicKgPrice(lot)) }, availableKg(lot, data.deals)));
+      expenseMode, price: String(publicKgPrice(lot) ?? "") }, availableKg(lot, data.deals)));
     if (calculations.some(result => (expenseMode === 'manual' && result.missing.length) || !(result.budget > 0) || !(result.quantity > 0) || result.quantity > 1000000)) {
       showFormAlert(t("ফর্মটি পূরণ করুন। খরচের ঘরগুলোতে সঠিক টাকা লিখুন। যে খরচ নেই, ০ লিখুন।", "Please complete the form. Enter valid costs, or 0 for costs that do not apply."), calculations[0].missing.map(key => budgetForm.elements[key]));
       return;
@@ -533,6 +528,7 @@ function openCatalogueComparison() {
 
 function priceText(lot) {
   const asking = publicKgPrice(lot);
+  if (asking === null) return t("দর দেওয়া নেই", "Price not provided");
   return `${rateFormatter.format(asking)} ${t("টাকা/কেজি", "taka/kg")}`;
 }
 
@@ -541,7 +537,7 @@ function publicKgPrice(lot) {
     if ((typeof value === "number" || typeof value === "string") && Number.isFinite(Number(value)) && Number(value) > 0) return Number(value);
   }
   // Demo listings without an asking price use 28 taka per kg.
-  return 28;
+  return lot.sample === true ? 28 : null;
 }
 function cataloguePriceText(lot) {
   return priceText(lot);
@@ -562,7 +558,7 @@ function filterBuyerLots(lots, brief) {
     if (brief.budget && (!Number.isFinite(price) || price * brief.quantity > brief.budget)) return false;
     return true;
   });
-  return matched.sort((a, b) => publicKgPrice(a) - publicKgPrice(b) || a.readyDate.localeCompare(b.readyDate) || a.id.localeCompare(b.id));
+  return matched.sort((a, b) => (publicKgPrice(a) ?? Infinity) - (publicKgPrice(b) ?? Infinity) || a.readyDate.localeCompare(b.readyDate) || a.id.localeCompare(b.id));
 }
 
 function parseBuyerQuery(query) {
@@ -942,7 +938,7 @@ function catalogueImageSources(src) {
   if (!/^\/marketplace\/demo-lots\/(?:potato-01|potato-0[2-5]-v2|potato-gallery-0[1-5])\.webp$/.test(src)) return "";
   const width = src.includes("gallery") ? 960 : src.endsWith("potato-01.webp") ? 720 : 1254;
   const candidates = [320, 640].map(size => `${src.replace(".webp", `-${size}.webp`)} ${size}w`).concat(width > 960 ? `${src.replace(".webp", "-960.webp")} 960w` : `${src} ${width}w`);
-  return `<source media="(max-width: 760px)" srcset="${h(candidates.join(", "))}" sizes="calc(100vw - 64px)">`;
+  return `<source srcset="${h(candidates.join(", "))}" sizes="(max-width: 760px) calc(100vw - 64px), (max-width: 1100px) 50vw, 440px">`;
 }
 function publicLotImage(src, thumbnail = false) {
   const image = src ? `<img class="lot-photo" src="${h(src)}" alt="${t("আলুর ছবি", "Potato photo")}" loading="lazy">` : "";

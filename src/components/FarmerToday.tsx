@@ -180,6 +180,7 @@ export default function FarmerToday({ weather, loading, district, districts, pla
           <span role="status">{completedCount > 0 ? (bn ? "খাতায় রাখা হয়েছে" : "Saved in Khata") : ""}</span>
           {completedCount > 0 && <Link to="/farmer#diary">{bn ? "খাতায় দেখুন" : "View in Khata"}</Link>}
           {!photo && <Link to="/farmer#photos">{bn ? "ছবি দিন" : "Add a photo"}</Link>}
+          <a className="today-helpline" href="tel:16123">{bn ? "কৃষি পরামর্শ • ১৬১২৩ (চার্জ প্রযোজ্য)" : "Agricultural advice • 16123 (charges apply)"}</a>
         </div>
       </div>
     </div>

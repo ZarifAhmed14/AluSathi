@@ -5,15 +5,16 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import retailPotatoPrices from "./api/retail-potato-prices.mjs";
 import todayAi from "./api/today-ai.mjs";
-import { createPublicListings } from "./api/public-listings.mjs";
+import { createPublicListings } from "./server/public-listings.mjs";
 import { VitePWA } from "vite-plugin-pwa";
 import { createAuthHandler } from "./api/auth/[action].mjs";
 import { createAdminHandler } from "./api/admin.mjs";
-import { createLocalAgents } from "./api/local-agents.mjs";
+import { createLocalAgents } from "./server/local-agents.mjs";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  const serverEnv = loadEnv(mode, process.cwd(), "OPENROUTER_");
+  const serverEnv = loadEnv(mode, process.cwd(), ["OPENROUTER_", "GROQ_"]);
+  const groqKey = serverEnv.GROQ_FREE_CONFIRMED === "true" ? serverEnv.GROQ_API_KEY : "";
   const publicEnv = loadEnv(mode, process.cwd(), "VITE_");
   const searchEnv = loadEnv(mode, process.cwd(), "BRAVE_");
   let agents: ReturnType<typeof createLocalAgents> | undefined;
@@ -75,15 +76,15 @@ export default defineConfig(({ mode }) => {
     { name: "shared-local-listings", configureServer(server) {
       const file = process.env.ALUSATHI_LISTINGS_DB || ".local-data/public-listings.sqlite";
       const handler = createPublicListings(file, { onPublish: (lot, preferences) => agents?.enqueue(lot, preferences) });
-      agents = createLocalAgents(file, { aiKey: serverEnv.OPENROUTER_API_KEY || "", searchKey: searchEnv.BRAVE_SEARCH_API_KEY || "" });
+      agents = createLocalAgents(file, { groqKey, aiKey: serverEnv.OPENROUTER_API_KEY || "", searchKey: searchEnv.BRAVE_SEARCH_API_KEY || "" });
       server.httpServer?.once("close", () => { handler.close(); void agents?.close(); });
       server.middlewares.use("/api/local-agents", (request, response) => void agents!.handle(request, response).catch(() => { response.statusCode = 503; response.end(JSON.stringify({ error: "unavailable" })); }));
       server.middlewares.use((request, response, next) => request.url?.split("?")[0].startsWith("/api/public-listings") ? void handler(request,response).catch(() => { response.statusCode=503; response.end(JSON.stringify({error:"unavailable"})); }) : next());
     } },
     {
       name: "today-ai",
-      configureServer(server) { server.middlewares.use("/api/today-ai", (request, response) => todayAi(request, response, serverEnv.OPENROUTER_API_KEY || "")); },
-      configurePreviewServer(server) { server.middlewares.use("/api/today-ai", (request, response) => todayAi(request, response, serverEnv.OPENROUTER_API_KEY || "")); },
+      configureServer(server) { server.middlewares.use("/api/today-ai", (request, response) => todayAi(request, response, serverEnv)); },
+      configurePreviewServer(server) { server.middlewares.use("/api/today-ai", (request, response) => todayAi(request, response, serverEnv)); },
     },
     {
       name: "retail-potato-prices",

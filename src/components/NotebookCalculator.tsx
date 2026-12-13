@@ -1,3 +1,4 @@
+import CloudReview from "./CloudReview";
 import { useState } from "react";
 import { Calculator } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -42,6 +43,12 @@ export default function NotebookCalculator({ bn, ledgerKey, spent, hasExpenses }
       </form> : <>
         <div className={`notebook-calc-result ${result.profit < 0 ? "is-loss" : ""}`} role="status"><p>{result.profit > 0 ? t("এই দামে আনুমানিক লাভ", "Estimated profit at this price") : result.profit < 0 ? t("এই দামে আনুমানিক লোকসান", "Estimated loss at this price") : t("খরচ উঠে আসবে", "No profit or loss")}</p><strong>{money(Math.abs(result.profit))}</strong></div>
         <dl className="notebook-calc-breakdown"><div><dt>{number(result.kg)} {t("কেজি ×", "kg ×")} {money(result.price)}</dt><dd>{money(result.sales)}</dd></div><div><dt>{t("খাতার খরচ বাদ", "Less recorded costs")}</dt><dd>{money(result.cost)}</dd></div></dl>
+        <CloudReview bn={bn} review="margin" data={result.profit / Math.max(1, result.sales)} answers={{
+          loss: t("খরচ উঠছে না। ন্যূনতম দামের সঙ্গে তুলনা করুন।", "Below break-even. Compare with the minimum price."),
+          gain: t("লাভ আছে। পরিবহন খরচ ধরা হয়েছে কি না দেখুন।", "Above break-even. Check whether transport is included."),
+          even: t("অতিরিক্ত খরচ হলে লোকসান হবে।", "Any extra cost would produce a loss."),
+        }} />
+        <p>{t("খরচ তুলতে প্রতি কেজির ন্যূনতম দাম", "Break-even price per kg")} {money(Math.ceil(Math.round(result.cost * 100) / result.kg) / 100)} · {t("কেজিতে ১ টাকা দাম বাড়লে আয় বাড়বে", "Extra revenue for a ৳1/kg increase")} {money(result.kg)}</p>
         <p>{t("শুধু খাতায় লেখা খরচ ধরে হিসাব—বিক্রি বা টাকা পাওয়ার রেকর্ড নয়।", "Uses only costs recorded in Khata. This is not a sale or payment record.")}</p>
         {saved ? <p className="notebook-calc-saved" role="status">{t("হিসাব খাতায় রাখা হয়েছে।", "Calculation saved to Khata.")}</p> : <div className="notebook-calc-save"><strong>{t("খাতায় রাখবেন?", "Save to Khata?")}</strong><button className="notebook-calc-primary" type="button" onClick={save}>{t("হ্যাঁ, রাখুন", "Yes, save")}</button><button type="button" onClick={() => setOpen(false)}>{t("না", "No")}</button></div>}
         <button type="button" onClick={() => { setResult(null); setError(""); }}>{t("আবার হিসাব করুন", "Calculate again")}</button>

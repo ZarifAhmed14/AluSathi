@@ -1,5 +1,11 @@
 # AluSathi — আলুসাথী
 
+## FarmMarket workflow
+
+Run `npm ci` with Node 24 and `npm run dev` for local guest use. Planting day is day 1. The first whole-potato check downloads a large detector (about 89 MB) plus runtime and supporting models. Allow the first check to finish online.
+
+Vite development uses local SQLite for shared lots and agent jobs. A browser save alone does not publish a lot to other devices. Static hosting needs a durable listing backend and authenticated agent services. Account sync requires Supabase configuration and migrations. Search, AI and outbound messaging require separate provider setup. No sale is automatic.
+
 **From planting seed potatoes to finding buyers for the harvest.**
 
 AluSathi is a Bangla-first platform supporting potato farmers in Bangladesh throughout their 90-day growing journey. It brings crop photo checks, daily tasks, seasonal planning, farm records, and buyer connections into one place, with Bangla and English interfaces.
@@ -41,7 +47,7 @@ AluSathi connects farmers and buyers. They agree directly on price, payment, tra
 | Installation and caching | Vite PWA plugin and service worker |
 | Hosting | Vercel |
 
-The browser photo pipeline includes potato-presence screening, visible-defect screening, and a limited Diamant/Asterix variety comparison. Image screening is advisory: a photo result does not establish a confirmed disease diagnosis or a safe chemical dose. Model training and evaluation details are in [ml/README.md](ml/README.md) and [PHASE1_EVALUATION.md](PHASE1_EVALUATION.md).
+The browser photo pipeline includes potato-presence screening, visible-defect screening, and a limited Asterix, Diamant and Lal Pakri comparison that can return no match. Image screening is advisory: a photo result does not establish a confirmed disease diagnosis or a safe chemical dose. Model training and evaluation details are in [ml/README.md](ml/README.md) and [PHASE1_EVALUATION.md](PHASE1_EVALUATION.md).
 
 ## Run locally
 

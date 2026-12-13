@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { unlinkSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createPublicListings } from '../api/public-listings.mjs';
+import { createPublicListings } from '../server/public-listings.mjs';
 
 const file = resolve('.local-data', `storage-test-${randomUUID()}.sqlite`);
 const id = randomUUID();

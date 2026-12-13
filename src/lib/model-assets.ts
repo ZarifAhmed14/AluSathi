@@ -11,11 +11,11 @@ export function configureModelRuntime() {
   };
 }
 
-export async function loadModel(name: string) {
+export async function loadModel(name: string, signal?: AbortSignal) {
   const asset = modelAssets[name];
   if (!asset) throw new Error("Model is not included in this build");
   configureModelRuntime();
-  const response = await fetch(asset.url);
+  const response = await fetch(asset.url, { signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(240000)]) : AbortSignal.timeout(120000) });
   if (!response.ok) throw new Error("Model could not be loaded");
   const buffer = await response.arrayBuffer();
   const digest = await crypto.subtle.digest("SHA-256", buffer);

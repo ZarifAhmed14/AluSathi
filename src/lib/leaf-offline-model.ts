@@ -1,3 +1,4 @@
+import { loadModel } from "./model-assets";
 import * as ort from "onnxruntime-web/wasm";
 import { potatoImageTensor } from "@/lib/potato-image";
 import { SCAN_MODEL_VERSIONS } from "@/lib/photo-check";
@@ -12,9 +13,7 @@ function getSession() {
       const metadata = await response.json();
       if (metadata.model !== "potato_leaf.onnx" || JSON.stringify(metadata.classes) !== '["other_plant","potato_plant"]' ||
           !Number.isFinite(metadata.threshold) || metadata.threshold < .5 || metadata.threshold >= 1) throw new Error("Invalid leaf metadata");
-      ort.env.wasm.numThreads = 1;
-      ort.env.wasm.wasmPaths = "/";
-      const session = await ort.InferenceSession.create(`/models/potato_leaf.onnx?v=${SCAN_MODEL_VERSIONS.leaf}`, { executionProviders: ["wasm"] });
+      const session = await loadModel("potato_leaf.onnx");
       return { session, threshold: metadata.threshold as number };
     })().catch(error => { sessionPromise = null; throw error; });
   }

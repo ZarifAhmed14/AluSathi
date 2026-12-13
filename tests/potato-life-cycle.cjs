@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 
-const baseUrl = process.env.BASE_URL || 'http://127.0.0.1:4175/life-cycle';
+const baseUrl = new URL('/life-cycle', process.env.BASE_URL || 'http://127.0.0.1:4175').href;
 
 (async () => {
   const browser = await chromium.launch({ headless: true });

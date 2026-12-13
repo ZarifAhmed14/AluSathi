@@ -5,10 +5,18 @@ import { nativeAuth, nativeAccountRequest } from '@/mobile/native-auth';
 let accessToken: string | null = null;
 export function setAccessToken(token: string | null) { accessToken = token; }
 export function getAccessToken() { return accessToken; }
-export const supabase = createClient<Database>(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, {
+const url = import.meta.env.VITE_SUPABASE_URL?.trim();
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
+export const cloudConfigured = Boolean(key && url && /^https?:\/\//i.test(url) && URL.canParse(url));
+const client = cloudConfigured ? createClient<Database>(url, key, {
   accessToken: async () => accessToken,
-});
+}) : null;
+export function getSupabase() {
+  if (!client) throw new Error('accounts_unavailable');
+  return client;
+}
 export async function accountRequest(action: string, body: Record<string, unknown> = {}) {
+  if (!cloudConfigured) throw new Error('accounts_unavailable');
   if (nativeAuth) return nativeAccountRequest(action, body);
   const response = await fetch(`/api/auth/${action}`, {
     method: 'POST', credentials: 'same-origin',

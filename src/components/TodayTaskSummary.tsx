@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import FarmQuestions from "./FarmQuestions";
 import { Loader2, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { previewTaskIds, validateTaskIds } from "@/lib/today-ai.mjs";
 
-type Input = {
+export type Input = {
   language: "bn" | "en"; date: string; cropDay: number | null; weather: string; photo: string;
   tasks: { id: string; source: "field" | "photo"; title: string; why: string }[];
 };
@@ -67,5 +68,6 @@ export default function TodayTaskSummary({ input, onTask }: { input: Input; onTa
       return task && <li key={id}><span>{(index + 1).toLocaleString(bn ? "bn-BD" : "en-GB")} · {task.source === "photo" ? (bn ? "ছবির কাজ" : "From your photo") : (bn ? "জমির কাজ" : "Field work")}</span><button type="button" onClick={() => onTask(id)}>{task.title}</button><details><summary>{bn ? "কেন এই কাজ?" : "Why this task?"}</summary><p>{task.why}</p></details></li>;
     })}</ol>}
     <p className="today-summary-privacy">{bn ? "শুধু চাষের বয়স, আবহাওয়া ও ছবির ফল ব্যবহার হয়। ছবি বা ব্যক্তিগত তথ্য পাঠানো হয় না।" : "Uses crop age, weather and the photo result. Photos and personal details are not sent."}</p>
+    <FarmQuestions key={cacheKey + input.date} input={input} owner={recordOwnerId} onTask={onTask} />
   </section>;
 }
