@@ -13,16 +13,22 @@ const { chromium } = require('playwright');
     await page.route('**/api/auth/**', route => route.fulfill({json:{user:null}}));
     await page.goto(new URL('/farmer#photos', process.env.BASE_URL || 'http://127.0.0.1:4175').href);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    for (const offline of [false, true]) {
-      if (offline) {
-        await page.context().setOffline(true);
-        await page.reload({ waitUntil:'domcontentloaded' });
-      }
+    const prepare = page.getByRole('button',{name:'Prepare offline scanner'});
+    await prepare.click();
+    await page.getByText('Offline scanner files verified.').waitFor({timeout:180000});
+    await page.context().setOffline(true);
+    await page.reload({ waitUntil:'domcontentloaded' });
+    await prepare.click();
+    await page.getByText('Offline scanner files verified.').waitFor();
+    for (const offline of [true, false]) {
+      await page.context().setOffline(offline);
+      await page.reload({ waitUntil:'domcontentloaded' });
       const scanner = page.locator('#scan');
       await scanner.locator('input[type=file]').setInputFiles(require('node:path').join(__dirname,'fixtures/potato-diamant.jpg'));
       await scanner.getByRole('button',{name:'Check photo',exact:true}).click();
       const result = scanner.locator('.tuber-result');
-      await result.getByText('Potato detected',{exact:true}).waitFor({timeout:180000});
+      await result.getByText(/Potato detected|could not run/).first().waitFor({timeout:60000});
+      assert.match(await result.innerText(), /Potato detected/);
       assert.match(await result.innerText(), /does not confirm a disease/i);
       const paths = await page.evaluate(async () => (await (await caches.open('ml-assets-v2')).keys()).map(r=>new URL(r.url).pathname));
       for (const name of ['potato_object_clip','potato_presence','potato_variety','alusathi_tuber_binary']) {

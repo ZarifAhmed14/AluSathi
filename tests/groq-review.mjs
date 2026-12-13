@@ -31,5 +31,19 @@ try {
   await handler({...request,body:{...body,data:1}},response,env);
   assert.equal(result.mode,'offline');
   assert.equal(calls,2);
+  await handler(request,response,env);
+  assert.equal(result.choice,'loss');
+  assert.equal(calls,2);
+  const photo = { method:'POST', headers:{...request.headers,'x-photo-review':'1'},
+    body:{review:'photo',data:'data:image/jpeg;base64,/9j/'+ 'A'.repeat(64)} };
+  globalThis.fetch = async (_,opts) => {
+    calls++;
+    assert.equal(JSON.parse(opts.body).max_completion_tokens,96);
+    return Response.json({choices:[{message:{content:'{"choice":"potato","variety":"unknown","damage":"clear"}'}}]});
+  };
+  await Promise.all([handler(photo,response,env),handler(photo,response,env)]);
+  await handler(photo,response,env);
+  assert.equal(result.choice,'potato');
+  assert.equal(calls,3);
 } finally { globalThis.fetch = original; }
 console.log('Groq opt-in, input checks and response validation passed');

@@ -1,3 +1,4 @@
+import ScannerPreparation from "./ScannerPreparation";
 import { foliageFirst, reviewPhoto, type Review } from "@/lib/photo-review";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -89,6 +90,8 @@ export default function TuberScan({ onLeafPhoto }: {
   const [review, setReview] = useState<Review | null>();
   const [checkingOnline, setCheckingOnline] = useState(false);
   const activeScan = useRef<AbortController>();
+  const recentScans = useRef(new Map<string, { reading: Reading; leaf: typeof leafResult }>());
+  const photoIds = useRef(new Map<string, string>());
   const [leafResult, setLeafResult] = useState<Awaited<ReturnType<typeof scanPotatoLeafOffline>> | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
@@ -115,19 +118,25 @@ export default function TuberScan({ onLeafPhoto }: {
   const text = status === "error" ? failureText(failure, bn) : statusText(status, bn, finalCondition);
   const demo = PHOTO_DEMO_CASES.find(item => item.id === demoId);
 
-  function savePhotoAdvice(entry: Pick<FieldAction, "status" | "details" | "variety" | "cropAge" | "cause" | "advice" | "title" | "body" | "image" | "tuberModelResult">) {
+  function savePhotoAdvice(id: string, entry: Pick<FieldAction, "status" | "details" | "variety" | "cropAge" | "cause" | "advice" | "title" | "body" | "image" | "tuberModelResult">) {
     const date = localToday();
     const action: FieldAction = {
-      id: `photo-${crypto.randomUUID()}`, date, district: localStorage.getItem("alusathi-district") || "Rangpur",
+      id, date, district: localStorage.getItem("alusathi-district") || "Rangpur",
       kind: "observation", category: "photo", text: bn ? "ছবি পরীক্ষা" : "Photo check", ...entry,
     };
     saveFieldActions([action, ...readFieldActions().filter(item => item.id !== action.id)].slice(0, 100));
     setSavedPhoto(action);
   }
 
+  function cancelReview() {
+    activeScan.current?.abort();
+    setCheckingOnline(false);
+    setReview(undefined);
+  }
+
   function chooseDemo(item: typeof PHOTO_DEMO_CASES[number]) {
     if (demoBusy || busy) return;
-    setReview(undefined); setLeafResult(null);
+    cancelReview(); setLeafResult(null);
     setFile(null); setPreview(item.image); setChecked(false); setNeedsMore(false);
     setSaveFailed(false); setVarietyUnavailable(false); setFailure(null);
     setDemoId(item.id); setSavedPhoto(undefined); setStatus("empty");
@@ -151,7 +160,7 @@ export default function TuberScan({ onLeafPhoto }: {
 
   function choose(next?: File) {
     if (!next || busy || demoBusy) return;
-    setLeafResult(null); setReview(undefined);
+    setLeafResult(null); cancelReview();
     setDemoId(null);
     setSavedPhoto(undefined);
     setFailure(null); setVarietyUnavailable(false); setSaveFailed(false);
@@ -170,7 +179,7 @@ export default function TuberScan({ onLeafPhoto }: {
   async function cropPhoto() {
     if (!file || busy || demoBusy) return;
     setBusy(true);
-    setLeafResult(null); setReview(undefined);
+    setLeafResult(null); cancelReview();
     try {
       const cropped = await centreCropPhoto(file);
       setFile(cropped); setPreview(URL.createObjectURL(cropped));
@@ -187,78 +196,13 @@ export default function TuberScan({ onLeafPhoto }: {
     setChecked(false);
     setAgeSigns(null);
     setFailure(null); setVarietyUnavailable(false); setSaveFailed(false);
+    cancelReview();
+    let actionId: string;
     const scan = new AbortController();
     activeScan.current = scan;
     setReview(undefined);
     const previous = needsMore ? readings : [];
-    try {
-      await checkPhotoQuality(file);
-      const green = await foliageFirst(preview);
-      const leaf = green ? await modelCheck("leaf", scanPotatoLeafOffline(file)).catch(() => null) : null;
-      if (scan.signal.aborted) return;
-      if (leaf?.label === "potato_plant") {
-        setLeafResult(leaf);
-        setStatus("empty");
-        return;
-      }
-      const controller = new AbortController();
-      download.current = controller;
-      setPreparing(true);
-      let presence: PotatoDetection | undefined;
-      try {
-        await prepareDetector(controller.signal);
-        if (controller.signal.aborted) return;
-        setPreparing(false);
-        presence = await modelCheck("presence", detectPotato(file));
-      } catch {
-        if (controller.signal.aborted) return;
-        if (!leaf && (!online || !navigator.onLine)) throw new PhotoCheckError("model_unavailable", "presence");
-      } finally {
-        setPreparing(false);
-        download.current = undefined;
-      }
-      if (scan.signal.aborted) return;
-      const local = presence?.decision === "accepted";
-      const reading: Reading = { presence };
-      if (local) {
-        const [condition, varietyResult] = await Promise.allSettled([
-          modelCheck("condition", scanPotatoTuberOffline(file)), modelCheck("variety", scanPotatoVarietyOffline(file, true)),
-        ]);
-        if (condition.status === "fulfilled") {
-          reading.condition = condition.value;
-          if (reading.condition) reading.thumbnail = await photoThumbnail(file).catch(() => undefined);
-        } else {
-          setFailure(condition.reason instanceof PhotoCheckError ? condition.reason : new PhotoCheckError("model_unavailable", "condition"));
-        }
-        setVarietyUnavailable(varietyResult.status === "rejected");
-        if (varietyResult.status === "fulfilled") reading.variety = varietyResult.value;
-      }
-      if (scan.signal.aborted) return;
-      const uncertain = !local || !reading.condition || reading.condition.label === "uncertain" ||
-        !reading.variety || !varietyDecision([reading.variety]).matched;
-      if (online && navigator.onLine && uncertain) {
-        setCheckingOnline(true);
-        reading.review = await reviewPhoto(preview, scan.signal);
-        if (scan.signal.aborted) return;
-        setCheckingOnline(false);
-        setReview(reading.review);
-      }
-      const cloud = reading.review;
-      if (!local && cloud?.choice !== "potato") {
-        if (leaf || cloud?.choice === "leaf") {
-          const foliage = leaf ?? await modelCheck("leaf", scanPotatoLeafOffline(file)).catch(() => null);
-          if (scan.signal.aborted) return;
-          if (foliage) { setLeafResult(foliage); setStatus("empty"); return; }
-        }
-        if (!presence) throw new PhotoCheckError("model_unavailable", "presence");
-        if (presence.decision === "rejected") {
-          setReadings([]); setNeedsMore(false); setVariety(null); setCandidate(null);
-          setStatus("not-potato");
-          return;
-        }
-      }
-      if (!local && cloud?.choice === "potato") reading.thumbnail = await photoThumbnail(file).catch(() => undefined);
-      if (scan.signal.aborted) return;
+    const showResult = (reading: Reading) => {
       const next = [...previous, reading];
       setReadings(next);
       const accepted = next.filter(item => item.presence?.decision === "accepted" || item.review?.choice === "potato");
@@ -278,7 +222,7 @@ export default function TuberScan({ onLeafPhoto }: {
         setNeedsMore(false);
         setStatus("done");
         const description = (label ? conditionText(label, bn) : (bn ? "আলু শনাক্ত হয়েছে। দৃশ্যমান অবস্থার ফল অনিশ্চিত।" : "Potato detected. The visible condition is unclear.")) + (possible ? " " + possible : "");
-        try { savePhotoAdvice({
+        try { setSaveFailed(false); savePhotoAdvice(actionId, {
           status: label ? (label === "healthy" ? (bn ? "সুস্থ" : "Healthy") : (bn ? "দাগ আছে" : "Visible marks")) : (bn ? "আলু শনাক্ত হয়েছে" : "Potato detected"),
           details: description, variety: match.matched ? VARIETY_NAMES[match.matched] : undefined,
           title: match.matched ? VARIETY_NAMES[match.matched] : (bn ? "আলুর ছবি" : "Potato photo"), body: description,
@@ -293,17 +237,108 @@ export default function TuberScan({ onLeafPhoto }: {
       setVariety(null); setChecked(false);
       if (next.length < MAX_PHOTOS) {
         setNeedsMore(true);
-        setStatus(presence?.decision !== "accepted" ? "needs-potato" : "needs-detail");
+        setStatus(reading.presence?.decision !== "accepted" ? "needs-potato" : "needs-detail");
       } else {
         setNeedsMore(false);
         setStatus("unclear");
       }
+    };
+    try {
+      const hash = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+      if (scan.signal.aborted) return;
+      const key = Array.from(new Uint8Array(hash)).join(".");
+      const dayKey = [localToday(), localStorage.getItem("alusathi-district"), key].join(":");
+      actionId = photoIds.current.get(dayKey) ?? `photo-${crypto.randomUUID()}`;
+      if (photoIds.current.size >= 100) photoIds.current.delete(photoIds.current.keys().next().value!);
+      photoIds.current.set(dayKey, actionId);
+      const cached = recentScans.current.get(key);
+      if (!cached) await checkPhotoQuality(file);
+      const leaf = cached ? cached.leaf : await foliageFirst(preview)
+        ? await modelCheck("leaf", scanPotatoLeafOffline(file)).catch(() => null) : null;
+      if (scan.signal.aborted) return;
+      function remember(reading: Reading) {
+        if (recentScans.current.size >= 16) recentScans.current.delete(recentScans.current.keys().next().value!);
+        recentScans.current.set(key, { reading, leaf });
+      }
+      if (leaf?.label === "potato_plant") {
+        remember({});
+        setLeafResult(leaf);
+        setStatus("empty");
+        return;
+      }
+      let reading: Reading = cached?.reading ?? {};
+      let presence = reading.presence;
+      if (!cached) {
+        const controller = new AbortController();
+        download.current = controller;
+        setPreparing(true);
+        try {
+          await prepareDetector(controller.signal);
+          if (controller.signal.aborted) return;
+          setPreparing(false);
+          presence = await modelCheck("presence", detectPotato(file));
+        } catch {
+          if (controller.signal.aborted) return;
+          if (!leaf && (!online || !navigator.onLine)) throw new PhotoCheckError("model_unavailable", "presence");
+        } finally {
+          setPreparing(false);
+          download.current = undefined;
+        }
+        if (scan.signal.aborted) return;
+        reading = { presence };
+        if (presence?.decision === "accepted") {
+          const [condition, varietyResult] = await Promise.allSettled([
+            modelCheck("condition", scanPotatoTuberOffline(file)), modelCheck("variety", scanPotatoVarietyOffline(file, true)),
+          ]);
+          if (condition.status === "fulfilled") {
+            reading.condition = condition.value;
+            if (reading.condition) reading.thumbnail = await photoThumbnail(file).catch(() => undefined);
+          } else {
+            setFailure(condition.reason instanceof PhotoCheckError ? condition.reason : new PhotoCheckError("model_unavailable", "condition"));
+          }
+          setVarietyUnavailable(varietyResult.status === "rejected");
+          if (varietyResult.status === "fulfilled") reading.variety = varietyResult.value;
+        }
+        if (presence && (presence.decision !== "accepted" || (reading.condition && reading.variety))) remember(reading);
+      }
+      const local = presence?.decision === "accepted";
+      if (scan.signal.aborted) return;
+      const uncertain = !local || !reading.condition || reading.condition.label === "uncertain" ||
+        !reading.variety || !varietyDecision([reading.variety]).matched;
+      if (online && navigator.onLine && uncertain) {
+        if (local) showResult(reading);
+        else setStatus(presence?.decision === "rejected" ? "not-potato" : "needs-potato");
+        setBusy(false);
+        setCheckingOnline(true);
+        const assessment = await reviewPhoto(preview, scan.signal);
+        if (scan.signal.aborted) return;
+        setReview(assessment);
+        if (local && assessment?.choice !== "potato") return;
+        if (assessment) reading = { ...reading, review: assessment };
+      }
+      const cloud = reading.review;
+      if (!local && cloud?.choice !== "potato") {
+        if (leaf || cloud?.choice === "leaf") {
+          const foliage = leaf ?? await modelCheck("leaf", scanPotatoLeafOffline(file)).catch(() => null);
+          if (scan.signal.aborted) return;
+          if (foliage) { setLeafResult(foliage); setStatus("empty"); return; }
+        }
+        if (!presence) throw new PhotoCheckError("model_unavailable", "presence");
+        if (presence.decision === "rejected") {
+          setReadings([]); setNeedsMore(false); setVariety(null); setCandidate(null);
+          setStatus("not-potato");
+          return;
+        }
+      }
+      if (!local && cloud?.choice === "potato") reading.thumbnail = await photoThumbnail(file).catch(() => undefined);
+      if (scan.signal.aborted) return;
+      showResult(reading);
     } catch (error) {
+      if (scan.signal.aborted) return;
       setFailure(error instanceof PhotoCheckError ? error : new PhotoCheckError("photo_decode"));
       setStatus("error");
     } finally {
-      setCheckingOnline(false);
-      setBusy(false);
+      if (!scan.signal.aborted) { setCheckingOnline(false); setBusy(false); }
     }
   }
 
@@ -321,12 +356,14 @@ export default function TuberScan({ onLeafPhoto }: {
           {file && !checked && <button className="secondary-main" type="button" disabled={busy || demoBusy} onClick={cropPhoto}>{bn ? "মাঝের অংশ রাখুন" : "Keep centre square"}</button>}</div>
         <p className="photo-guidance">{bn ? "একটি আলু বা পাতার পরিষ্কার ছবি দিন।" : "Take a clear close-up of one potato or leaf."}</p>
         {file && !demo && <label className="flex items-start gap-2 py-2 text-sm">
-          <input type="checkbox" checked={online} disabled={busy} onChange={e => setOnline(e.target.checked)} />
+          <input type="checkbox" checked={online} disabled={busy} onChange={e => { if (!e.target.checked) cancelReview(); setOnline(e.target.checked); }} />
           {bn ? "ফল অনিশ্চিত হলে বা আলু না চিনলে ছোট ছবি Groq AI-তে পাঠান।" : "Send a resized photo to Groq AI if uncertain or no potato is detected."}
         </label>}
-        {!demo && <button className="main-button" disabled={!file || busy || demoBusy || status === "needs-potato" || status === "needs-detail"} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
+        {!demo && <button className="main-button" disabled={!file || busy || checkingOnline || demoBusy || status === "needs-potato" || status === "needs-detail"} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
+        <ScannerPreparation bn={bn} disabled={busy || demoBusy} />
       </div>
       {demoBusy && <p className="result-stage photo-demo-calculating" role="status"><Loader2 size={20} className="animate-spin" />{bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…"}</p>}
+      {checkingOnline && <p role="status">{bn ? "Groq AI যাচাই করছে…" : "Checking with Groq AI…"}</p>}
       {!busy && review !== undefined && <p role="status" className="text-sm">
         {review === null ? (bn ? "অনলাইন যাচাই হয়নি।" : "Online check unavailable.") :
           (bn ? "Groq AI-এর মতামত · " : "Groq AI assessment · ") +
@@ -346,13 +383,13 @@ export default function TuberScan({ onLeafPhoto }: {
         {checked && candidate && <p><strong>{bn ? "ছবিতে সবচেয়ে মিলছে: " : "Closest photo match: "}</strong>{VARIETY_NAMES[candidate.label]}
           <span className="block text-sm">{!variety && (bn ? "জাতের মিল অনিশ্চিত। " : "The variety match is uncertain. ")}{bn ? "Diamant, Asterix ও লাল পাকরির সঙ্গে তুলনা করা হয়েছে। বিক্রির আগে বীজের রেকর্ড দেখুন।" : "Compared with Diamant, Asterix and Lal Pakri. Check the seed record before selling."}</span></p>}
         {checked && !candidate && (!review || review.variety === "unknown") && <p>{bn ? "জাতের ফল পাওয়া যায়নি। আলুর শনাক্তকরণ ও অবস্থার ফল আলাদা।" : "Variety is not available. Potato detection and condition are separate results."}</p>}
-        {checked && readings.length < MAX_PHOTOS && <button className="secondary-main" type="button" onClick={() => { setNeedsMore(true); setReview(undefined); setFile(null); setPreview(""); setStatus("ready-more"); }}>{bn ? "আরেক দিকের ছবি দিন" : "Add another angle"}</button>}
+        {checked && readings.length < MAX_PHOTOS && <button className="secondary-main" type="button" onClick={() => { setNeedsMore(true); cancelReview(); setFile(null); setPreview(""); setStatus("ready-more"); }}>{bn ? "আরেক দিকের ছবি দিন" : "Add another angle"}</button>}
 
         {preparing ? <>
           <p role="status">{bn ? "মডেল প্রস্তুত হচ্ছে। প্রথমবার প্রায় ৯০ এমবি লাগতে পারে।" : "Preparing scanner. First download is about 90 MB."}</p>
           <progress aria-label={bn ? "প্রস্তুত হচ্ছে" : "Preparing scanner"} />
           <button type="button" className="secondary-main" onClick={() => download.current?.abort()}>{bn ? "বাতিল" : "Cancel"}</button>
-        </> : <p>{checkingOnline ? (bn ? "Groq AI যাচাই করছে…" : "Checking with Groq AI…") : busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…") : text}</p>}
+        </> : <p>{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…") : text}</p>}
         {checked && varietyUnavailable && <p role="status">{bn ? "জাত পরীক্ষাটি চালানো যায়নি। আলুর বাইরের অবস্থার ফল দেখানো হয়েছে।" : "Variety check is unavailable. The surface result is still shown."}</p>}
         {checked && failure?.stage === "condition" && <p role="status">{failureText(failure, bn)}</p>}
         {checked && saveFailed && <p role="alert">{bn ? "ফল দেখানো হয়েছে, কিন্তু সেভ হয়নি। ফোনে কিছু জায়গা খালি করে আবার পরীক্ষা করুন।" : "The result is shown, but could not be saved. Free some device storage and check again."}</p>}

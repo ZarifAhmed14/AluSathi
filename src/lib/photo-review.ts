@@ -33,10 +33,16 @@ export async function foliageFirst(url: string) {
   return green > 0.18 * 1024;
 }
 
+const reviews = new Map<string, { expires: number; value: Review }>();
+
 export async function reviewPhoto(url: string, signal: AbortSignal): Promise<Review | null> {
   try {
     const data = await resized(url);
     if (data.length > 399900) return null;
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
+    const key = Array.from(new Uint8Array(digest)).join('.');
+    const saved = reviews.get(key);
+    if (saved && saved.expires > Date.now()) return saved.value;
     const response = await fetch('/api/today-ai', {
       method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
       headers: { 'Content-Type': 'application/json', 'X-Photo-Review': '1' },
@@ -44,6 +50,10 @@ export async function reviewPhoto(url: string, signal: AbortSignal): Promise<Rev
     });
     if (!response.ok) return null;
     const result = await response.json();
-    return result.mode === 'ai' ? result : null;
+    if (result.mode !== 'ai' || signal.aborted) return null;
+    if (reviews.size >= 64) reviews.delete(reviews.keys().next().value!);
+    const value = { choice: result.choice, variety: result.variety, damage: result.damage };
+    reviews.set(key, { value, expires: Date.now() + 3 * 3600000 });
+    return value;
   } catch { return null; }
 }

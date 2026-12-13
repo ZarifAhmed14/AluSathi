@@ -29,6 +29,46 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
     finally { await context.close(); }
   }
   try {
+    await check('local result precedes Groq and duplicate photo reuses review and entry', async ({page,scan,inspect,input}) => {
+      const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]').filter(r=>r.category==='photo'));
+      let calls = 0, release;
+      const gate = new Promise(resolve => { release = resolve; });
+      await page.route('**/api/today-ai', async route => {
+        calls++;
+        await gate;
+        await route.fulfill({json:{mode:'ai', choice:'potato', variety:'asterix', damage:'marks'}});
+      });
+      await inspect();
+      await scan.getByText('Checking with Groq AI…').waitFor();
+      await scan.getByText('Potato detected',{exact:true}).waitFor();
+      const [first] = await rows();
+      assert.equal(first.advice, 'healthy');
+      release();
+      await scan.getByText(/Possible variety: Asterix/).waitFor();
+      assert.equal((await rows())[0].advice,'observe');
+      await input.setInputFiles(fixture);
+      await inspect();
+      await scan.getByText(/Possible variety: Asterix/).waitFor();
+      assert.deepEqual((await rows()).map(r=>r.id),[first.id]);
+      assert.equal(calls,1);
+    });
+    await check('replacing a photo discards the delayed review', async ({page,scan,inspect,input}) => {
+      let release;
+      const gate = new Promise(resolve => { release = resolve; });
+      await page.route('**/api/today-ai', async route => {
+        await gate;
+        await route.fulfill({json:{mode:'ai',choice:'potato',variety:'asterix',damage:'marks'}}).catch(()=>{});
+      });
+      const started = page.waitForRequest('**/api/today-ai');
+      await inspect();
+      await started;
+      await input.setInputFiles('tests/fixtures/potato-diamant-side.jpg');
+      release();
+      await scan.getByRole('checkbox',{name:/Groq/}).uncheck();
+      await inspect();
+      await scan.getByText('Potato detected',{exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')).some(r=>r.advice==='observe')),false);
+    });
     const rejected = { 'potato-object-model': 'export async function prepareDetector(){} export async function detectPotato(){return {decision:"rejected"}}' };
     await check('Groq recovery saves marks for Today', async ({ page, scan, inspect }) => {
       let calls = 0;

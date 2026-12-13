@@ -1,6 +1,6 @@
 export const groqURL = 'https://api.groq.com/openai/v1/chat/completions';
 export const groqOptions = {
-  model: 'qwen/qwen3.8-27b', reasoning_effort: 'none', max_completion_tokens: 400,
+  model: 'qwen/qwen3.8-27b', reasoning_effort: 'none',
   temperature: 0, response_format: { type: 'json_object' },
 };
 
