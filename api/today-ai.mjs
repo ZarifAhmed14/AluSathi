@@ -17,6 +17,9 @@ export default async function handler(request, response, serverKey) {
   response.setHeader('Content-Type', 'application/json; charset=utf-8');
   response.setHeader('Cache-Control', 'no-store');
   const send = (status, body) => { response.statusCode = status; response.end(JSON.stringify(body)); };
+  if (request.method === 'GET' && request.headers['x-photo-capability'] === '1') {
+    return send(200, { photoAvailable: Boolean(groq && groq.trim()) });
+  }
   if (request.method !== 'POST') { response.setHeader('Allow', 'POST'); return send(405, { error: 'method' }); }
   if (request.headers['sec-fetch-site'] === 'cross-site') return send(403, { error: 'origin' });
   const origin = request.headers.origin;
@@ -48,6 +51,8 @@ export default async function handler(request, response, serverKey) {
   const input = review ? normalizeReview(raw) : normalizeTodayInput(raw);
   if (!input) return send(400, { error: 'input' });
   const fallback = reason => review ? send(200, { mode: "offline", reason }) : send(200, { mode: 'tasks', reason, taskIds: previewTaskIds(input) });
+  // Older clients can still submit these. Never forward arithmetic to a provider.
+  if (review === 'margin' || review === 'offers') return fallback('calculated_locally');
   if (!apiKey || (review && !groq)) return fallback('not_configured');
   const key = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   const now = Date.now();

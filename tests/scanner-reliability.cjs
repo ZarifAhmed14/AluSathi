@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
 const base = process.env.BASE_URL || 'http://127.0.0.1:4176';
 const fixture = 'tests/fixtures/potato-diamant.jpg';
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || undefined});
   const failures = [];
   async function check(name, run, models = {}) {
     const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
@@ -15,7 +15,8 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       'potato-object-model': 'export async function prepareDetector(){} export async function detectPotato(){return {decision:"accepted"}}',
       'tuber-offline-model': 'export async function scanPotatoTuberOffline(){return {label:"healthy",defectScore:.1}}',
       'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return null}', ...models,
-    })) await context.route(new RegExp('/src/lib/' + module + '\\.ts(?:\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body }));
+    })) if(body) await context.route(new RegExp('/src/lib/' + module + '\\.ts(?:\\?|$)'), r => r.fulfill({ contentType: 'text/javascript', body }));
+    await context.route('**/api/today-ai?capability=photo', route => route.fulfill({json:{photoAvailable:true}}));
     await context.route('**/api/today-ai', route => route.fulfill({json:{mode:'offline'}}));
     try {
       const page = await context.newPage(); page.setDefaultTimeout(10000);
@@ -29,28 +30,33 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
     finally { await context.close(); }
   }
   try {
-    await check('local result precedes Groq and duplicate photo reuses review and entry', async ({page,scan,inspect,input}) => {
+    await check('conflicting marks survive device-only recheck and reload', async ({page,scan,inspect,input}) => {
       const rows = () => page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]').filter(r=>r.category==='photo'));
-      let calls = 0, release;
-      const gate = new Promise(resolve => { release = resolve; });
-      await page.route('**/api/today-ai', async route => {
-        calls++;
-        await gate;
-        await route.fulfill({json:{mode:'ai', choice:'potato', variety:'asterix', damage:'marks'}});
-      });
       await inspect();
-      await scan.getByText('Checking with Groq AI…').waitFor();
       await scan.getByText('Potato detected',{exact:true}).waitFor();
       const [first] = await rows();
-      assert.equal(first.advice, 'healthy');
-      release();
-      await scan.getByText(/Possible variety: Asterix/).waitFor();
-      assert.equal((await rows())[0].advice,'observe');
+      assert.equal(first.advice,'healthy');
+      let calls=0;
+      await page.route('**/api/today-ai', route=>{
+        calls++;
+        return route.fulfill({json:{mode:'ai',choice:'potato',variety:'asterix',damage:'marks'}});
+      });
+      for(let i=0;i<2;i++){
+        await input.setInputFiles(fixture);
+        await scan.getByRole('checkbox',{name:/Groq/}).check();
+        await inspect();
+        await scan.getByText(/Uncertain result/).waitFor();
+      }
+      assert.equal(calls,1);
+      await page.reload();
       await input.setInputFiles(fixture);
       await inspect();
-      await scan.getByText(/Possible variety: Asterix/).waitFor();
-      assert.deepEqual((await rows()).map(r=>r.id),[first.id]);
-      assert.equal(calls,1);
+      await scan.getByText(/Uncertain result/).waitFor();
+      const records=await rows();
+      assert.deepEqual(records.map(r=>r.id),[first.id]);
+      assert.equal(records[0].advice,'observe');
+      assert.equal(records[0].assessments[1].cloud.damage,'marks');
+      assert.equal(records[0].assessments[1].condition,'healthy');
     });
     await check('replacing a photo discards the delayed review', async ({page,scan,inspect,input}) => {
       let release;
@@ -59,6 +65,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
         await gate;
         await route.fulfill({json:{mode:'ai',choice:'potato',variety:'asterix',damage:'marks'}}).catch(()=>{});
       });
+      await scan.getByRole('checkbox',{name:/Groq/}).check();
       const started = page.waitForRequest('**/api/today-ai');
       await inspect();
       await started;
@@ -70,25 +77,60 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')).some(r=>r.advice==='observe')),false);
     });
     const rejected = { 'potato-object-model': 'export async function prepareDetector(){} export async function detectPotato(){return {decision:"rejected"}}' };
-    await check('Groq recovery saves marks for Today', async ({ page, scan, inspect }) => {
+    await check('a false cloud positive cannot override device rejection', async ({ page, scan, inspect }) => {
       let calls = 0;
       await page.route('**/api/today-ai', route => {
         calls++;
         const payload = route.request().postDataJSON();
         assert.deepEqual(Object.keys(payload).sort(), ['data','review']);
         assert.match(payload.data, /^data:image\/jpeg;base64,/);
-        return route.fulfill({json:{ mode:'ai', choice:'potato', variety:'asterix', damage:'marks' }});
+        return route.fulfill({json:{ mode:'ai', choice:'potato', variety:'asterix', damage:'clear' }});
       });
+      await scan.getByRole('checkbox',{name:/Groq/}).check();
       await inspect();
-      await scan.getByText(/Possible variety: Asterix/).waitFor();
-      await scan.getByRole('link', { name: /See details in today/ }).click();
-      await page.locator('[data-photo-action="separate_spotted"]').waitFor();
+      await scan.getByText(/Uncertain result/).waitFor();
+      const record = await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')).find(r=>r.category==='photo'));
+      assert.equal(record.status,'Uncertain');
+      assert.equal(record.tuberModelResult,undefined);
+      assert.equal(record.assessments[0].device,'rejected');
       assert.equal(calls,1);
+    }, rejected);
+    for (const [name, model, choice] of [
+      ['unavailable device cannot confirm a cloud potato', 'throw new Error("unavailable")', 'potato'],
+      ['cloud rejection cannot leave a healthy verdict', 'return {decision:"accepted"}', 'other'],
+    ]) await check(name, async ({page,scan,inspect}) => {
+      await scan.getByRole('checkbox',{name:/Groq/}).check();
+      await page.route('**/api/today-ai', route=>route.fulfill({json:{mode:'ai',choice,variety:'unknown',damage:'clear'}}));
+      await inspect();
+      await scan.getByText(/Uncertain result/).waitFor();
+      const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')));
+      assert(!saved.some(r=>r.advice==='healthy' || r.tuberModelResult==='healthy'));
+    }, {'potato-object-model':'export async function prepareDetector(){} export async function detectPotato(){'+model+'}'});
+    await check('real apple versus simulated cloud potato', async ({page,scan,inspect,input}) => {
+      await input.setInputFiles('tests/fixtures/not-potato-apple.jpg');
+      await inspect();
+      await scan.getByText(/No potato detected/).waitFor({timeout:60000});
+      await scan.getByRole('checkbox',{name:/Groq/}).check();
+      await page.route('**/api/today-ai', route=>route.fulfill({json:{mode:'ai',choice:'potato',variety:'unknown',damage:'clear'}}));
+      await inspect();
+      await scan.getByText(/Uncertain result/).waitFor();
+      assert.equal(await scan.getByText(/checked on this device/).count(),0);
+      const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')));
+      assert(!saved.some(r=>r.advice==='healthy'));
+    }, {'potato-object-model':null});
+    await check('unconfigured provider receives no image', async ({ page, scan, inspect }) => {
+      await page.route('**/api/today-ai?capability=photo', r=>r.fulfill({json:{photoAvailable:false}}));
+      let sent=0;
+      page.on('request', r=>{if(r.headers()['x-photo-review']) sent++});
+      await scan.getByRole('checkbox',{name:/Groq/}).check();
+      await inspect();
+      await scan.getByText('Online check unavailable.').waitFor();
+      assert.equal(sent,0);
     }, rejected);
     await check('device-only rejection sends no photo', async ({ page, scan, inspect }) => {
       let calls = 0;
       page.on('request', r => { if (r.url().endsWith('/api/today-ai')) calls++; });
-      await scan.getByRole('checkbox', {name:/Groq/}).uncheck();
+      assert.equal(await scan.getByRole('checkbox', {name:/Groq/}).isChecked(),false);
       await inspect();
       await scan.getByText(/No potato detected/).waitFor();
       assert.equal(calls,0);

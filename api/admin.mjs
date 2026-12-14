@@ -1,3 +1,4 @@
+import { forward } from '../server/hosted-gateway.mjs';
 export function createAdminHandler({ url, key, request = fetch, localAccess = false, snapshot }) {
   const attempts = new Map();
   return async (req, res) => {
@@ -43,7 +44,12 @@ export function createAdminHandler({ url, key, request = fetch, localAccess = fa
   };
 }
 
-export default createAdminHandler({
+const admin = createAdminHandler({
   url: process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL,
   key: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
 });
+
+export default function monitor(req,res) {
+  if (process.env.ALUSATHI_WORKER_URL && req.method === 'GET') return forward(req,res,'agents');
+  return admin(req,res);
+}

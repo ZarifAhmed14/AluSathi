@@ -14,6 +14,11 @@ const request = {method:'POST', headers:{'content-type':'application/json'}, bod
 const env = {GROQ_API_KEY:'test'};
 let result;
 const response = {setHeader(){}, end(value){result = JSON.parse(value);}};
+const probe = {method:'GET', headers:{'x-photo-capability':'1'}};
+await handler(probe, response, env);
+assert.deepEqual(result,{photoAvailable:false});
+await handler(probe, response, {...env,GROQ_FREE_CONFIRMED:'true'});
+assert.deepEqual(result,{photoAvailable:true});
 const original = globalThis.fetch;
 let calls = 0;
 try {
@@ -27,13 +32,10 @@ try {
   assert.equal(result.mode,'offline');
   env.GROQ_FREE_CONFIRMED = 'true';
   await handler(request,response,env);
-  assert.equal(result.choice,'loss');
-  await handler({...request,body:{...body,data:1}},response,env);
-  assert.equal(result.mode,'offline');
-  assert.equal(calls,2);
-  await handler(request,response,env);
-  assert.equal(result.choice,'loss');
-  assert.equal(calls,2);
+  assert.equal(result.reason,'calculated_locally');
+  await handler({...request,body:{review:'offers',data:[23,25]}},response,env);
+  assert.equal(result.reason,'calculated_locally');
+  assert.equal(calls,0);
   const photo = { method:'POST', headers:{...request.headers,'x-photo-review':'1'},
     body:{review:'photo',data:'data:image/jpeg;base64,/9j/'+ 'A'.repeat(64)} };
   globalThis.fetch = async (_,opts) => {
@@ -44,6 +46,6 @@ try {
   await Promise.all([handler(photo,response,env),handler(photo,response,env)]);
   await handler(photo,response,env);
   assert.equal(result.choice,'potato');
-  assert.equal(calls,3);
+  assert.equal(calls,1);
 } finally { globalThis.fetch = original; }
 console.log('Groq opt-in, input checks and response validation passed');

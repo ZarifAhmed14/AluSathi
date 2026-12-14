@@ -1,17 +1,11 @@
-import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { AuthContext } from "./AuthState";
+import { useEffect, useRef, useState, ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { cloudConfigured, accountRequest, getAccessToken, setAccessToken } from '@/integrations/supabase/client';
 import { disablePush } from '@/lib/push';
 import { bindAccount, syncRecords, recordOwnerId } from '@/mobile/runtime';
 import { nativeAuth, nativeRecovery, finishNativeRecovery } from '@/mobile/native-auth';
 
-interface AuthContextType {
-  configured: boolean; user: User | null; loading: boolean; recovering: boolean; recordOwnerId: string | undefined;
-  signUp: (email: string, password: string, name: string) => Promise<{error: Error | null}>;
-  signIn: (email: string, password: string) => Promise<{error: Error | null}>;
-  signOut: () => Promise<void>; finishRecovery: () => void;
-}
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
 const configured = cloudConfigured && import.meta.env.VITE_ENABLE_ACCOUNTS === 'true';
 export function AuthProvider({ children }: {children: ReactNode}) {
   const [user, setUser] = useState<User | null>(null);
@@ -75,9 +69,4 @@ export function AuthProvider({ children }: {children: ReactNode}) {
   return <AuthContext.Provider value={{configured, user, loading, recovering, recordOwnerId: recordOwnerId(), finishRecovery: () => {finishNativeRecovery(); setRecovering(false);},
     signIn: (email, password) => submit('signin', {email, password}),
     signUp: (email, password, name) => submit('signup', {email, password, name}), signOut}}>{children}</AuthContext.Provider>;
-}
-export function useAuth() {
-  const value = useContext(AuthContext);
-  if (!value) throw new Error('AuthProvider missing');
-  return value;
 }

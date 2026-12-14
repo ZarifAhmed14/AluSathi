@@ -1,3 +1,5 @@
+import { gzipSync } from "node:zlib";
+import { scannerManifest } from "./scanner-manifest";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
@@ -30,15 +32,7 @@ export default defineConfig(({ mode }) => {
     },
   },
   define: {
-    __ML_ASSETS__: JSON.stringify(Object.fromEntries([
-      "models/potato_presence.onnx", "models/potato_object_clip.onnx", "models/potato_variety_pair.onnx",
-      "models/alusathi_tuber_binary.onnx", "models/potato_leaf.onnx", "models/potato_leaf_disease.onnx", "models/potato_variety.onnx",
-      "models/potato_leaf.json", "models/potato_variety.json",
-      "ort-wasm-simd-threaded.wasm", "ort-wasm-simd-threaded.mjs",
-    ].map(file => {
-      const sha256 = createHash("sha256").update(readFileSync(path.resolve(__dirname, "public", file))).digest("hex");
-      return [path.basename(file), { url: `/${file}?v=${sha256}`, sha256 }];
-    }))),
+    __ML_ASSETS__: scannerManifest,
   },
   server: {
     host: "::",
@@ -64,6 +58,17 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [
     react(),
+    {
+      name: "compressed-scanner",
+      apply: "build",
+      generateBundle() {
+        if (mode !== "production") return;
+        for (const fileName of ["models/potato_object_clip.onnx","ort-wasm-simd-threaded.wasm"]) {
+          const raw = readFileSync(path.resolve("public", fileName));
+          this.emitFile({ type: "asset", fileName: fileName + ".packed", source: gzipSync(raw) });
+        }
+      },
+    },
     { name: "admin-api", configureServer(server) { server.middlewares.use("/api/admin", (req, res) => void localAdmin(req, res)); }, configurePreviewServer(server) { server.middlewares.use("/api/admin", (req, res) => void admin(req, res)); } },
     { name: "build-identity", generateBundle() {
       const fingerprint = (folders: string[]) => {
@@ -172,7 +177,7 @@ export default defineConfig(({ mode }) => {
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.origin === self.location.origin && (/^\/models\/.*\.(onnx|json)$/.test(url.pathname) || /^\/ort-wasm.*\.(wasm|mjs)$/.test(url.pathname)),
+            urlPattern: ({ url }) => url.origin === self.location.origin && (/^\/models\/.*\.(onnx|onnx\.packed|json)$/.test(url.pathname) || /^\/ort-wasm.*\.(wasm|wasm\.packed|mjs)$/.test(url.pathname)),
             handler: "CacheFirst",
             options: { cacheName: "ml-assets-v2", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 12 } },
           },

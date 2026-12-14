@@ -31,8 +31,10 @@ const { chromium } = require('playwright');
       assert.match(await result.innerText(), /Potato detected/);
       assert.match(await result.innerText(), /does not confirm a disease/i);
       const paths = await page.evaluate(async () => (await (await caches.open('ml-assets-v2')).keys()).map(r=>new URL(r.url).pathname));
+      const packed = await page.evaluate(() => typeof DecompressionStream === 'function');
       for (const name of ['potato_object_clip','potato_presence','potato_variety','alusathi_tuber_binary']) {
-        assert(paths.includes('/models/'+name+'.onnx'), name);
+        const suffix = packed && name === 'potato_object_clip' ? '.onnx.packed' : '.onnx';
+        assert(paths.includes('/models/' + name + suffix), name);
       }
     }
     console.log('PASS: verified four cached models and actual offline screening after reload');

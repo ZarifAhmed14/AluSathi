@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-type Props = { bn: boolean; review: 'offers' | 'margin' | 'question'; data: unknown; answers: Record<string, string> };
+type Props = { bn: boolean; review: 'question'; data: unknown; answers: Record<string, string> };
 
 export default function CloudReview(props: Props) {
   return <ReviewButton key={JSON.stringify([props.review, props.data, props.bn])} {...props} />;
@@ -10,8 +10,6 @@ function ReviewButton({ bn, review, data, answers }: Props) {
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState('');
   const labels = {
-    offers: bn ? 'নিট দরগুলো' : 'net prices',
-    margin: bn ? 'লাভের হার' : 'profit margin',
     question: bn ? 'প্রশ্ন ও কাজের নাম' : 'question and task titles',
   };
   async function ask() {

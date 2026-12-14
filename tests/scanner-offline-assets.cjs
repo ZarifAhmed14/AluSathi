@@ -4,7 +4,7 @@ const path = require('node:path');
 
 (async () => {
   const server = await (await import('vite')).preview({preview:{host:'127.0.0.1',port:0}});
-  const browser = await chromium.launch({channel:'msedge'});
+  const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge'});
   try {
     const base = server.resolvedUrls.local[0];
     const context = await browser.newContext();
@@ -27,19 +27,27 @@ const path = require('node:path');
     const scanner = page.locator('.potato-scan');
     const photo = path.resolve('tests/fixtures/potato-diamant.jpg');
     async function check() {
-      await scanner.locator('input[type=file]').setInputFiles(photo);
+      await scanner.locator('input[type=file]:not([capture])').setInputFiles(photo);
       await scanner.getByRole('button',{name:'Check photo',exact:true}).click();
       await scanner.locator('.tuber-result').getByText('Potato detected',{exact:true}).waitFor({timeout:90000});
     }
     await check();
+    const transfers = await page.evaluate(()=>performance.getEntriesByType('resource')
+      .filter(r=>/\.onnx(\.packed)?\?|ort-wasm.*\.wasm/.test(r.name))
+      .map(r=>({url:r.name,bytes:r.encodedBodySize})));
+    assert.equal(transfers.filter(r=>r.url.includes('potato_object_clip')).length,1);
+    assert.equal(transfers.filter(r=>r.url.includes('.wasm.packed')).length,1);
+    assert(transfers.reduce((sum,r)=>sum+r.bytes,0)<100000000);
+    console.table(transfers.map(r=>({file:new URL(r.url).pathname,bytes:r.bytes})));
+    console.log('Cold scan model and WASM response bytes:',transfers.reduce((sum,r)=>sum+r.bytes,0));
     await page.waitForFunction(async () => {
       const cache = await caches.open('ml-assets-v2');
       return (await cache.keys()).length >= 5;
     });
     const urls = await page.evaluate(async () => (await (await caches.open('ml-assets-v2')).keys()).map(r=>r.url));
-    assert.ok(urls.some(url=>/potato_object_clip\.onnx\?v=[a-f0-9]{64}$/.test(url)));
+    assert.ok(urls.some(url=>/potato_object_clip\.onnx\.packed\?v=[a-f0-9]{64}$/.test(url)));
     assert.ok(urls.some(url=>/ort-wasm.*\.mjs\?v=[a-f0-9]{64}$/.test(url)));
-    assert.ok(urls.some(url=>/ort-wasm.*\.wasm\?v=[a-f0-9]{64}$/.test(url)));
+    assert.ok(urls.some(url=>/ort-wasm.*\.wasm\.packed\?v=[a-f0-9]{64}$/.test(url)));
     await context.setOffline(true);
     await page.reload();
     await check();

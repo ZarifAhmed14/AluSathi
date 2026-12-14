@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { modelAssets } from "@/lib/model-assets";
+import { modelAssets, modelBytes } from "@/lib/model-assets";
 import { SCAN_MODEL_VERSIONS } from "@/lib/photo-check";
 
 const files = [
@@ -14,8 +14,8 @@ const files = [
   return { ...asset, url: version ? `/models/${name}?v=${version}` : asset.url };
 });
 
-async function verified(response: Response, expected: string) {
-  const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+async function verified(response: Response, expected: string, url: string) {
+  const hash = await crypto.subtle.digest("SHA-256", await modelBytes(response,url));
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, "0")).join("") === expected;
 }
 
@@ -40,10 +40,10 @@ export default function ScannerPreparation({ bn, disabled }: { bn: boolean; disa
       for (const { url, sha256 } of files) {
         controller.signal.throwIfAborted();
         const existing = await cache.match(url, { ignoreVary: true });
-        if (!existing || !await verified(existing, sha256)) {
+        if (!existing || !await verified(existing, sha256, url)) {
           if (existing) await cache.delete(url);
           const response = await fetch(url, { cache: "reload", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(300000)]) });
-          if (!response.ok || !await verified(response.clone(), sha256)) {
+          if (!response.ok || !await verified(response.clone(), sha256, url)) {
             await cache.delete(url);
             throw new Error();
           }
@@ -69,6 +69,7 @@ export default function ScannerPreparation({ bn, disabled }: { bn: boolean; disa
         t("নেটওয়ার্ক ও খালি জায়গা দেখে আবার চেষ্টা করুন।", "Check connection and free space, then retry."));
     } finally { setProgress(null); }
   }
+  const size = modelAssets["potato_object_clip.onnx"].url.includes(".packed?") ? 110 : 140;
   return <div className="my-3 text-sm">
     {progress === null ? <button type="button" className="secondary-main" disabled={disabled} onClick={prepare}>
       {t("অফলাইনে ছবি পরীক্ষার প্রস্তুতি", "Prepare offline scanner")}
@@ -76,6 +77,6 @@ export default function ScannerPreparation({ bn, disabled }: { bn: boolean; disa
       <progress max={files.length} value={progress} aria-label={t("প্রস্তুতি", "Preparation")} /> {progress}/{files.length}
       <button type="button" className="secondary-main" onClick={() => current.current?.abort()}>{t("বন্ধ করুন", "Stop")}</button>
     </>}
-    <p role="status">{message || t("প্রথমবার প্রায় ১৪০ এমবি। ওয়াই-ফাই ব্যবহার করুন।", "About 140 MB the first time. Use Wi-Fi.")}</p>
+    <p role="status">{message || t(`প্রথমবার প্রায় ${size.toLocaleString("bn-BD")} এমবি। ওয়াই-ফাই ব্যবহার করুন।`, `About ${size} MB the first time. Use Wi-Fi.`)}</p>
   </div>;
 }
