@@ -109,11 +109,11 @@ See the [complete buyer-finding guide](docs/BUYER-FINDING-GUIDE.md) for both use
 
 ## Scanner privacy and checks
 
-A new photo starts in device-only mode. The scanner downloads model files on first use. Prepare the scanner on Wi-Fi before testing offline. Production web builds use a losslessly compressed detector on browsers with DecompressionStream. Older browsers can still require more than 100 MB for the detector and runtime.
+Photo checks start on the device. Online second opinions run automatically when needed and configured. The scanner downloads model files on first use. Prepare the scanner on Wi-Fi before testing offline. Production web builds use a losslessly compressed detector on browsers with DecompressionStream. Older browsers can still require more than 100 MB for the detector and runtime.
 
 Optional online review requires both `GROQ_FREE_CONFIRMED=true` and `GROQ_API_KEY` in the server environment. Confirm current account terms and usage limits before enabling this. Never put the key in a VITE variable. Restart the local server after configuration changes. Leave the flag off for offline and fixture tests.
 
-When the farmer opts in and a scan needs a second opinion, the browser checks server configuration using a bodyless GET to `/api/today-ai?capability=photo` with `X-Photo-Capability: 1`. A failed or negative check prevents image upload. Configuration cannot guarantee a valid key, capacity or provider uptime. A positive check allows the browser to POST a resized JPEG (longest edge at most 640 px) to the AluSathi server for forwarding to Groq. The browser may reuse a recent assessment in memory. Changing the photo clears consent. Clearing consent cannot recall an upload that already started.
+When the farmer starts a scan and the local result needs a second opinion, the browser checks server configuration using a bodyless GET to `/api/today-ai?capability=photo` with `X-Photo-Capability: 1`. A failed or negative check prevents image upload. Configuration cannot guarantee a valid key, capacity or provider uptime. A positive check allows the browser to POST a resized JPEG (longest edge at most 640 px) to the AluSathi server for forwarding to Groq. The browser may reuse a recent assessment in memory. Replacing the photo cancels pending review but cannot recall an upload that already started.
 
 Only local subject confirmation can produce a potato result. A disagreement over the subject or visible damage requires another photo or manual review. The notebook keeps dated device and online findings separately. Rechecking the same photo on the same day in the same district preserves earlier warnings. This history uses the existing local field records and their retention limits.
 

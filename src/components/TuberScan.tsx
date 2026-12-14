@@ -87,7 +87,6 @@ export default function TuberScan({ onLeafPhoto }: {
 } = {}) {
   const { language } = useLanguage();
   const bn = language === "bn";
-  const [online, setOnline] = useState(false);
   const [review, setReview] = useState<Review | null>();
   const [checkingOnline, setCheckingOnline] = useState(false);
   const activeScan = useRef<AbortController>();
@@ -161,7 +160,6 @@ export default function TuberScan({ onLeafPhoto }: {
 
   function choose(next?: File) {
     if (!next || busy || demoBusy) return;
-    setOnline(false);
     setLeafResult(null); cancelReview();
     setDemoId(null);
     setSavedPhoto(undefined);
@@ -184,7 +182,7 @@ export default function TuberScan({ onLeafPhoto }: {
     setLeafResult(null); cancelReview();
     try {
       const cropped = await centreCropPhoto(file);
-      setOnline(false); setFile(cropped); setPreview(URL.createObjectURL(cropped));
+      setFile(cropped); setPreview(URL.createObjectURL(cropped));
       setReadings([]); setNeedsMore(false); setChecked(false); setStatus("empty");
       setVariety(null); setFinalCondition(null); setAgeSigns(null); setSaveFailed(false);
     } catch (error) { setFailure(error instanceof PhotoCheckError ? error : new PhotoCheckError("photo_decode")); setStatus("error"); }
@@ -311,7 +309,7 @@ export default function TuberScan({ onLeafPhoto }: {
           presence = await modelCheck("presence", detectPotato(file));
         } catch {
           if (controller.signal.aborted) return;
-          if (!leaf && (!online || !navigator.onLine)) throw new PhotoCheckError("model_unavailable", "presence");
+          if (!leaf && !navigator.onLine) throw new PhotoCheckError("model_unavailable", "presence");
         } finally {
           setPreparing(false);
           download.current = undefined;
@@ -337,7 +335,7 @@ export default function TuberScan({ onLeafPhoto }: {
       if (scan.signal.aborted) return;
       const uncertain = !local || !reading.condition || reading.condition.label === "uncertain" ||
         !reading.variety || !varietyDecision([reading.variety]).matched;
-      if (online && navigator.onLine && uncertain) {
+      if (navigator.onLine && uncertain) {
         // Do not publish a provisional all-clear while another assessment is pending.
         setStatus("empty");
         setBusy(false);
@@ -387,11 +385,10 @@ export default function TuberScan({ onLeafPhoto }: {
         <div className="photo-capture-actions"><PhotoCameraButton disabled={busy || demoBusy} onCapture={choose} />
           {file && !checked && <button className="secondary-main" type="button" disabled={busy || demoBusy} onClick={cropPhoto}>{bn ? "মাঝের অংশ রাখুন" : "Keep centre square"}</button>}</div>
         <p className="photo-guidance">{bn ? "একটি আলু বা পাতার পরিষ্কার ছবি দিন।" : "Take a clear close-up of one potato or leaf."}</p>
-        {file && !demo && <label className="flex items-start gap-2 py-2 text-sm">
-          <input type="checkbox" checked={online} disabled={busy} onChange={e => { if (!e.target.checked) cancelReview(); setOnline(e.target.checked); }} />
-          {bn ? "ফল অনিশ্চিত হলে এই ছবির ছোট কপি আলুসাথীর সার্ভার হয়ে Groq AI-তে পাঠাতে সম্মতি দিচ্ছি।" : "If uncertain, send a resized copy of this photo through the AluSathi server to Groq AI."}
-        </label>}
-        {!demo && <button className="main-button" disabled={!file || busy || checkingOnline || demoBusy || status === "needs-potato" || status === "needs-detail"} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
+        {file && !demo && <p className="py-2 text-sm" id="photo-review-notice">
+          {bn ? "ফল অনিশ্চিত হলে বা আলু শনাক্ত না হলে অনলাইনে যাচাইয়ের জন্য আলুসাথী ছবির ছোট কপি Groq AI-তে পাঠাতে পারে।" : "If the result is uncertain or no potato is detected, AluSathi may send a resized photo to Groq AI for an online check."}
+        </p>}
+        {!demo && <button className="main-button" aria-describedby={file ? "photo-review-notice" : undefined} disabled={!file || busy || checkingOnline || demoBusy || status === "needs-potato" || status === "needs-detail"} onClick={inspect}>{busy ? <Loader2 className="animate-spin" /> : <ScanLine />}{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking…") : (bn ? "ছবি পরীক্ষা করুন" : "Check photo")}</button>}
         <ScannerPreparation bn={bn} disabled={busy || demoBusy} />
       </div>
       {demoBusy && <p className="result-stage photo-demo-calculating" role="status"><Loader2 size={20} className="animate-spin" />{bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…"}</p>}
