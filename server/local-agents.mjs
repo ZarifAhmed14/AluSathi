@@ -17,7 +17,7 @@ const safeUrl = value => {
 };
 
 import { groqURL, groqOptions } from './groq.mjs';
-export function createLocalAgents(file, { groqKey = '', aiKey = '', searchKey = '', request = fetch, pollMs = 2000 } = {}) {
+export function createLocalAgents(file, { groqKey = '', aiKey = '', searchKey = '', request = fetch, pollMs = 2000, authorize = localRequest } = {}) {
   mkdirSync(dirname(resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(`PRAGMA journal_mode=WAL;
@@ -66,7 +66,7 @@ export function createLocalAgents(file, { groqKey = '', aiKey = '', searchKey = 
       if (!match) throw new Error('Local test reply format: 600 kg at 21 taka.');
       return { quantityKg: Number(match[1]), priceKg: Number(match[2]), cost: null, collectionDate: null, paymentDays: null };
     }
-    if (!aiKey) throw new Error('AI key missing. Add OPENROUTER_API_KEY and restart the local server.');
+    if (!aiKey) throw new Error('AI key missing. Configure Groq or OpenRouter on the worker.');
     reserveCall();
     const instruction = task === 'rank'
       ? 'Return JSON {"indices":[0]}. Rank up to 3 supplied search-result indices relevant to potato procurement in Bangladesh. Use only supplied indices. Directory entries are leads, not confirmed demand.'
@@ -104,7 +104,7 @@ export function createLocalAgents(file, { groqKey = '', aiKey = '', searchKey = 
     return id;
   }
   async function discovery(run) {
-    if (run.mode === 'live' && !aiKey) throw new Error('AI key missing. Add OPENROUTER_API_KEY and restart the local server.');
+    if (run.mode === 'live' && !aiKey) throw new Error('AI key missing. Configure Groq or OpenRouter on the worker.');
     if (run.mode === 'live' && !searchKey) throw new Error('Buyer search key missing. Add BRAVE_SEARCH_API_KEY and restart the local server.');
     const lot = parse(run.lot);
     const query = `potato wholesale buyers procurement Bangladesh ${lot.district}`;
@@ -216,7 +216,7 @@ export function createLocalAgents(file, { groqKey = '', aiKey = '', searchKey = 
   async function handle(req, res) {
     res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
     const send = (status, data) => { res.statusCode = status; res.end(JSON.stringify(data)); };
-    if (!localRequest(req, req.method !== 'GET')) return send(403, { error: 'local_access_only' });
+    if (!authorize(req, req.method !== 'GET')) return send(403, { error: 'local_access_only' });
     if (req.method === 'GET') return send(200, snapshot());
     if (req.method !== 'POST') return send(405, { error: 'method' });
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415, { error: 'json_required' });

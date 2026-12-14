@@ -109,7 +109,7 @@ See the [complete buyer-finding guide](docs/BUYER-FINDING-GUIDE.md) for both use
 
 ## Scanner privacy and checks
 
-A new photo starts in device-only mode. The scanner downloads model files on first use. Prepare the scanner on Wi-Fi before testing offline. Loading the detector and its runtime can exceed 100 MB.
+A new photo starts in device-only mode. The scanner downloads model files on first use. Prepare the scanner on Wi-Fi before testing offline. Production web builds use a losslessly compressed detector on browsers with DecompressionStream. Older browsers can still require more than 100 MB for the detector and runtime.
 
 Optional online review requires both `GROQ_FREE_CONFIRMED=true` and `GROQ_API_KEY` in the server environment. Confirm current account terms and usage limits before enabling this. Never put the key in a VITE variable. Restart the local server after configuration changes. Leave the flag off for offline and fixture tests.
 
@@ -126,3 +126,5 @@ Run `npm ci` with the repository scanner models present. Install the matching Pl
 - Run `node tests/groq-review.mjs`, `node tests/buyer-budget.mjs` and `npm run check`.
 
 Before a hosted demonstration compare the deployed `/build-info.json` against the intended build. Check `/marketplace/buyer.html`, `/api/public-listings`, `/admin`, `/admin/agents`, `/agent-mailbox` and `/agent-theatre` individually. An HTML route can work while its backend is unavailable. Static deployment alone cannot supply the local SQLite and Python services.
+
+See [hosted services and validation](docs/hosted-services.md) for the worker, Agent 03, privacy boundaries and deployment checks.

@@ -85,7 +85,7 @@ export default function Admin() {
     if (acting) return;
     setActing(true); setActionError('');
     try {
-      const response = await fetch('/api/local-agents', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AluSathi-Request': '1' }, body: JSON.stringify({ action, lotId: selected, runId: run?.id, consent, requestId: testRequestId }), signal: AbortSignal.timeout(15000) });
+      const response = await fetch('/api/local-agents', { method: 'POST', headers: { Authorization: `Bearer ${getAccessToken() || ''}`, 'Content-Type': 'application/json', 'X-AluSathi-Request': '1' }, body: JSON.stringify({ action, lotId: selected, runId: run?.id, consent, requestId: testRequestId }), signal: AbortSignal.timeout(15000) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Action failed.');
       setRunChoice(data.runId); if (action === 'local_test') setTestRequestId(crypto.randomUUID()); setConsent(false); setRefresh(x => x + 1);

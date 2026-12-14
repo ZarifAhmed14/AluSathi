@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/integrations/supabase/client';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -20,8 +21,8 @@ export default function AgentMailbox() {
     const controller = new AbortController();
     async function load() {
       try {
-        const response = await fetch('/api/local-agents', { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) throw new Error('This mailbox is available on the local server only.');
+        const response = await fetch('/api/local-agents', { headers: { Authorization: `Bearer ${getAccessToken() || ''}` }, cache: 'no-store', signal: controller.signal });
+        if (!response.ok) throw new Error('Mailbox unavailable. Check your admin access and worker connection.');
         const data = await response.json();
         const run = data.runs.find((row: { id: string }) => row.id === id);
         if (!run) throw new Error('Run not found.');
@@ -35,7 +36,7 @@ export default function AgentMailbox() {
     event.preventDefault(); if (busy) return;
     setBusy(true); setError('');
     try {
-      const response = await fetch('/api/local-agents', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-AluSathi-Request': '1' }, body: JSON.stringify({ action: 'reply', runId: id, text }), signal: AbortSignal.timeout(10000) });
+      const response = await fetch('/api/local-agents', { method: 'POST', headers: { Authorization: `Bearer ${getAccessToken() || ''}`, 'Content-Type': 'application/json', 'X-AluSathi-Request': '1' }, body: JSON.stringify({ action: 'reply', runId: id, text }), signal: AbortSignal.timeout(10000) });
       const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Could not save reply.');
       setText(''); setRefresh(x => x + 1);
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not save reply.'); }

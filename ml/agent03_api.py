@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
-from ml.auth import guard
-from ml.marketplace import api, current_user, text
+from ml.auth import guard, call as auth_call
+from ml.marketplace import api, current_user as cookie_user, text
 from ml.agent03 import opening_message, review_thread, validate_interpretation, adapt_agent02_lead
 
 router = APIRouter(prefix='/agent03')
@@ -16,6 +17,26 @@ def uuid(value: object) -> str:
         return str(UUID(str(value)))
     except (ValueError, TypeError, AttributeError):
         raise HTTPException(400, 'Invalid identifier') from None
+
+
+async def current_user(request: Request):
+    """Use the browser session token without exposing the auth refresh cookie."""
+    authorization = request.headers.get("authorization")
+    if authorization is None:
+        return await cookie_user(request)
+    match = re.fullmatch(r"Bearer ([A-Za-z0-9._~-]{16,8192})", authorization)
+    if not match:
+        raise HTTPException(401, "Sign in to continue")
+    token = match.group(1)
+    try:
+        user = await asyncio.to_thread(auth_call, "user", token=token)
+    except HTTPException as exc:
+        if exc.status_code != 400:
+            raise
+        raise HTTPException(401, "Session expired") from None
+    if not isinstance(user, dict) or not user.get("id"):
+        raise HTTPException(401, "Sign in to continue")
+    return user, token
 
 
 async def operator(request: Request) -> tuple[dict, str]:

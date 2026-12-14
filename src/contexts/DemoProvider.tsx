@@ -1,10 +1,10 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { DemoContext, useDemo } from "./DemoState";
+import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Leaf, Truck, ShieldCheck } from 'lucide-react';
-import { useLanguage } from './LanguageContext';
+import { useLanguage } from './LanguageState';
 import { initializeFarmerAccount } from '@/lib/farmer-profile';
 
-const DemoContext = createContext({ demo: false, setDemo: (_value: boolean) => {} });
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [demo, update] = useState(() => {
     try { const active = sessionStorage.getItem('alusathi-demo') === 'true'; if (active) initializeFarmerAccount(); return active; } catch { return false; }
@@ -16,7 +16,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }
   return <DemoContext.Provider value={{ demo, setDemo }}>{children}</DemoContext.Provider>;
 }
-export const useDemo = () => useContext(DemoContext);
 
 export function DemoEntry() {
   const { setDemo } = useDemo();

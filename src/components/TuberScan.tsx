@@ -418,7 +418,7 @@ export default function TuberScan({ onLeafPhoto }: {
         {checked && readings.length < MAX_PHOTOS && <button className="secondary-main" type="button" onClick={() => { setNeedsMore(true); cancelReview(); setFile(null); setPreview(""); setStatus("ready-more"); }}>{bn ? "আরেক দিকের ছবি দিন" : "Add another angle"}</button>}
 
         {preparing ? <>
-          <p role="status">{bn ? "মডেল প্রস্তুত হচ্ছে। প্রথমবার প্রায় ৯০ এমবি লাগতে পারে।" : "Preparing scanner. First download is about 90 MB."}</p>
+          <p role="status">{bn ? "মডেল প্রস্তুত হচ্ছে। প্রথমবার ডাউনলোডের জন্য ওয়াই-ফাই ব্যবহার করুন।" : "Preparing scanner. Use Wi-Fi for the first download."}</p>
           <progress aria-label={bn ? "প্রস্তুত হচ্ছে" : "Preparing scanner"} />
           <button type="button" className="secondary-main" onClick={() => download.current?.abort()}>{bn ? "বাতিল" : "Cancel"}</button>
         </> : <p>{busy ? (bn ? "ছবি দেখা হচ্ছে…" : "Checking your photo…") : text}</p>}

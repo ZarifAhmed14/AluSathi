@@ -1,3 +1,4 @@
+import { getAccessToken } from '@/integrations/supabase/client';
 import {useCallback,useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {useAuth} from '@/contexts/AuthContext';
@@ -12,7 +13,7 @@ type Message={id:string;conversation_id:string;body:string;direction:string;rece
 type Offer={id:string;conversation_id:string;terms:Record<string,unknown>};
 type Attempt={id:string;draft_id:string;status:string;error_code:string|null;created_at:string};
 type Dashboard={attempts:Attempt[];lots:Lot[];leads:Lead[];conversations:Conversation[];drafts:Draft[];approvals:Approval[];messages:Message[];offers:Offer[];providerConfigured:boolean};
-async function call(path:string,body?:object){const response=await fetch(`/api/agent03/${path}`,body?{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-AluSathi-Request':'1'},body:JSON.stringify(body)}:{credentials:'same-origin'});const result=await response.json();if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Request failed');return result;}
+async function call(path:string,body?:object){const response=await fetch(`/api/agent03/${path}`,body?{method:'POST',credentials:'same-origin',headers:{Authorization:'Bearer '+getAccessToken(),'Content-Type':'application/json','X-AluSathi-Request':'1'},body:JSON.stringify(body)}:{credentials:'same-origin',headers:{Authorization:'Bearer '+getAccessToken()}});const result=await response.json();if(!response.ok)throw Error(typeof result.detail==='string'?result.detail:'Request failed');return result;}
 export default function Agent03Admin(){
  const {user,loading}=useAuth();const [data,setData]=useState<Dashboard|null>(null),[error,setError]=useState(''),[lot,setLot]=useState(''),[lead,setLead]=useState(''),[body,setBody]=useState(''),[evidence,setEvidence]=useState(''),[permission,setPermission]=useState(false),[busy,setBusy]=useState(false);
  const [review,setReview]=useState<{messageId:string;suggestedReply?:string;terms:Record<string,unknown>}|null>(null);

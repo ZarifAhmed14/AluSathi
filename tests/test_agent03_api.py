@@ -9,6 +9,15 @@ USER={'id':'11111111-1111-4111-8111-111111111111'}
 
 class Agent03ApiTests(unittest.TestCase):
     def setUp(self): self.client=TestClient(app)
+    def test_session_token_is_verified_and_scopes_farmer_offers(self):
+        token = "test-access-token-123"
+        with patch("ml.agent03_api.auth_call",return_value=USER) as verify, patch("ml.agent03_api.api",return_value=[]) as query:
+            response=self.client.get("/agent03/offers", headers={"Authorization":"Bearer "+token})
+            self.assertEqual(response.status_code,200)
+            verify.assert_called_once_with("user", token=token)
+            self.assertEqual(query.call_args.kwargs["token"],token)
+        self.assertEqual(self.client.get("/agent03/offers",headers={"Authorization":"Bearer bad"}).status_code,401)
+
     def test_non_operator_cannot_read_admin_data(self):
         with patch('ml.agent03_api.current_user',new=AsyncMock(return_value=(USER,'token'))), patch('ml.agent03_api.api',return_value=[]):
             self.assertEqual(self.client.get('/agent03/admin').status_code,403)

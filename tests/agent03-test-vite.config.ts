@@ -1,4 +1,4 @@
-import { scannerManifest } from '../scanner-manifest';
+import { scannerManifest } from '../scanner-manifest.ts';
 import {defineConfig} from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import path from 'node:path';

@@ -26,7 +26,7 @@ function validate(value, id) {
     photos: value.photos.map(p => ({ src: p.src })), updatedAt: new Date().toISOString(), sample: false };
 }
 
-export function createPublicListings(file, { onPublish = () => {} } = {}) {
+export function createPublicListings(file, { onPublish = () => {}, siteOrigin } = {}) {
   mkdirSync(dirname(resolve(file)), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS public_listings (id TEXT PRIMARY KEY, owner_hash TEXT NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS public_listings_owner ON public_listings(owner_hash);');
@@ -65,10 +65,10 @@ export function createPublicListings(file, { onPublish = () => {} } = {}) {
       response.setHeader('Content-Type','image/jpeg'); response.end(Buffer.from(src.split(',')[1],'base64')); return;
     }
     if (!['PUT','DELETE'].includes(request.method)) { response.setHeader('Allow','GET, PUT, DELETE'); return send(405,{error:'method'}); }
-    const expected = `http://${request.headers.host}`;
-    if (request.headers.origin !== expected || !['localhost','127.0.0.1','[::1]'].includes(new URL(expected).hostname) || request.headers['x-alusathi-request'] !== '1') return send(403,{error:'origin'});
+    const expected = siteOrigin || `http://${request.headers.host}`;
+    if (request.headers.origin !== expected || (!siteOrigin && !['localhost','127.0.0.1','[::1]'].includes(new URL(expected).hostname)) || request.headers['x-alusathi-request'] !== '1') return send(403,{error:'origin'});
     if (!id || parts.length !== 1) return send(400,{error:'invalid'});
-    const now = Date.now(), ip = request.socket.remoteAddress || 'unknown';
+    const now = Date.now(), ip = (siteOrigin && request.headers['x-client-id']) || request.socket.remoteAddress || 'unknown';
     for (const [key, row] of attempts) if (row.until <= now) attempts.delete(key);
     const rate = attempts.get(ip) || { total:0, until:now+60000 };
     if (rate.total >= 30 || attempts.size >= 10000 && !attempts.has(ip)) return send(429,{error:'limit'});
@@ -76,7 +76,7 @@ export function createPublicListings(file, { onPublish = () => {} } = {}) {
     let token = request.headers.cookie?.match(/(?:^|;\s*)alusathi_market_owner=([a-f0-9]{64})(?:;|$)/)?.[1];
     if (!token) {
       token = randomBytes(32).toString('hex');
-      response.setHeader('Set-Cookie',`alusathi_market_owner=${token}; HttpOnly; SameSite=Strict; Path=/api/public-listings; Max-Age=31536000`);
+      response.setHeader('Set-Cookie',`alusathi_market_owner=${token}; HttpOnly; SameSite=Strict; Path=/api/public-listings; Max-Age=31536000${siteOrigin ? "; Secure" : ""}`);
     }
     const owner = createHash('sha256').update(token).digest('hex');
     if (request.method === 'DELETE') return remove.run(id, owner).changes ? send(200,{id}) : send(404,{error:'not_found'});

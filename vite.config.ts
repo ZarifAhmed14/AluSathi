@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { scannerManifest } from "./scanner-manifest";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
@@ -57,6 +58,17 @@ export default defineConfig(({ mode }) => {
   },
   plugins: [
     react(),
+    {
+      name: "compressed-scanner",
+      apply: "build",
+      generateBundle() {
+        if (mode !== "production") return;
+        for (const fileName of ["models/potato_object_clip.onnx","ort-wasm-simd-threaded.wasm"]) {
+          const raw = readFileSync(path.resolve("public", fileName));
+          this.emitFile({ type: "asset", fileName: fileName + ".packed", source: gzipSync(raw) });
+        }
+      },
+    },
     { name: "admin-api", configureServer(server) { server.middlewares.use("/api/admin", (req, res) => void localAdmin(req, res)); }, configurePreviewServer(server) { server.middlewares.use("/api/admin", (req, res) => void admin(req, res)); } },
     { name: "build-identity", generateBundle() {
       const fingerprint = (folders: string[]) => {
@@ -165,7 +177,7 @@ export default defineConfig(({ mode }) => {
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => url.origin === self.location.origin && (/^\/models\/.*\.(onnx|json)$/.test(url.pathname) || /^\/ort-wasm.*\.(wasm|mjs)$/.test(url.pathname)),
+            urlPattern: ({ url }) => url.origin === self.location.origin && (/^\/models\/.*\.(onnx|onnx\.packed|json)$/.test(url.pathname) || /^\/ort-wasm.*\.(wasm|wasm\.packed|mjs)$/.test(url.pathname)),
             handler: "CacheFirst",
             options: { cacheName: "ml-assets-v2", cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 12 } },
           },
