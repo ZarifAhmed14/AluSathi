@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const fs=require('node:fs');
 const base=process.env.BASE_URL||'http://127.0.0.1:4176';
-(async()=>{const browser=await chromium.launch();try{fs.mkdirSync('test-results/buyer-comparison',{recursive:true});for(const lang of ['bn','en'])for(const width of [1440,390]){
+(async()=>{const browser=await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || undefined});try{fs.mkdirSync('test-results/buyer-comparison',{recursive:true});for(const lang of ['bn','en'])for(const width of [1440,390]){
  const page=await browser.newPage({viewport:{width,height:1000},serviceWorkers:'block'});
  await page.addInitScript(lang=>{if(window.top!==window)return;localStorage.setItem('alusathi-lang',lang);localStorage.setItem('alusathi-marketplace-language',lang);localStorage.setItem('alusathi-marketplace-pilot-v1',JSON.stringify({listings:[{id:'no-price-test',farmerName:'Test grower',district:'Rangpur',upazila:'Pirganj',variety:'Diamant',quantityKg:1000,readyDate:'2026-01-01',createdAt:new Date().toISOString()}],offers:[],quotes:[],deals:[]}))},lang);
  await page.goto(base+'/marketplace/buyer.html',{waitUntil:'domcontentloaded'});await page.locator('.lot-card').first().waitFor();
@@ -19,5 +19,17 @@ const base=process.env.BASE_URL||'http://127.0.0.1:4176';
  await form.locator('[name=quantity]').fill('100');await form.locator('[name=resale]').fill('35');await form.locator('[name=other]').fill('-5');await form.locator('[type=submit]').click();assert.equal(await results.locator('table').count(),0);
  await form.locator('[name=other]').fill('500');await form.locator('[type=submit]').click();assert(!(await results.innerText()).includes('৳'));await dialog.screenshot({path:`test-results/buyer-comparison/${lang}-${width}.png`});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  await form.locator('[data-comparison-mode=estimate]').click();const preview=form.locator('.comparison-estimate-totals');assert(await preview.isVisible());assert.equal(await preview.locator('dl > div').count(),3);assert((await preview.innerText()).includes(lang==='bn'?'১৭,৩০০ টাকা':'17,300 taka'));assert.equal(await preview.locator('details').count(),0);await preview.screenshot({path:`test-results/buyer-comparison/estimate-${lang}-${width}.png`});await form.locator('[type=submit]').click();const estimates=await results.locator('tbody tr').nth(1).locator('td').allTextContents();assert.deepEqual(estimates,await preview.locator('dd').allTextContents());await page.mouse.click(2,2);assert.equal(await dialog.count(),0);await toggles.nth(3).click();await page.locator('[data-action="catalogue-compare-open"]').click();await form.locator('[data-comparison-mode=manual]').click();await form.locator('[name=budget]').fill('10000');await form.locator('[name=quantity]').fill('100');await form.locator('[name=resale]').fill('35');await form.locator('[type=submit]').click();assert.equal(await results.locator('thead th').count(),5);await dialog.locator('.comparison-close button').click();await page.locator('[data-action="catalogue-compare-clear"]').click();assert.equal(await page.locator('.catalogue-shortlist-tray').count(),0);assert.equal(await page.locator('.buyer-card-actions [data-action="catalogue-compare-toggle"][aria-pressed=true]').count(),0);
+ await fallback.locator('[data-action="catalogue-compare-toggle"]').click();
+ await toggles.first().click();
+ await page.locator('[data-action="catalogue-compare-open"]').click();
+ await form.locator('[data-comparison-mode=manual]').click();
+ for(const [field,value] of Object.entries({budget:'10000',quantity:'100',resale:'35',other:'500'}))
+   await form.locator('[name='+field+']').fill(value);
+ await form.locator('[type=submit]').click();
+ const mixed=await results.locator('tbody tr').first().locator('td').allTextContents();
+ assert.equal(mixed.length,2);
+ assert.equal(mixed.filter(value=>/Ask the farmer|কৃষকের কাছে/.test(value)).length,1);
+ assert(mixed.some(value=>/[0-9০-৯]/.test(value)));
+ assert(!/Not enough potatoes|এই পরিমাণ আলু নেই/.test(await results.innerText()));
  await page.close();console.log(lang,width,'passed');
  }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

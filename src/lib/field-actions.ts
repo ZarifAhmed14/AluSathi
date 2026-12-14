@@ -5,6 +5,8 @@ export type FieldAction = {
   cause?: string; advice?: "healthy" | "observe" | "late-blight" | "fusarium-wilt" | "leaf-roll-vector"; title?: string; body?: string; image?: string;
   nextDueDate?: string;
   planTask?: { id: string; text: string; why: string; how: string };
+  photoKey?: string;
+  assessments?: { at: string; device: string; condition?: string; cloud?: import("./photo-review").Review | null; conflict: boolean }[];
   tuberModelResult?: "healthy" | "defective";
 };
 

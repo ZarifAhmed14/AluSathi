@@ -1,4 +1,3 @@
-import CloudReview from "./CloudReview";
 import {useEffect,useState} from 'react';
 import {useAuth} from '@/contexts/AuthContext';
 import '@/agent03.css';
@@ -24,8 +23,6 @@ function OfferComparison({offers}: {offers: Offer[]}) {
    const best = rows.every(r => r.net !== null) ? Math.max(...rows.map(r => r.net!)) : null;
    return <details key={lot}><summary>দর তুলনা করুন · {group[0].lot_variety} · {group[0].lot_district}</summary>
      <p>প্রতিটি প্রস্তাবের পরিবহন ও অন্যান্য খরচ দিন। খরচ না থাকলে ০ লিখুন। সংগ্রহ ও পেমেন্টের শর্ত মিলিয়ে নিন।</p>
-     {best !== null && rows.length <= 30 && <CloudReview bn review="offers" data={rows.map(r => r.net)}
-       answers={Object.fromEntries(rows.map((_, i) => [i, 'সর্বোচ্চ নিট দর · প্রস্তাব ' + (i + 1).toLocaleString('bn-BD') + '। টাকা পাওয়ার সময়ও দেখুন।']))} />}
      {rows.map(({o, price, kg, net}, i) => <p key={o.offer_id}>প্রস্তাব {i+1} · {
        typeof price === 'number' && price > 0 && typeof kg === 'number' && kg > 0 && Number.isFinite(price * kg)
        ? "৳" + price + " × " + kg + " কেজি = ৳" + (price * kg).toLocaleString('bn-BD', {maximumFractionDigits: 2})

@@ -43,6 +43,12 @@ export async function reviewPhoto(url: string, signal: AbortSignal): Promise<Rev
     const key = Array.from(new Uint8Array(digest)).join('.');
     const saved = reviews.get(key);
     if (saved && saved.expires > Date.now()) return saved.value;
+    // No photo bytes leave the device until the server confirms configuration.
+    const capability = await fetch('/api/today-ai?capability=photo', {
+      headers: { 'X-Photo-Capability': '1' }, cache: 'no-store',
+      signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+    });
+    if (!capability.ok || (await capability.json()).photoAvailable !== true || signal.aborted) return null;
     const response = await fetch('/api/today-ai', {
       method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
       headers: { 'Content-Type': 'application/json', 'X-Photo-Review': '1' },

@@ -55,7 +55,7 @@ export function budgetContent({t,h,lot,available,requestedQuantity}) {
   ${price ? '' : `<p>${t('তালিকায় কেজির দর নেই। কৃষকের সঙ্গে ঠিক করা দর লিখলে পুরো হিসাব দেখা যাবে।','This listing has no price per kg. Enter the price agreed with the farmer to see the full calculation.')}</p>`}
   <div class="budget-assumed" role="group" aria-label="${t('অন্যান্য খরচ','Other expenses')}"><span>${t('অন্যান্য খরচ','Other expenses')}</span>
     <button type="button" class="button button-outline" data-expense-mode="manual" aria-pressed="false">${t('নিজে লিখুন','Enter yourself')}</button>
-    <button type="button" class="button button-outline" data-expense-mode="estimate" aria-pressed="false" aria-describedby="budget-estimate-method"><span aria-hidden="true">✦</span> ${t('AI দিয়ে হিসাব','Calculate with AI')}</button>
+    <button type="button" class="button button-outline" data-expense-mode="estimate" aria-pressed="false" aria-describedby="budget-estimate-method"><span aria-hidden="true">✦</span> ${t('আনুমানিক খরচ','Estimate costs')}</button>
     <small id="budget-estimate-method">${t('এই হিসাব নির্ধারিত রুটের খরচ দিয়ে করা হয়।','Uses preset route costs.')}</small>
     <div class="budget-estimate-detail" data-estimate-detail hidden><output data-budget-assumed>—</output><dl class="budget-breakdown" data-estimate-lines></dl></div></div>
 

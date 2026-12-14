@@ -106,3 +106,23 @@ sync commands, testing, signing, and backend integration boundaries.
 ## Farmer and buyer discovery
 
 See the [complete buyer-finding guide](docs/BUYER-FINDING-GUIDE.md) for both user journeys, Facebook sources, WhatsApp group setup, shared local listings, privacy, retry behavior and the hosted-storage requirements before a live release.
+
+## Scanner privacy and checks
+
+A new photo starts in device-only mode. The scanner downloads model files on first use. Prepare the scanner on Wi-Fi before testing offline. Loading the detector and its runtime can exceed 100 MB.
+
+Optional online review requires both `GROQ_FREE_CONFIRMED=true` and `GROQ_API_KEY` in the server environment. Confirm current account terms and usage limits before enabling this. Never put the key in a VITE variable. Restart the local server after configuration changes. Leave the flag off for offline and fixture tests.
+
+When the farmer opts in and a scan needs a second opinion, the browser checks server configuration using a bodyless GET to `/api/today-ai?capability=photo` with `X-Photo-Capability: 1`. A failed or negative check prevents image upload. Configuration cannot guarantee a valid key, capacity or provider uptime. A positive check allows the browser to POST a resized JPEG (longest edge at most 640 px) to the AluSathi server for forwarding to Groq. The browser may reuse a recent assessment in memory. Changing the photo clears consent. Clearing consent cannot recall an upload that already started.
+
+Only local subject confirmation can produce a potato result. A disagreement over the subject or visible damage requires another photo or manual review. The notebook keeps dated device and online findings separately. Rechecking the same photo on the same day in the same district preserves earlier warnings. This history uses the existing local field records and their retention limits.
+
+### Local verification
+
+Run `npm ci` with the repository scanner models present. Install the matching Playwright Chromium or set `PLAYWRIGHT_CHANNEL=chrome` to use installed Chrome. Use separate terminals for each server and its tests.
+
+- Run `npm run dev -- --host 127.0.0.1 --port 4176 --strictPort` and then `node tests/scanner-reliability.cjs` and `node tests/buyer-comparison.cjs`. The scanner tests use simulated online responses, including an intentionally wrong answer for an apple.
+- Run `npx vite --config tests/agent03-test-vite.config.ts` on port 5189 and then `node tests/agent03-inbox.cjs`. Both Vite configurations use the same hashed scanner asset manifest.
+- Run `node tests/groq-review.mjs`, `node tests/buyer-budget.mjs` and `npm run check`.
+
+Before a hosted demonstration compare the deployed `/build-info.json` against the intended build. Check `/marketplace/buyer.html`, `/api/public-listings`, `/admin`, `/admin/agents`, `/agent-mailbox` and `/agent-theatre` individually. An HTML route can work while its backend is unavailable. Static deployment alone cannot supply the local SQLite and Python services.
