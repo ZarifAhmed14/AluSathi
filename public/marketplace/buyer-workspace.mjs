@@ -41,7 +41,7 @@ export function workspace(view, c) {
       </div>
       <details class="need-options"><summary>${t('বাজেট ও নোট (চাইলে)','Budget and note (optional)')}</summary><label>${t('আলুর বাজেট (৳)','Potato budget (৳)')}<input name="budget" inputmode="decimal" maxlength="12"></label><label>${t('আর কিছু জানাতে চান?','Anything else?')}<textarea name="note" maxlength="240" rows="2"></textarea></label></details>
       <label class="need-share"><input type="checkbox" name="share" value="yes"> <span>${t('কৃষকেরা আমার প্রোফাইলের ফোন নম্বর দেখতে পারবেন','Let farmers see my profile phone number')}</span></label>
-      <p class="sourcing-footnote">${t('প্রকাশিত চাহিদা ও ফোন নম্বর কৃষকের প্রোফাইলে দেখা যাবে।','Your published request and phone number will be visible in the farmer profile.')}</p>
+      <p class="sourcing-footnote">${t('প্রকাশ করলে আপনার চাহিদা ও ফোন নম্বর সবার দেখার জন্য উন্মুক্ত হবে। কৃষকের প্রোফাইলেও দেখা যাবে।','Publishing makes the request and your phone number public, including in the farmer profile.')}</p>
       <div class="sourcing-actions"><button class="button button-green" type="submit">${t('চাহিদা প্রকাশ করুন','Publish request')}</button><button class="button button-outline" type="submit" value="private">${t('শুধু নিজের জন্য রাখুন','Save privately')}</button><button class="text-arrow" type="button" data-need-clear hidden>${t('এডিট বাতিল করুন','Cancel edit')}</button></div>
       <p class="sourcing-status" role="status"></p>
     </form>
