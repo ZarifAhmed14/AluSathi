@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
 import { isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createBuyerRequests } from './buyer-requests.mjs';
 import { createPublicListings } from './public-listings.mjs';
 import { createLocalAgents } from './local-agents.mjs';
 
@@ -14,6 +15,7 @@ export function createWorker(env = process.env) {
     const received = Buffer.from(req.headers['x-worker-token'] || '');
     return received.length === expected.length && timingSafeEqual(expected, received);
   };
+  const requests = createBuyerRequests(file, { siteOrigin });
   let agents;
   const listings = createPublicListings(file,{siteOrigin,onPublish:(lot,prefs)=>agents.enqueue(lot,prefs)});
   agents = createLocalAgents(file,{
@@ -26,6 +28,7 @@ export function createWorker(env = process.env) {
     res.setHeader('Cache-Control','no-store');
     if (!authorized(req)) { res.writeHead(403); return res.end(); }
     try {
+      if (new URL(req.url, siteOrigin).pathname === '/api/buyer-requests') return await requests(req,res);
       if (req.url === '/api/local-agents') return await agents.handle(req,res);
       if (/^\/api\/public-listings(?:[/?]|$)/.test(req.url)) return await listings(req,res);
       res.writeHead(404); res.end();
@@ -38,6 +41,7 @@ export function createWorker(env = process.env) {
     await new Promise(resolve=>server.close(resolve));
     await agents.close();
     listings.close();
+    requests.close();
   }};
 }
 

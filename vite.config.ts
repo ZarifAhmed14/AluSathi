@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import retailPotatoPrices from "./api/retail-potato-prices.mjs";
 import todayAi from "./api/today-ai.mjs";
+import { createBuyerRequests } from "./server/buyer-requests.mjs";
 import { createPublicListings } from "./server/public-listings.mjs";
 import { VitePWA } from "vite-plugin-pwa";
 import { createAuthHandler } from "./api/auth/[action].mjs";
@@ -81,9 +82,11 @@ export default defineConfig(({ mode }) => {
     { name: "account-api", configureServer(server) { server.middlewares.use("/api/auth", (req, res) => { req.url = `/api/auth${req.url}`; void auth(req, res); }); }, configurePreviewServer(server) { server.middlewares.use("/api/auth", (req, res) => { req.url = `/api/auth${req.url}`; void auth(req, res); }); } },
     { name: "shared-local-listings", configureServer(server) {
       const file = process.env.ALUSATHI_LISTINGS_DB || ".local-data/public-listings.sqlite";
+      const requests = createBuyerRequests(file);
       const handler = createPublicListings(file, { onPublish: (lot, preferences) => agents?.enqueue(lot, preferences) });
       agents = createLocalAgents(file, { groqKey, aiKey: serverEnv.OPENROUTER_API_KEY || "", searchKey: searchEnv.BRAVE_SEARCH_API_KEY || "" });
-      server.httpServer?.once("close", () => { handler.close(); void agents?.close(); });
+      server.httpServer?.once("close", () => { handler.close(); requests.close(); void agents?.close(); });
+      server.middlewares.use((req,res,next) => req.url?.split("?")[0] === "/api/buyer-requests" ? void requests(req,res).catch(() => { res.statusCode=503; res.end(); }) : next());
       server.middlewares.use("/api/local-agents", (request, response) => void agents!.handle(request, response).catch(() => { response.statusCode = 503; response.end(JSON.stringify({ error: "unavailable" })); }));
       server.middlewares.use((request, response, next) => request.url?.split("?")[0].startsWith("/api/public-listings") ? void handler(request,response).catch(() => { response.statusCode=503; response.end(JSON.stringify({error:"unavailable"})); }) : next());
     } },

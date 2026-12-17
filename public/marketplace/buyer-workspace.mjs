@@ -3,6 +3,16 @@ const contactsKey = 'alusathi-buyer-contacts-v1';
 const number = value => Number(String(value).replace(/[০-৯]/g, d => '০১২৩৪৫৬৭৮৯'.indexOf(d)));
 const read = key => { try { const rows = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(rows) ? rows.filter(r => r && typeof r.id === 'string').slice(0, 100) : []; } catch { return []; } };
 const write = (key, rows) => { if(rows.length>100) throw new Error('Record limit reached'); localStorage.setItem(key, JSON.stringify(rows)); };
+async function syncRequest(row, deleting = false) {
+  const response = await fetch('/api/buyer-requests?id=' + encodeURIComponent(row.id), {
+    method: deleting ? 'DELETE' : 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Alusathi-Request': '1' },
+    body: deleting ? undefined : JSON.stringify({ ...row, shareContact: true }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error('Request not synced');
+}
 export function enquiryQuestions(lot, t, condition) {
   return [
     !condition && t('আলুর আকার ও অবস্থা কেমন?', 'What size and condition are the potatoes?'),
@@ -24,13 +34,14 @@ export function workspace(view, c) {
     <form id="buyer-need-form" class="sourcing-panel" data-demo="false">
       <input name="id" type="hidden">
       <div class="sourcing-fields">
+        <label>${t('আলুর জাত (চাইলে)','Variety (optional)')}<input name="variety" maxlength="60"></label>
         <label>${t('কত কেজি লাগবে?','How many kg?')}<input name="quantity" inputmode="decimal" maxlength="10" required></label>
         <label>${t('কোন জেলা থেকে?','Which district?')}<select name="district" required><option value="">${t('জেলা বাছুন','Choose a district')}</option>${districtOptions('')}</select></label>
         <label>${t('কবে লাগবে?','Needed by')}<input name="readyDate" type="date" min="${today}" required></label>
       </div>
       <details class="need-options"><summary>${t('বাজেট ও নোট (চাইলে)','Budget and note (optional)')}</summary><label>${t('আলুর বাজেট (৳)','Potato budget (৳)')}<input name="budget" inputmode="decimal" maxlength="12"></label><label>${t('আর কিছু জানাতে চান?','Anything else?')}<textarea name="note" maxlength="240" rows="2"></textarea></label></details>
       <label class="need-share"><input type="checkbox" name="share" value="yes"> <span>${t('কৃষকেরা আমার প্রোফাইলের ফোন নম্বর দেখতে পারবেন','Let farmers see my profile phone number')}</span></label>
-      <p class="sourcing-footnote">${t('প্রকাশ করলে এই ব্রাউজারের বিক্রির আগে পাতায় দেখা যাবে।','Published requests appear on Before selling in this browser.')}</p>
+      <p class="sourcing-footnote">${t('প্রকাশিত চাহিদা ও ফোন নম্বর কৃষকের প্রোফাইলে দেখা যাবে।','Your published request and phone number will be visible in the farmer profile.')}</p>
       <div class="sourcing-actions"><button class="button button-green" type="submit">${t('চাহিদা প্রকাশ করুন','Publish request')}</button><button class="button button-outline" type="submit" value="private">${t('শুধু নিজের জন্য রাখুন','Save privately')}</button><button class="text-arrow" type="button" data-need-clear hidden>${t('এডিট বাতিল করুন','Cancel edit')}</button></div>
       <p class="sourcing-status" role="status"></p>
     </form>
@@ -47,16 +58,18 @@ export function mountWorkspace(view, c) {
     const form=root.querySelector('form');
     const draw=()=>{
       const rows=read(needsKey);
-      root.querySelector('[data-need-list]').innerHTML=rows.length ? rows.map(row=>`<article class="sourcing-record ${row.paused?'is-paused':''}"><div><span class="sourcing-label">${row.paused?t('বন্ধ','Paused'):t('আলু খুঁজছি','Looking for potatoes')}</span><h3>${kg(row.quantity)} · ${h(districtName(row.district))}</h3><p>${t('দরকার','Needed by')}: ${prettyDate(row.readyDate)}${row.budget?` · ${t('আলুর বাজেট','Potato budget')}: ${money(row.budget)}`:''}</p><p>${h(row.note || '')}</p></div><div class="sourcing-actions"><button class="button button-green" data-need-find="${h(row.id)}">${t('মিল থাকা আলু দেখুন','Find matching lots')}</button><button class="button button-outline" data-need-edit="${h(row.id)}">${t('এডিট করুন','Edit')}</button><button class="button button-outline" data-need-pause="${h(row.id)}">${row.paused?t('আবার চালু','Resume'):t('বন্ধ করুন','Pause')}</button></div></article>`).join('') : `<div class="sourcing-empty"><p>${t('এখনও কোনো চাহিদা নেই।','No potato requests yet.')}</p></div>`;
+      root.querySelector('[data-need-list]').innerHTML=rows.length ? rows.map(row=>`<article class="sourcing-record ${row.paused?'is-paused':''}"><div><span class="sourcing-label">${row.paused?t('বন্ধ','Paused'):t('আলু খুঁজছি','Looking for potatoes')}</span><h3>${kg(row.quantity)} · ${h(districtName(row.district))}${row.variety ? ' · '+h(row.variety) : ''}</h3><p>${t('দরকার','Needed by')}: ${prettyDate(row.readyDate)}${row.budget?` · ${t('আলুর বাজেট','Potato budget')}: ${money(row.budget)}`:''}</p><p>${h(row.note || '')}</p></div><div class="sourcing-actions"><button class="button button-green" data-need-find="${h(row.id)}">${t('মিল থাকা আলু দেখুন','Find matching lots')}</button><button class="button button-outline" data-need-edit="${h(row.id)}">${t('এডিট করুন','Edit')}</button><button class="button button-outline" data-need-pause="${h(row.id)}">${row.paused?t('আবার চালু','Resume'):t('বন্ধ করুন','Pause')}</button></div></article>`).join('') : `<div class="sourcing-empty"><p>${t('এখনও কোনো চাহিদা নেই।','No potato requests yet.')}</p></div>`;
       root.querySelectorAll('.sourcing-record .sourcing-label').forEach((label,i) => {
-        if (!rows[i].paused) label.textContent = rows[i].readyDate < today ? t('সময় পেরিয়েছে','Expired') : rows[i].contact ? t('প্রকাশ হয়েছে','Published') : t('শুধু নিজের জন্য','Private');
+        if (!rows[i].paused) label.textContent = rows[i].readyDate < today ? t('সময় পেরিয়েছে','Expired') : rows[i].shared ? t('প্রকাশ হয়েছে','Published') : t('শুধু নিজের জন্য','Private');
       });
     };
     const reset=()=>{form.reset();form.elements.id.value='';form.querySelector('[data-need-clear]').hidden=true;status('');};
-    form.addEventListener('submit',e=>{
-      e.preventDefault();const v=Object.fromEntries(new FormData(form)),quantity=number(v.quantity),budget=v.budget.trim()?number(v.budget):0;
+    let pending = false;
+    form.addEventListener('submit',async e=>{
+      e.preventDefault(); if (pending) return;
+      const v=Object.fromEntries(new FormData(form)),quantity=number(v.quantity),budget=v.budget.trim()?number(v.budget):0;
       if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000||!Number.isFinite(budget)||budget<0||budget>100000000||!c.validDistrict(v.district)||!/^\d{4}-\d{2}-\d{2}$/.test(v.readyDate)||v.readyDate<today||Number.isNaN(Date.parse(v.readyDate))) {status(t('কেজি, এলাকা, তারিখ ও বাজেট মিলিয়ে দিন।','Check quantity, district, date and budget.'));return;}
-      const row={id:v.id||crypto.randomUUID(),quantity,district:v.district,readyDate:v.readyDate,budget,note:v.note.trim().slice(0,240),paused:false};
+      const row={id:v.id||crypto.randomUUID(),quantity,district:v.district,variety:v.variety.trim().slice(0,60),readyDate:v.readyDate,budget,note:v.note.trim().slice(0,240),paused:false};
       const publish=e.submitter?.value!=='private';
       if(publish){
         if(v.share!=='yes'){status(t('প্রকাশ করতে ফোন নম্বর দেখানোর ঘরে টিক দিন।','To publish, allow farmers to see your phone number.'));form.elements.share.focus();return;}
@@ -64,17 +77,32 @@ export function mountWorkspace(view, c) {
         if(!/^\+?[0-9]{8,15}$/.test(phone)){status(t('শেয়ার করতে আগে প্রোফাইলে ফোন নম্বর দিন।','Add a phone number to your profile before sharing.'));return;}
         row.contact={phone,name:String(c.profile.businessName||c.profile.contactPerson||'').slice(0,100)};
       }
-      try{const rows=read(needsKey);write(needsKey,v.id?rows.map(r=>r.id===v.id?row:r):[row,...rows]);draw();reset();status(publish?t('চাহিদা প্রকাশ হয়েছে।','Request published.'):t('শুধু আপনার জন্য সেভ হয়েছে।','Saved privately.'));}catch{status(t('সেভ হয়নি। আপনার লেখা আছে—আবার চেষ্টা করুন।','Could not save. Your entries remain; try again.'));}
+      const rows = read(needsKey);
+      if (!v.id && rows.length >= 100) { status(t('চাহিদার সীমা পূর্ণ হয়েছে।','Request limit reached.')); return; }
+      pending = true;
+      if (!v.id) form.elements.id.value = row.id;
+      try {
+        if (publish) { await syncRequest(row); row.shared = true; }
+        else if (rows.some(r => r.id === row.id && r.shared && !r.paused && r.readyDate >= today)) await syncRequest(row, true);
+        write(needsKey, [row, ...rows.filter(r => r.id !== row.id)]);
+        draw(); reset();
+        status(publish ? t('চাহিদা প্রকাশ হয়েছে।','Request published.') : t('শুধু আপনার জন্য সেভ হয়েছে।','Saved privately.'));
+      } catch { status(t('চাহিদা সেভ হয়নি। লেখা আছে, আবার চেষ্টা করুন।','Could not save. Your entries remain; try again.')); }
+      finally { pending = false; }
     });
-    root.addEventListener('click',e=>{
+    root.addEventListener('click',async e=>{
+      if (pending) return;
       if(e.target.closest('[data-need-clear]'))reset();
       const button=e.target.closest('[data-need-find],[data-need-edit],[data-need-pause]');if(!button)return;
       const id=button.dataset.needFind||button.dataset.needEdit||button.dataset.needPause,row=read(needsKey).find(r=>r.id===id);if(!row)return;
       if(button.dataset.needFind)findMatches(row);
-      if(button.dataset.needEdit){for(const key of ['id','quantity','district','readyDate','budget','note'])form.elements[key].value=row[key]||'';form.elements.share.checked=Boolean(row.contact);form.querySelector('.need-options').open=Boolean(row.note||row.budget);form.querySelector('[data-need-clear]').hidden=false;form.elements.quantity.focus();}
+      if(button.dataset.needEdit){for(const key of ['id','quantity','district','variety','readyDate','budget','note'])form.elements[key].value=row[key]||'';form.elements.share.checked=Boolean(row.contact);form.querySelector('.need-options').open=Boolean(row.note||row.budget);form.querySelector('[data-need-clear]').hidden=false;form.elements.quantity.focus();}
       if(button.dataset.needPause){
         if(row.paused && row.readyDate<today){status(t('আবার চালু করতে তারিখ বদলান।','Change the date before reopening.'));return;}
-        try{write(needsKey,read(needsKey).map(r=>r.id===id?{...r,paused:!r.paused}:r));draw();root.querySelector(`[data-need-pause="${CSS.escape(id)}"]`)?.focus({preventScroll:true});status(row.paused?t('আবার চালু হয়েছে।','Request reopened.'):t('চাহিদা বন্ধ হয়েছে।','Request closed.'));}catch{status(t('পরিবর্তন সেভ হয়নি।','Change could not be saved.'));}
+        pending = true;
+        try{if (row.shared && row.readyDate >= today) await syncRequest(row, !row.paused);
+        write(needsKey,read(needsKey).map(r=>r.id===id?{...r,paused:!r.paused}:r));draw();root.querySelector(`[data-need-pause="${CSS.escape(id)}"]`)?.focus({preventScroll:true});status(row.paused?t('আবার চালু হয়েছে।','Request reopened.'):t('চাহিদা বন্ধ হয়েছে।','Request closed.'));}catch{status(t('পরিবর্তন সেভ হয়নি।','Change could not be saved.'));}
+        finally { pending = false; }
       }
     });draw();return;
   }
