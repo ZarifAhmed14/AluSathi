@@ -281,12 +281,13 @@ const translations: Record<Language, Record<string, string>> = {
 
 export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   const [language, setLanguageState] = useState<Language>("bn");
-  const [showLanguageModal, setShowLanguageModal] = useState(false);
 
   useEffect(() => {
-    const savedLang = localStorage.getItem("alusathi-lang") || localStorage.getItem("krishimitra-lang");
-    if (savedLang === "en" || savedLang === "bn") {
-      setLanguageState(savedLang);
+    try {
+      const savedLang = localStorage.getItem("alusathi-lang") || localStorage.getItem("krishimitra-lang");
+      if (savedLang === "en" || savedLang === "bn") setLanguageState(savedLang);
+    } catch {
+      // Use the default when browser storage is unavailable.
     }
   }, []);
 
@@ -296,9 +297,12 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
 
   const setLanguage = (lang: Language) => {
     setLanguageState(lang);
-    localStorage.setItem("alusathi-lang", lang);
-    localStorage.removeItem("krishimitra-lang");
-    setShowLanguageModal(false);
+    try {
+      localStorage.setItem("alusathi-lang", lang);
+      localStorage.removeItem("krishimitra-lang");
+    } catch {
+      // Keep the selected language for this visit even if it cannot be saved.
+    }
   };
 
   const t = (key: string): string => {
@@ -306,7 +310,7 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t, showLanguageModal, setShowLanguageModal }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t }}>
       {children}
     </LanguageContext.Provider>
   );
