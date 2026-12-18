@@ -31,6 +31,7 @@ const path = require('node:path');
       await scanner.getByRole('button',{name:'Check photo',exact:true}).click();
       await scanner.locator('.tuber-result').getByText('Potato detected',{exact:true}).waitFor({timeout:90000});
     }
+    await scanner.getByRole('button', {name:'Download on Wi-Fi',exact:true}).waitFor();
     await check();
     const transfers = await page.evaluate(()=>performance.getEntriesByType('resource')
       .filter(r=>/\.onnx(\.packed)?\?|ort-wasm.*\.wasm/.test(r.name))
@@ -48,9 +49,20 @@ const path = require('node:path');
     assert.ok(urls.some(url=>/potato_object_clip\.onnx\.packed\?v=[a-f0-9]{64}$/.test(url)));
     assert.ok(urls.some(url=>/ort-wasm.*\.mjs\?v=[a-f0-9]{64}$/.test(url)));
     assert.ok(urls.some(url=>/ort-wasm.*\.wasm\.packed\?v=[a-f0-9]{64}$/.test(url)));
+    await scanner.getByRole('button', {name:'Download on Wi-Fi',exact:true}).click();
+    await scanner.getByText('Ready to scan offline', {exact:true}).waitFor({timeout:180000});
     await context.setOffline(true);
     await page.reload();
     await check();
+    await scanner.getByText('Ready to scan offline', {exact:true}).waitFor();
+    await page.evaluate(async () => {
+      const cache = await caches.open('ml-assets-v2');
+      const key = (await cache.keys()).find(request => request.url.includes('potato_object_clip'));
+      if (!key || !await cache.delete(key)) throw new Error('Expected detector to be cached');
+    });
+    await page.reload();
+    await scanner.getByRole('button', {name:'Download on Wi-Fi',exact:true}).waitFor();
+    assert.equal(await scanner.getByText('Ready to scan offline', {exact:true}).count(), 0);
     assert.deepEqual(errors, []);
     console.log('Production: legacy model cache removed; hash-versioned models and runtime cached; actual inference passed after offline reload.');
     await context.close();
