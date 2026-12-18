@@ -7,7 +7,28 @@ const path = require('node:path');
   const browser = await chromium.launch({channel:process.env.PLAYWRIGHT_CHANNEL || 'msedge'});
   try {
     const base = server.resolvedUrls.local[0];
-    const context = await browser.newContext();
+    const unopened = await browser.newContext({serviceWorkers:'block', viewport:{width:390,height:844}});
+    await unopened.addInitScript(() => {
+      sessionStorage.setItem('alusathi-demo','true'); sessionStorage.setItem('alusathi-role','farmer');
+      localStorage.setItem('alusathi-lang','en');
+    });
+    const unopenedPage = await unopened.newPage();
+    const scannerChunks = [];
+    unopenedPage.on('request', request => {
+      if (/\/assets\/TuberScan-/.test(request.url())) scannerChunks.push(request.url());
+    });
+    for (const [route, ready] of [['farmer','.farmer-today'],['farmer#profile','.farmer-profile-page'],['farmer#market','.fm-form']]) {
+      await unopenedPage.goto(base + route);
+      await unopenedPage.locator(ready).waitFor();
+      assert.equal(await unopenedPage.locator('.potato-scan').count(),0);
+    }
+    assert.deepEqual(scannerChunks, [], 'Other farmer tabs should not request the scanner chunk');
+    await unopenedPage.locator('.farmer-bottom-tabs a[href="/farmer#photos"]').click();
+    await unopenedPage.locator('.potato-scan').waitFor();
+    assert(scannerChunks.some(url => /\.js$/.test(url)), 'Photos should request the scanner chunk');
+    await unopened.close();
+
+    const context = await browser.newContext({viewport:{width:390,height:844}});
     await context.addInitScript(() => {
       sessionStorage.setItem('alusathi-demo','true'); sessionStorage.setItem('alusathi-role','farmer');
       localStorage.setItem('alusathi-lang','en');
@@ -52,8 +73,15 @@ const path = require('node:path');
     await scanner.getByRole('button', {name:'Download on Wi-Fi',exact:true}).click();
     await scanner.getByText('Ready to scan offline', {exact:true}).waitFor({timeout:180000});
     await context.setOffline(true);
-    await page.reload();
+    await page.goto(base + 'farmer');
+    await page.locator('.farmer-today').waitFor();
+    assert.equal(await scanner.count(),0);
+    await page.locator('.farmer-bottom-tabs a[href="/farmer#photos"]').click();
+    await scanner.getByText('Ready to scan offline', {exact:true}).waitFor();
     await check();
+    await page.locator('.farmer-bottom-tabs a[href="/farmer"]').click();
+    await page.locator('.farmer-bottom-tabs a[href="/farmer#photos"]').click();
+    await scanner.locator('.tuber-result').getByText('Potato detected',{exact:true}).waitFor();
     await scanner.getByText('Ready to scan offline', {exact:true}).waitFor();
     await page.evaluate(async () => {
       const cache = await caches.open('ml-assets-v2');
