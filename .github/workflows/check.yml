@@ -2,6 +2,7 @@ name: Check
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -27,6 +28,7 @@ jobs:
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4175/ > /dev/null
           node tests/leaf-triage.cjs
           node tests/login-roles.cjs
+          node tests/language-preference.cjs
           node tests/farmer-weather.cjs
           node tests/farmer-home-v2.cjs
           node tests/landing-motion.cjs
