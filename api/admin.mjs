@@ -50,6 +50,6 @@ const admin = createAdminHandler({
 });
 
 export default function monitor(req,res) {
-  if (process.env.ALUSATHI_WORKER_URL && req.method === 'GET') return forward(req,res,'agents');
+  if ((process.env.ALUSATHI_WORKER_URL || process.env.ALUSATHI_AGENT_STORE_SECRET) && req.method === 'GET') return forward(req,res,'agents');
   return admin(req,res);
 }

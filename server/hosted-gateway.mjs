@@ -15,11 +15,12 @@ export async function forward(req, res, kind, env = process.env, request = fetch
     res.end(JSON.stringify({ error: reason }));
   };
   try {
+    const cloud = env === process.env && !env.ALUSATHI_WORKER_URL && env.ALUSATHI_AGENT_STORE_SECRET && kind !== 'buyer-requests';
     const secret = env.ALUSATHI_WORKER_TOKEN;
-    if (!secret || secret.length < 32 || !env.ALUSATHI_WORKER_URL || !env.ALUSATHI_SITE_ORIGIN)
+    if (!cloud && (!secret || secret.length < 32 || !env.ALUSATHI_WORKER_URL || !env.ALUSATHI_SITE_ORIGIN))
       return error(503, 'worker_not_configured');
     const site = origin(env.ALUSATHI_SITE_ORIGIN);
-    const worker = origin(env.ALUSATHI_WORKER_URL);
+    const worker = cloud ? null : origin(env.ALUSATHI_WORKER_URL);
     const method = req.method;
     const lots = kind === 'lots';
     const buyerRequests = kind === 'buyer-requests';
@@ -86,7 +87,7 @@ export async function forward(req, res, kind, env = process.env, request = fetch
         if (Buffer.byteLength(body) > limit) return error(413,'too_large');
       }
     }
-    const result = await request(worker+path,{method,headers,body,redirect:'manual',signal:AbortSignal.timeout(12000)});
+    const result = cloud ? await (await import('./agent-cloud.mjs')).handleHosted(path,{method,headers,body}) : await request(worker+path,{method,headers,body,redirect:'manual',signal:AbortSignal.timeout(12000)});
     if (result.status === 302 && /^\/marketplace\/listing-photos\/potato-0[123]\.webp$/.test(result.headers.get('location'))) {
       res.statusCode=302;
       res.setHeader('Location',result.headers.get('location'));

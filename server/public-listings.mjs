@@ -4,27 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { FARMER_LOCATIONS } from '../src/data/farmer-locations.ts';
 
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const photoSource = value => typeof value === 'string' && value.length <= 1_400_000 &&
-  (/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/=]+$/.test(value) || /^\/marketplace\/listing-photos\/potato-0[123]\.webp$/.test(value));
-const text = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
-const phone = value => /^\+?[0-9]{8,15}$/.test(value || '') ? value : '';
-const validDay = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
-
-function validate(value, id) {
-  if (!value || value.id !== id || !(Object.hasOwn(FARMER_LOCATIONS, value.district) || value.district === "Other") || !validDay(value.readyDate) ||
-    !Number.isFinite(value.quantityKg) || value.quantityKg <= 0 || value.quantityKg > 100000 ||
-    !Number.isFinite(value.askingPriceKg) || value.askingPriceKg <= 0 || value.askingPriceKg > 10000 ||
-    !Array.isArray(value.photos) || !value.photos.length || value.photos.length > 3 || value.photos.some(p => !photoSource(p?.src))) throw new Error('invalid');
-  const sharing = value.contactSharingEnabled === true;
-  return { id, variety: text(value.variety, 60) || 'Potatoes', quantityKg: value.quantityKg, askingPriceKg: value.askingPriceKg,
-    district: value.district, districtBn: FARMER_LOCATIONS[value.district]?.bn || "অন্য জেলা", upazila: text(value.upazila, 60), readyDate: value.readyDate,
-    farmerName: text(value.farmerName, 100), notes: text(value.notes, 300), storageDescription: text(value.storageDescription, 200),
-    condition: ['harvested','cold-storage','unharvested'].includes(value.condition) ? value.condition : 'harvested',
-    purpose: ['table','seed','processing'].includes(value.purpose) ? value.purpose : 'unknown',
-    contactSharingEnabled: sharing, phone: sharing ? phone(value.phone) : '', whatsapp: sharing ? phone(value.whatsapp) : '',
-    photos: value.photos.map(p => ({ src: p.src })), updatedAt: new Date().toISOString(), sample: false };
-}
+import { uuid, validate } from './lot-validation.mjs';
 
 export function createPublicListings(file, { onPublish = () => {}, siteOrigin } = {}) {
   mkdirSync(dirname(resolve(file)), { recursive: true });
@@ -85,7 +65,7 @@ export function createPublicListings(file, { onPublish = () => {}, siteOrigin } 
       const chunks=[]; let bytes=0;
       for await (const chunk of request) { bytes+=chunk.length; if (bytes>4_300_000) return send(413,{error:'too_large'}); chunks.push(chunk); }
       const input = JSON.parse(Buffer.concat(chunks).toString());
-      const lot = validate(input, id);
+      const lot = validate(input, id, FARMER_LOCATIONS);
       const previous = read.get(id);
       lot.createdAt = previous ? JSON.parse(previous.payload).createdAt || JSON.parse(previous.payload).updatedAt : lot.updatedAt;
       if (!previous && (count.get(owner).total >= 100 || db.prepare("SELECT count(*) AS total FROM public_listings").get().total >= 2000)) return send(429,{error:'limit'});
