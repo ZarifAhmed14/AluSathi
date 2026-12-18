@@ -100,6 +100,8 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       await form.getByLabel('টাকা',{exact:true}).fill('2000');
       await form.getByLabel('নোট',{exact:true}).fill('Truck');
       await form.getByRole('button',{name:'খরচ রাখুন',exact:true}).click();
+      await form.waitFor({state:'hidden'});
+      await page.locator('.notebook-message').filter({hasText:'খাতায় রাখা হয়েছে।'}).waitFor();
       await page.reload();
       await page.locator('.notebook-heading button').filter({hasText:'হিসাব করুন'}).click();
       const calc = page.locator('.notebook-calculator');

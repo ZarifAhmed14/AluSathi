@@ -22,7 +22,8 @@ export async function forward(req, res, kind, env = process.env, request = fetch
     const worker = origin(env.ALUSATHI_WORKER_URL);
     const method = req.method;
     const lots = kind === 'lots';
-    if (!(lots ? ['GET','PUT','DELETE'] : ['GET','POST']).includes(method)) return error(405,'method');
+    const buyerRequests = kind === 'buyer-requests';
+    if (!((lots || buyerRequests) ? ['GET','PUT','DELETE'] : ['GET','POST']).includes(method)) return error(405,'method');
     if (method !== 'GET' && (req.headers.origin !== site || req.headers['x-alusathi-request'] !== '1'))
       return error(403, 'origin');
     const headers = { 'x-worker-token': secret };
@@ -40,6 +41,14 @@ export async function forward(req, res, kind, env = process.env, request = fetch
         } else if (url.searchParams.has('offset')) path += '?offset='+encodeURIComponent(url.searchParams.get('offset'));
       }
       const owner = req.headers.cookie?.match(/(?:^|;\s*)(alusathi_market_owner=[a-f0-9]{64})(?:;|$)/);
+      if (owner) headers.cookie = owner[1];
+      const ip = (env.VERCEL === '1' && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown';
+      headers['x-client-id'] = createHash('sha256').update(ip).digest('hex');
+    } else if (buyerRequests) {
+      const url = new URL(req.url, site);
+      if (url.pathname !== '/api/buyer-requests') return error(404, 'path');
+      path = url.pathname + url.search;
+      const owner = req.headers.cookie?.match(/(?:^|;\s*)(alusathi_request_owner=[a-f0-9]{64})(?:;|$)/);
       if (owner) headers.cookie = owner[1];
       const ip = (env.VERCEL === '1' && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown';
       headers['x-client-id'] = createHash('sha256').update(ip).digest('hex');
@@ -85,7 +94,7 @@ export async function forward(req, res, kind, env = process.env, request = fetch
     }
     if (![200,204,400,401,403,404,405,409,413,415,429,503].includes(result.status)) return error(502,'unexpected_worker_response');
     const cookie = result.headers.get('set-cookie');
-    if (lots && cookie?.startsWith('alusathi_market_owner=')) res.setHeader('Set-Cookie', cookie);
+    if ((lots && cookie?.startsWith('alusathi_market_owner=')) || (buyerRequests && cookie?.startsWith('alusathi_request_owner='))) res.setHeader('Set-Cookie', cookie);
     res.setHeader('Content-Type',result.headers.get('content-type')==='image/jpeg'?'image/jpeg':'application/json');
     res.statusCode=result.status;
     res.end(Buffer.from(await result.arrayBuffer()));

@@ -1,35 +1,52 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { DISTRICT_NAMES } from "@/lib/district-names";
 
-const key = "alusathi-buyer-needs-v1";
-type Request = { id: string; district: string; quantity: number; readyDate: string; budget: number; note: string; paused: boolean; contact: { name: string; phone: string } };
-function read(): Request[] {
-  try {
-    const rows: unknown = JSON.parse(localStorage.getItem(key) || "[]");
-    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Dhaka" });
-    return Array.isArray(rows) ? rows.slice(0, 100).filter(r => r && !r.paused && typeof r.id === "string" && typeof r.district === "string" && Number.isFinite(r.quantity) && r.quantity > 0 && typeof r.readyDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.readyDate) && r.readyDate >= today && typeof r.note === "string" && typeof r.contact?.name === "string" && typeof r.contact?.phone === "string" && /^\+?[0-9]{8,15}$/.test(r.contact.phone)) : [];
-  } catch { return []; }
-}
+type Request = { id: string; district: string; variety: string; quantity: number; readyDate: string; budget: number; note: string; contact: { name: string; phone: string } };
 
-export default function LocalBuyerRequests() {
+export default function BuyerRequests() {
   const { language } = useLanguage();
   const t = (bn: string, en: string) => language === "bn" ? bn : en;
-  const [rows, setRows] = useState(read);
+  const [rows, setRows] = useState<Request[]>([]);
+  const [status, setStatus] = useState<"loading" | "loaded" | "error">("loading");
   useEffect(() => {
-    const refresh = () => setRows(read());
-    window.addEventListener("storage", refresh);
+    let pending: AbortController | undefined;
+    const refresh = async () => {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      try {
+        const response = await fetch("/api/buyer-requests", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
+        if (!response.ok) throw new Error("Unavailable");
+        const result: Request[] = await response.json();
+        if (!Array.isArray(result)) throw new Error("Unavailable");
+        if (controller.signal.aborted) return;
+        setRows(result.filter(row => row && /^\+?[0-9]{8,15}$/.test(row.contact?.phone || "")));
+        setStatus("loaded");
+      } catch {
+        if (!controller.signal.aborted) { setRows([]); setStatus("error"); }
+      }
+    };
+    void refresh();
     window.addEventListener("focus", refresh);
-    return () => { window.removeEventListener("storage", refresh); window.removeEventListener("focus", refresh); };
+    window.addEventListener("online", refresh);
+    return () => {
+      pending?.abort();
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+    };
   }, []);
   const format = new Intl.NumberFormat(t("bn-BD", "en-BD"));
-  return <section className="prep-lot">
-    <h2>{t("ক্রেতারা যে আলু খুঁজছেন", "What buyers are looking for")}</h2>
-    <p>{t("দর ও নেওয়ার সময় ঠিক করতে সরাসরি কথা বলুন। শুধু এই ব্রাউজারে শেয়ার করা চাহিদা এখানে দেখা যায়।", "Talk directly to agree on price and pickup. Only requests shared in this browser appear here.")}</p>
-    {rows.length ? <ul className="divide-y">{rows.map(row => <li className="py-4" key={row.id}>
-      <h3>{row.contact.name || t("ক্রেতা", "Buyer")} · {format.format(row.quantity)} {t("কেজি", "kg")}</h3>
-      <p>{row.district} · {t("দরকার", "Needed by")}: {row.readyDate}{Number.isFinite(row.budget) && row.budget > 0 ? ` · ${t("বাজেট", "Budget")}: ৳${format.format(row.budget)}` : ""}</p>
-      {row.note && <p className="break-words">{row.note}</p>}
-      <a className="underline" href={`tel:${row.contact.phone}`}>{t("ক্রেতাকে ফোন করুন", "Call buyer")} · {row.contact.phone}</a>
-    </li>)}</ul> : <p>{t("এখন শেয়ার করা কোনো চাহিদা নেই।", "No shared requests right now.")}</p>}
+  return <section className="profile-sale-section" aria-labelledby="profile-requests-title">
+    <header><div><h2 id="profile-requests-title">{t("ক্রেতাদের আলুর চাহিদা", "Buyer requests")}</h2>
+      <p>{t("দর ও আলু নেওয়ার সময় ঠিক করতে ক্রেতার সঙ্গে সরাসরি কথা বলুন।", "Talk directly to buyers to agree on price and pickup.")}</p></div></header>
+    {status === "loading" ? <p role="status">{t("চাহিদা দেখা হচ্ছে…", "Loading requests…")}</p> :
+      status === "error" ? <p role="status">{t("চাহিদা দেখা যাচ্ছে না। ইন্টারনেট দেখে আবার প্রোফাইল খুলুন।", "Requests are unavailable. Check your connection and reopen the profile.")}</p> :
+      rows.length ? <ul className="divide-y">{rows.map(row => <li className="py-4 break-words" key={row.id}>
+        <h3>{row.variety || t("আলু", "Potatoes")} · {format.format(row.quantity)} {t("কেজি", "kg")}</h3>
+        <p>{language === "bn" ? DISTRICT_NAMES[row.district] || row.district : row.district} · {t("দরকার", "Needed by")}: {row.readyDate}{row.budget > 0 ? " · " + t("বাজেট", "Budget") + ": ৳" + format.format(row.budget) : ""}</p>
+        {row.note && <p>{row.note}</p>}
+        <a className="underline" href={"tel:" + row.contact.phone}>{t("ক্রেতাকে ফোন করুন", "Call buyer")} · {row.contact.name || row.contact.phone}</a>
+      </li>)}</ul> : <p>{t("এখন প্রকাশিত কোনো চাহিদা নেই।", "No active buyer requests yet.")}</p>}
   </section>;
 }
