@@ -310,10 +310,11 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
   const [blurWarning, setBlurWarning] = useState(false);
   const [leafOpen, setLeafOpen] = useState(false);
   const [farmerView, setFarmerView] = useState(() => window.location.hash.slice(1) || "today");
+  const [hasOpenedPhotos, setHasOpenedPhotos] = useState(false);
   const location = useLocation();
   useEffect(() => {
     if (!farmerHome) return;
-    const update = () => { const hash = window.location.hash.slice(1); const candidate = hash === "profile-messages" ? "profile" : hash === "tuber" ? "photos" : hash === "hisab" ? "diary" : hash || "today"; const view = ["today", "season", "photos", "diary", "profile", "market", "my-listings", "interest", "settings", "tools", "help"].includes(candidate) ? candidate : "today"; setFarmerView(view); window.scrollTo({ top: 0, behavior: "instant" }); };
+    const update = () => { const hash = window.location.hash.slice(1); const candidate = hash === "profile-messages" ? "profile" : hash === "tuber" ? "photos" : hash === "hisab" ? "diary" : hash || "today"; const view = ["today", "season", "photos", "diary", "profile", "market", "my-listings", "interest", "settings", "tools", "help"].includes(candidate) ? candidate : "today"; setFarmerView(view); if (view === "photos") setHasOpenedPhotos(true); window.scrollTo({ top: 0, behavior: "instant" }); };
     update(); window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, [farmerHome, location.hash]);
@@ -448,7 +449,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
 
   function startScan(nextMode: ScanMode, nextFollowUp?: string) {
     if (loading) return;
-    if (farmerHome) { window.location.hash = "photos"; setFarmerView("photos"); }
+    if (farmerHome) { window.location.hash = "photos"; setFarmerView("photos"); setHasOpenedPhotos(true); }
     setLeafOpen(true);
     setReportImage(null);
     setMode(nextMode); setFile(null); setPreview(null); setResult(null); setFieldResults([]); setFieldThumbnails([]); setError(""); setBlurWarning(false);
@@ -602,7 +603,8 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         <span className="field-bird field-bird-two"><svg viewBox="0 0 62 28" fill="none"><path d="M2 21 Q15 2 30 17 Q45 2 60 21" /></svg></span>
       </div>}
       {farmerHome && farmerView === "photos" && <section className="app-shell photo-page-titlebar" aria-labelledby="photo-page-title"><div className="farmer-greeting"><div><h1 id="photo-page-title">{language === "bn" ? "ছবি দিন" : "Add a photo"}</h1><p>{language === "bn" ? "ছবি বাছুন → ফল দেখুন → আজকের কাজে যান।" : "Choose a photo → See the result → Go to today's tasks."}</p></div></div><p className="photo-crop-age"><span>{language === "bn" ? "চাষের সময়" : "Crop age"}</span><strong>{age !== null || demo ? `${(age ?? 8).toLocaleString(language === "bn" ? "bn-BD" : "en-GB")} ${language === "bn" ? "দিন" : "days"}` : (language === "bn" ? "দেওয়া নেই" : "Not provided")}</strong></p></section>}
-      <div hidden={farmerHome && farmerView !== "photos"} className={farmerHome ? "" : "landing-reveal"}><Suspense fallback={<div id="scan" className="app-shell py-12 photo-scanner-loading" role="status">{language === "bn" ? "ছবি স্ক্যানার খুলছে…" : "Opening photo check..."}</div>}><TuberScan onLeafPhoto={useLeafPhoto} /></Suspense></div>
+      {/* Defer the scanner until Photos opens; keep its in-progress state when changing tabs. */}
+      {(!farmerHome || farmerView === "photos" || hasOpenedPhotos) && <div hidden={farmerHome && farmerView !== "photos"} className={farmerHome ? "" : "landing-reveal"}><Suspense fallback={<div id="scan" className="app-shell py-12 photo-scanner-loading" role="status">{language === "bn" ? "ছবি স্ক্যানার খুলছে…" : "Opening photo check..."}</div>}><TuberScan onLeafPhoto={useLeafPhoto} /></Suspense></div>}
       {(!farmerHome || farmerView === "photos") && <details className="app-shell leaf-check-details" open={leafOpen} onToggle={event => setLeafOpen(event.currentTarget.open)}><summary>{language === "bn" ? "গাছের পাতায় সমস্যা?" : "Problem with the plant’s leaves?"}</summary>
       <section id="leaf-scan" ref={scanRef} className="app-shell scroll-mt-24 py-16 sm:py-24">
         <div className="photo-capture-actions mb-4"><PhotoCameraButton onCapture={chooseFile} disabled={loading || scanComplete || Boolean(result && !result.quality_warning)} /></div>
