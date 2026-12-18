@@ -15,6 +15,7 @@ export function createBuyerRequests(file, { siteOrigin } = {}) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS buyer_requests (id TEXT PRIMARY KEY, owner TEXT NOT NULL, due TEXT NOT NULL, payload TEXT NOT NULL, updated TEXT NOT NULL)');
   const list = db.prepare('SELECT payload FROM buyer_requests WHERE due >= ? ORDER BY updated DESC LIMIT 100');
+  const mine = db.prepare('SELECT payload FROM buyer_requests WHERE owner=? AND due >= ? ORDER BY updated DESC');
   const write = db.prepare('INSERT INTO buyer_requests VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET due=excluded.due,payload=excluded.payload,updated=excluded.updated WHERE buyer_requests.owner=excluded.owner');
   const remove = db.prepare('DELETE FROM buyer_requests WHERE id=? AND owner=?');
   const count = db.prepare('SELECT count(*) AS total FROM buyer_requests WHERE owner=?');
@@ -30,7 +31,18 @@ export function createBuyerRequests(file, { siteOrigin } = {}) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     const today = day();
-    if (req.method === 'GET') return reply(200, list.all(today).map(row => JSON.parse(row.payload)));
+    const token = req.headers.cookie?.match(/(?:^|;\s*)alusathi_request_owner=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const setOwner = value => res.setHeader('Set-Cookie', 'alusathi_request_owner=' + value +
+      '; HttpOnly; SameSite=Strict; Path=/api/buyer-requests; Max-Age=31536000' + (siteOrigin ? '; Secure' : ''));
+    if (req.method === 'GET') {
+      const own = new URL(req.url, 'http://localhost').searchParams.has('mine');
+      if (own && !token) {
+        setOwner(randomBytes(32).toString('hex'));
+        return reply(200, []);
+      }
+      const rows = own ? mine.all(ownerHash(token), today) : list.all(today);
+      return reply(200, rows.map(row => JSON.parse(row.payload)));
+    }
     if (!['PUT', 'DELETE'].includes(req.method)) return reply(405, { error: 'method' });
     const origin = siteOrigin || 'http://' + req.headers.host;
     if (req.headers.origin !== origin || req.headers['x-alusathi-request'] !== '1' ||
@@ -44,7 +56,6 @@ export function createBuyerRequests(file, { siteOrigin } = {}) {
     if (rate.total >= 20 || (limits.size >= 10000 && !limits.has(ip))) return reply(429, { error: 'limit' });
     rate.total++;
     limits.set(ip, rate);
-    let token = req.headers.cookie?.match(/(?:^|;\s*)alusathi_request_owner=([a-f0-9]{64})(?:;|$)/)?.[1];
     if (req.method === 'DELETE') return token && remove.run(id, ownerHash(token)).changes ? reply(200, { id }) : reply(404, { error: 'not_found' });
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return reply(415, { error: 'json_required' });
     try {
@@ -57,20 +68,22 @@ export function createBuyerRequests(file, { siteOrigin } = {}) {
       }
       const v = JSON.parse(Buffer.concat(chunks).toString());
       const readyDate = v?.readyDate;
-      const number = text(v?.contact?.phone, 16);
-      if (v?.shareContact !== true || !phone.test(number) || !Object.hasOwn(FARMER_LOCATIONS, v.district) ||
+      const number = v?.contact?.phone;
+      if (v?.shareContact !== true || typeof number !== 'string' || !phone.test(number) ||
+          typeof v.district !== 'string' || typeof readyDate !== 'string' || !Object.hasOwn(FARMER_LOCATIONS, v.district) ||
           !Number.isFinite(v.quantity) || v.quantity <= 0 || v.quantity > 1000000 ||
           !Number.isFinite(v.budget) || v.budget < 0 || v.budget > 100000000 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(readyDate || '') || readyDate < today ||
           !Number.isFinite(Date.parse(readyDate)) || new Date(readyDate).toISOString().slice(0, 10) !== readyDate) return reply(400, { error: 'invalid' });
       const record = { id, district: v.district, variety: text(v.variety, 60), quantity: v.quantity, readyDate, budget: v.budget, note: text(v.note, 240), contact: { phone: number, name: text(v.contact.name, 100) } };
       expire.run(today);
-      const owner = ownerHash(token || (token = randomBytes(32).toString('hex')));
+      if (!token) return reply(403, { error: 'cookies_required' });
+      const owner = ownerHash(token);
       const existing = db.prepare('SELECT owner FROM buyer_requests WHERE id=?').get(id);
       if (existing && existing.owner !== owner) return reply(404, { error: 'not_found' });
       if (!existing && (count.get(owner).total >= 100 || total.get().total >= 2000)) return reply(429, { error: 'limit' });
       write.run(id, owner, readyDate, JSON.stringify(record), new Date().toISOString());
-      res.setHeader('Set-Cookie', 'alusathi_request_owner=' + token + '; HttpOnly; SameSite=Strict; Path=/api/buyer-requests; Max-Age=31536000' + (siteOrigin ? '; Secure' : ''));
+      setOwner(token);
       return reply(200, { id });
     } catch (error) {
       return reply(error instanceof SyntaxError ? 400 : 503, { error: 'could_not_publish' });

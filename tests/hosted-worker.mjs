@@ -56,7 +56,11 @@ try{
   const future=new Date(Date.now()+3*86400000).toLocaleDateString('sv-SE',{timeZone:'Asia/Dhaka'});
   const request={ district:'Rangpur', variety:'Diamant', quantity:450, readyDate:future, budget:0, contact:{ name:'Test buyer',phone:'00000000000' } };
   assert.equal((await call(requestUrl,'PUT',{},request)).statusCode,400);
-  const published=await call(requestUrl,'PUT',{},{...request,shareContact:true});
+  const publish = headers => call(requestUrl,'PUT',headers,{...request,shareContact:true});
+  assert.equal((await publish({})).statusCode,403);
+  const session = async () => (await call(requestsPath+'?mine')).headers['Set-Cookie'].split(';')[0];
+  const ownerHeaders = {cookie:await session()};
+  const published=await publish(ownerHeaders);
   assert.equal(published.statusCode,200);
   assert.match(published.headers['Set-Cookie'],/HttpOnly; SameSite=Strict; Path=\/api\/buyer-requests.*; Secure/);
   const buyerCookie=published.headers['Set-Cookie'].split(';')[0];
@@ -67,6 +71,11 @@ try{
   assert.equal(hostedRequests[0].id,requestId);
   assert.equal(hostedRequests[0].contact.phone,request.contact.phone);
   assert.equal(hostedRequests[0].owner,undefined);
+  const other = {cookie:await session()};
+  assert.deepEqual((await call(requestsPath+'?mine','GET',other)).data,[]);
+  assert.deepEqual((await call(requestsPath+'?mine','GET',ownerHeaders)).data,hostedRequests);
+  assert.equal((await publish(other)).statusCode,404);
+  assert.equal((await call(requestUrl,'DELETE',other)).statusCode,404);
   assert.equal((await call(requestUrl,'DELETE')).statusCode,404);
   assert.equal((await call(requestUrl,'DELETE',{cookie:buyerCookie})).statusCode,200);
   assert.deepEqual((await call(requestsPath)).data,[]);

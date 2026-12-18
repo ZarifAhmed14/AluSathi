@@ -47,6 +47,34 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4193';
     await form.getByText('Request closed.',{exact:true}).waitFor();
     await farmerPage.reload();
     await card.getByText('No active buyer requests yet.').waitFor();
+    await buyerPage.evaluate(() => {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === 'alusathi-buyer-needs-v1') throw new DOMException('Full','QuotaExceededError');
+        return set.call(this, key, value);
+      };
+    });
+    await buyerPage.locator('[data-need-pause]').click();
+    await form.getByText('Request published. Browser copy could not be saved.').waitFor();
+    assert.equal((await (await farmer.request.get(endpoint)).json()).filter(row=>row.id===request.id).length,1);
+    await buyerPage.evaluate(() => localStorage.removeItem('alusathi-buyer-needs-v1'));
+    await buyerPage.reload();
+    await buyerPage.getByRole('button',{name:'Pause',exact:true}).click();
+    await form.getByText('Request closed.',{exact:true}).waitFor();
+    assert(!(await (await farmer.request.get(endpoint)).json()).some(row=>row.id===request.id));
+    await buyerPage.route('**/api/buyer-requests?id=*', async route => {
+      const response = await route.fetch();
+      assert.equal(response.status(),200);
+      await route.abort();
+    }, {times:1});
+    await buyerPage.locator('[data-need-pause]').click();
+    await form.getByText(/Publication status unknown/).waitFor();
+    await buyerPage.reload();
+    await buyerPage.getByRole('button',{name:'Pause',exact:true}).click();
+    await form.getByText('Request closed.',{exact:true}).waitFor();
+    assert.equal((await (await farmer.request.get(endpoint)).json()).length,0);
+    console.log('PASS: lost publication response and recovery.');
+    console.log('PASS: storage failure, recovery after reload, owner withdrawal.');
     console.log('PASS: private draft, opted-in publication, separate farmer profile, owner-only close, and removal.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
