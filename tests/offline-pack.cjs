@@ -13,13 +13,12 @@ const { chromium } = require('playwright');
     await page.route('**/api/auth/**', route => route.fulfill({json:{user:null}}));
     await page.goto(new URL('/farmer#photos', process.env.BASE_URL || 'http://127.0.0.1:4175').href);
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
-    const prepare = page.getByRole('button',{name:'Prepare offline scanner'});
+    const prepare = page.getByRole('button',{name:'Download on Wi-Fi'});
     await prepare.click();
-    await page.getByText('Offline scanner files verified.').waitFor({timeout:180000});
+    await page.getByText('Ready to scan offline').waitFor({timeout:180000});
     await page.context().setOffline(true);
     await page.reload({ waitUntil:'domcontentloaded' });
-    await prepare.click();
-    await page.getByText('Offline scanner files verified.').waitFor();
+    await page.getByText('Ready to scan offline').waitFor();
     for (const offline of [true, false]) {
       await page.context().setOffline(offline);
       await page.reload({ waitUntil:'domcontentloaded' });

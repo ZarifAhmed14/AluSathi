@@ -4,8 +4,6 @@ interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
   t: (key: string) => string;
-  showLanguageModal: boolean;
-  setShowLanguageModal: (show: boolean) => void;
 }
 
 export const LanguageContext = createContext<LanguageContextType | undefined>(undefined);

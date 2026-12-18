@@ -45,3 +45,4 @@ __pycache__/
 
 
 .local-data/
+/supabase/.temp/
