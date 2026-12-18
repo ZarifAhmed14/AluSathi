@@ -43,19 +43,22 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       await full.evaluate(img => img.decode());
       assert.match(await full.evaluate(img => img.currentSrc), /\/listing-photos\/[^/]+-(320|640)\.webp$/);
       const box = await full.boundingBox();
+      const originalSrc = await full.getAttribute('src');
+      const detailsButton = card.getByRole('button',{name:'View details'});
+      const lotId = await detailsButton.getAttribute('data-id');
       if (baseline) {
         const before = await buyer.newPage();
         await before.route('**/marketplace/app.js*', route => route.fulfill({body:baseline,contentType:'application/javascript'}));
         await before.goto(marketURL);
-        const original = before.locator('.lot-card '+photoSelector).first();
+        const sameLot = before.locator('.lot-card').filter({has:before.locator('button[data-id="'+lotId+'"]')});
+        const original = sameLot.locator('img.lot-photo[src="'+originalSrc+'"]').first();
         await original.scrollIntoViewIfNeeded();
         await original.evaluate(img => img.decode());
         const oldBox = await original.boundingBox();
         assert.equal(box.width,oldBox.width);
         assert(Math.abs(box.height-oldBox.height) < 1, 'Displayed photo height must not change by a pixel');
       }
-      const originalSrc = await full.getAttribute('src');
-      await card.getByRole('button',{name:'View details'}).click();
+      await detailsButton.click();
       const detail = market.locator('.catalogue-detail-gallery .lot-photo');
       await detail.waitFor();
       assert.equal(await detail.getAttribute('src'), originalSrc);
