@@ -8,7 +8,7 @@ import '@/admin.css';
 import AgentPipeline from '@/components/AgentPipeline';
 
 type Lot = { id: string; variety: string; farmerName: string; district: string; quantityKg: number; askingPriceKg: number; readyDate: string };
-type Run = { id: string; lot_id: string; status: string; stage: string; updated_at: string; mode?: string; reason?: string; leads?: { title: string; url: string; description: string }[]; offer?: { gross: number; net: number | null; remainingKg: number; issues: string[] } | null };
+type Run = { id: string; lot_id: string; status: string; stage: string; updated_at: string; mode?: string; decision?: string; reason?: string; leads?: { title: string; url: string; description: string }[]; offer?: { gross: number; net: number | null; remainingKg: number; issues: string[] } | null };
 type AgentEvent = { id: string; run_id: string; kind: string; agent: string; body: string; provider_message_id: string | null; created_at: string };
 type Snapshot = { runs: Run[]; events: AgentEvent[]; checkedAt: string; monitoringAvailable: boolean; localAccess?: boolean; connections?: { ai: boolean; search: boolean; tavily?: boolean; messaging: string } };
 
@@ -76,7 +76,7 @@ export default function Admin() {
   }
   const n = (value: number) => Number(value).toLocaleString(bn ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 });
   const time = (value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(bn ? 'bn-BD' : 'en-GB') : '—';
-  const statuses: Record<string, string> = { blocked: t('সংযোগের অপেক্ষায়', 'Blocked'), waiting_reply: t('উত্তরের অপেক্ষায়', 'Waiting for reply'), queued: t('অপেক্ষায়', 'Queued'), running: t('চলছে', 'Running'), needs_approval: t('অনুমোদন চাই', 'Needs approval'), completed: t('শেষ হয়েছে', 'Completed'), failed: t('ব্যর্থ', 'Failed'), stopped: t('বন্ধ', 'Stopped') };
+  const statuses: Record<string, string> = { archived: t('পুরোনো', 'Archived'), blocked: t('সংযোগের অপেক্ষায়', 'Blocked'), waiting_reply: t('উত্তরের অপেক্ষায়', 'Waiting for reply'), queued: t('অপেক্ষায়', 'Queued'), running: t('চলছে', 'Running'), needs_approval: t('অনুমোদন চাই', 'Needs approval'), completed: t('শেষ হয়েছে', 'Completed'), failed: t('ব্যর্থ', 'Failed'), stopped: t('বন্ধ', 'Stopped') };
   const stages = [['discovery', t('ক্রেতা খোঁজা', 'Buyer discovery')], ['outreach', t('যোগাযোগ', 'Outreach')], ['conversation', t('ক্রেতার সাথে কথা', 'Conversation')], ['followup', t('পরবর্তী যোগাযোগ', 'Follow-up')]];
   const lot = lots.find(row => row.id === selected);
   const lotRuns = snapshot?.runs.filter(row => row.lot_id === selected) || [];
@@ -121,6 +121,7 @@ export default function Admin() {
         {run?.leads?.map(lead => <p key={lead.url}><a href={/^https:\/\//.test(lead.url) ? lead.url : undefined} target="_blank" rel="noopener noreferrer">{lead.title}</a><small>{lead.description}</small></p>)}
         {run?.stage === 'outreach' && run.status === 'needs_approval' && <><label className="admin-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/>{t('খসড়া দেখে স্থানীয় মেইলবক্সে পাঠানোর অনুমতি দিচ্ছি।', 'I reviewed the draft and approve delivery to the local mailbox.')}</label><button disabled={acting || !consent} onClick={() => void agentAction('send_local')}>{t('স্থানীয় মেইলবক্সে পাঠান', 'Send to local mailbox')}</button></>}
         {run && ['waiting_reply','needs_approval','blocked','failed'].includes(run.status) && run.stage !== 'discovery' && <Link className="admin-mailbox-link" to={`/agent-mailbox?run=${encodeURIComponent(run.id)}`}>{t('ক্রেতার স্থানীয় মেইলবক্স খুলুন', 'Open buyer’s local mailbox')} →</Link>}
+        {run?.decision && <p>{run.decision==='discuss' ? t('কৃষক আলোচনা এগিয়ে নিতে চান', 'Farmer wants to discuss') : t('কৃষক এখন আগ্রহী নন', 'Farmer declined for now')}</p>}
         {run?.offer && <div className="admin-empty"><h3>{t('কৃষকের পর্যালোচনার জন্য প্রস্তাব', 'Offer for farmer review')}</h3><p>{t('মোট দর', 'Gross')}: ৳{n(run.offer.gross)} · {t('অবশিষ্ট আলু', 'Uncommitted potatoes')}: {n(run.offer.remainingKg)} kg</p><ul>{run.offer.issues.map(issue => <li key={issue}>{issue}</li>)}</ul><strong>{t('কোনো আলু বিক্রি বা বুক করা হয়নি।', 'No potatoes sold or reserved.')}</strong></div>}
         {actionError && <p role="alert">{actionError}</p>}
       </div>}

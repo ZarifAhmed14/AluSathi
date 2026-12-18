@@ -10,7 +10,8 @@ export default async function handler(req,res,env=process.env,request=fetch) {
   if(req.method!==(read?'GET':'POST')) return fail(405,'Method not allowed');
   const {ALUSATHI_AGENT_URL:backend,ALUSATHI_SITE_ORIGIN:site}=env;
   try {
-    if(!backend?.startsWith('https://') || new URL(backend).origin!==backend || !site?.startsWith('https://') || new URL(site).origin!==site)
+    const hosted = !backend && env.ALUSATHI_AGENT_STORE_SECRET && ['offers','decision'].includes(action);
+    if((!hosted && (!backend?.startsWith('https://') || new URL(backend).origin!==backend)) || !site?.startsWith('https://') || new URL(site).origin!==site)
       return fail(503,'Agent service not configured');
     const authorization=req.headers.authorization;
     if(!/^Bearer [A-Za-z0-9._~-]{16,8192}$/.test(authorization||'')) return fail(401,'Sign in to continue');
@@ -22,6 +23,35 @@ export default async function handler(req,res,env=process.env,request=fetch) {
       Object.assign(headers,{origin:site,'x-alusathi-request':'1','content-type':'application/json'});
       body=typeof req.body==='string'?req.body:JSON.stringify(req.body||{});
       if(Buffer.byteLength(body)>4096) return fail(413,'Request too large');
+    }
+    if (hosted) {
+      const {store} = await import('../server/agent-cloud.mjs');
+      const identity = await request(env.VITE_SUPABASE_URL+'/auth/v1/user', {
+        headers:{authorization,apikey:env.VITE_SUPABASE_PUBLISHABLE_KEY},
+        redirect:'error', signal:AbortSignal.timeout(6000)
+      });
+      if (!identity.ok) return fail(identity.status>=500 ? 503 : 401,'Session unavailable');
+      const {id:account} = await identity.json();
+      if (!account) return fail(401,'Sign in to continue');
+      if (read) {
+        const rows = await store('offers',{account});
+        const offers = rows.map(({offer,...row})=>({...row,terms:{
+          quantityKg:offer.quantityKg, pricePerKg:offer.priceKg,
+          collectionDateText:offer.collectionDate, buyerConfirmed:false,
+          paymentTiming:offer.paymentDays == null ? null : offer.paymentDays===0 ? 'সংগ্রহের সময়' : offer.paymentDays+' দিনের মধ্যে',
+          missingFields:offer.issues
+        }}));
+        res.statusCode=200;
+        return res.end(JSON.stringify(offers));
+      }
+      const {uuid} = await import('../server/lot-validation.mjs');
+      let input;
+      try { input=JSON.parse(body); } catch { return fail(400,'Invalid decision'); }
+      if (!uuid.test(input?.offerId) || !['discuss','not_now'].includes(input?.decision)) return fail(400,'Invalid decision');
+      const code=await store('decision',{account,id:input.offerId,decision:input.decision});
+      if (code!==200) return fail(404,'Offer unavailable');
+      res.statusCode=200;
+      return res.end('{"ok":true}');
     }
     const result=await request(backend+'/agent03/'+action,{method:req.method,headers,body,redirect:'error',signal:AbortSignal.timeout(18000)});
     if(!result.headers.get('content-type')?.includes('application/json')) return fail(502,'Invalid agent response');

@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { searchBuyers } from './tavily.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { validate, uuid } from './lot-validation.mjs';
@@ -14,7 +15,7 @@ const secret = env.ALUSATHI_AGENT_STORE_SECRET?.trim();
 const sha = value => createHash('sha256').update(value).digest('hex');
 const stamp = () => new Date().toISOString();
 
-async function store(op, args = {}) {
+export async function store(op, args = {}) {
   const res = await fetch(env.VITE_SUPABASE_URL+'/rest/v1/rpc/alusathi_agent_store', {
     method:'POST', redirect:'error', signal:AbortSignal.timeout(8000),
     headers:{apikey:env.VITE_SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json'},
@@ -130,7 +131,7 @@ async function agents(method, body) {
   return Response.json(code===200?{runId:id}:{error:'Run changed'},{status:code});
 }
 
-async function listings(url,{method,headers,body}) {
+async function listings(url,{method,headers,body,account}) {
   const [id,,photo]=url.pathname.split('/').slice(3);
   if (id && !uuid.test(id)) return Response.json({error:'invalid'},{status:400});
   if (method==='GET') {
@@ -148,7 +149,7 @@ async function listings(url,{method,headers,body}) {
   }
   if (!id || photo!=null) return Response.json({error:'invalid'},{status:400});
   const token=headers.cookie?.split('=')[1]||randomBytes(32).toString('hex');
-  const params={id,owner:sha(token),client:headers['x-client-id']};
+  const params={id,account,owner:sha(token),client:headers['x-client-id']};
   if (method==='PUT') {
     const input=JSON.parse(body);
     const lot=validate(input,id,districts);
@@ -168,18 +169,21 @@ async function listings(url,{method,headers,body}) {
 export async function handleHosted(path, options) {
   try {
     if (path==='/api/local-agents') {
-      if (options.method==='GET') await runPending();
       const response=await agents(options.method,options.body);
-      if (options.method==='POST' && response.ok) await runPending().catch(()=>{});
+      if (options.method==='POST' && response.ok) schedule(options);
       return response;
     }
     const response=await listings(new URL(path,site),options);
-    if (options.method==='PUT' && response.ok) await runPending().catch(()=>{});
+    if (options.method==='PUT' && response.ok) schedule(options);
     return response;
   } catch (error) {
     if (error instanceof SyntaxError || error.message==='invalid') return Response.json({error:'invalid'},{status:400});
     throw error;
   }
+}
+
+function schedule({defer = waitUntil}) {
+  defer(runPending().catch(() => console.error('Agent queue processing failed')));
 }
 
 async function runPending() {

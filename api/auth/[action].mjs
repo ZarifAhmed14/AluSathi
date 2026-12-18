@@ -11,11 +11,13 @@ export function createAuthHandler({ url, key, origins = [], request = fetch }) {
     if (!origins.includes(origin) || req.headers['x-alusathi-request'] !== '1') return send(403, { detail: 'request_not_allowed' });
     if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415, { detail: 'json_required' });
     if (!url || !key) return send(503, { detail: 'Account services are unavailable.' });
+    const sessionCheck = new URL(req.url, origin).pathname.endsWith('/session');
     const ip = (process.env.VERCEL === '1' ? req.headers['x-vercel-forwarded-for'] : null) || req.socket?.remoteAddress || 'unknown', now = Date.now();
     for (const [id, row] of attempts) if (row.until <= now) attempts.delete(id);
-    const rate = attempts.get(ip) || { total: 0, until: now + 60000 };
-    if (rate.total >= 30 || attempts.size >= 10000 && !attempts.has(ip)) return send(429, { detail: 'Try again shortly.' });
-    rate.total++; attempts.set(ip, rate);
+    const bucket = (sessionCheck ? 'session:' : 'auth:') + ip;
+    const rate = attempts.get(bucket) || { total: 0, until: now + 60000 };
+    if (rate.total >= (sessionCheck ? 240 : 30) || attempts.size >= 10000 && !attempts.has(bucket)) return send(429, { detail: 'Try again shortly.' });
+    rate.total++; attempts.set(bucket, rate);
     const cookies = Object.create(null);
     for (const part of (req.headers.cookie || '').split(';')) { const [name, value] = part.trim().split(/=(.*)/s); if (value !== undefined && !Object.hasOwn(cookies, name)) cookies[name] = value; }
     const outgoing = [];

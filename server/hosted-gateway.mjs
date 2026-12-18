@@ -28,6 +28,21 @@ export async function forward(req, res, kind, env = process.env, request = fetch
     if (method !== 'GET' && (req.headers.origin !== site || req.headers['x-alusathi-request'] !== '1'))
       return error(403, 'origin');
     const headers = { 'x-worker-token': secret };
+    let account;
+    if ((!lots && !buyerRequests) || (cloud && lots && method !== 'GET' && req.headers.authorization)) {
+      const token = req.headers.authorization;
+      if (!/^Bearer [A-Za-z0-9._~-]{16,8192}$/.test(token || '')) return error(401,'signin_required');
+      const auth = origin(env.SUPABASE_URL || env.VITE_SUPABASE_URL);
+      const identity = await request(auth+'/auth/v1/user', {
+        headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: token },
+        redirect:'error', signal:AbortSignal.timeout(6000)
+      });
+      if (!identity.ok) return error(identity.status >= 500 ? 503 : 401,'session_unavailable');
+      const user = await identity.json();
+      if (!user.id) return error(401,'session_unavailable');
+      if (lots) account = user.id;
+      else if (user.app_metadata?.role !== 'admin') return error(403,'admin_required');
+    }
     let path = '/api/local-agents';
     if (lots) {
       const url = new URL(req.url,site);
@@ -53,17 +68,6 @@ export async function forward(req, res, kind, env = process.env, request = fetch
       if (owner) headers.cookie = owner[1];
       const ip = (env.VERCEL === '1' && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown';
       headers['x-client-id'] = createHash('sha256').update(ip).digest('hex');
-    } else {
-      const token = req.headers.authorization;
-      if (!/^Bearer [A-Za-z0-9._~-]{16,8192}$/.test(token || '')) return error(401,'signin_required');
-      const auth = origin(env.SUPABASE_URL || env.VITE_SUPABASE_URL);
-      const identity = await request(auth+'/auth/v1/user', {
-        headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: token },
-        redirect:'error', signal:AbortSignal.timeout(6000)
-      });
-      if (!identity.ok) return error(identity.status >= 500 ? 503 : 401,'session_unavailable');
-      const user = await identity.json();
-      if (!user.id || user.app_metadata?.role !== 'admin') return error(403,'admin_required');
     }
     let body;
     if (method !== 'GET') {
@@ -87,7 +91,7 @@ export async function forward(req, res, kind, env = process.env, request = fetch
         if (Buffer.byteLength(body) > limit) return error(413,'too_large');
       }
     }
-    const result = cloud ? await (await import('./agent-cloud.mjs')).handleHosted(path,{method,headers,body}) : await request(worker+path,{method,headers,body,redirect:'manual',signal:AbortSignal.timeout(12000)});
+    const result = cloud ? await (await import('./agent-cloud.mjs')).handleHosted(path,{method,headers,body,account}) : await request(worker+path,{method,headers,body,redirect:'manual',signal:AbortSignal.timeout(12000)});
     if (result.status === 302 && /^\/marketplace\/listing-photos\/potato-0[123]\.webp$/.test(result.headers.get('location'))) {
       res.statusCode=302;
       res.setHeader('Location',result.headers.get('location'));

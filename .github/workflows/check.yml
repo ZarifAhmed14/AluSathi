@@ -56,6 +56,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/shared-listings-storage.mjs
       - run: node tests/hosted-worker.mjs
+      - run: node tests/hosted-inbox.mjs
+      - run: node tests/agent-tavily.mjs
+      - run: node tests/account-api.mjs
       - run: |
           npm run dev -- --host 127.0.0.1 --port 4193 --strictPort &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4193/ > /dev/null

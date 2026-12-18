@@ -17,6 +17,7 @@ try {
   assert.equal((await send('signin', {}, '', 'https://untrusted.invalid')).status, 403); assert.equal(calls.length, 0);
   assert.equal((await send('signin', { email: 'bad', password: 'x' })).status, 400);
   assert.equal((await send('signin', { email: 'farmer@example.invalid', password: 'x'.repeat(5000) })).status, 413);
+  for (let i=0;i<65;i++) assert.equal((await send('session')).status,200);
   let response = await send('signin', { email: 'farmer@example.invalid', password: 'temporary-test-only' });
   assert.equal(response.status, 200);
   assert.match(response.headers.get('set-cookie'), /HttpOnly; SameSite=Strict; Path=\/api\/auth;.*Secure/);
@@ -36,5 +37,7 @@ try {
   response = await send('signout');
   assert(response.headers.getSetCookie().some(value => value.includes('Max-Age=0')));
   assert.equal((await send('password', { password: 'another-test-password' })).status, 401);
+  for(let i=0;i<30;i++) await send('signin', {});
+  assert.equal((await send('signin', {})).status,429);
   console.log('PASS: account API origin guard, body limits, HttpOnly sessions, PKCE-bound recovery/confirmation, sign-out and password authorization. No real emails sent.');
 } finally { await new Promise(resolve => server.close(resolve)); }

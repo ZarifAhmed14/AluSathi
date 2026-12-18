@@ -1,4 +1,5 @@
 import ScannerPreparation from "./ScannerPreparation";
+import { flushDeviceStorage } from '@/mobile/runtime';
 import { foliageFirst, reviewPhoto, type Review } from "@/lib/photo-review";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -204,7 +205,7 @@ export default function TuberScan({ onLeafPhoto }: {
     const previous = needsMore ? readings : [];
     let dayKey: string;
     let prior: FieldAction | undefined;
-    const showResult = (reading: Reading) => {
+    const showResult = async (reading: Reading) => {
       const cloud = reading.review;
       const device = reading.presence?.decision ?? "unavailable";
       const condition = reading.condition?.label;
@@ -218,7 +219,7 @@ export default function TuberScan({ onLeafPhoto }: {
       const assessments = [...history, { at: new Date().toISOString(), device, condition, cloud, conflict }];
       if (conflict || history.some(a => a.conflict)) {
         setChecked(false); setFinalCondition(null); setVariety(null); setCandidate(null);
-        setReadings([]); setNeedsMore(false); setStatus("conflict");
+        setReadings([]); setNeedsMore(false);
         const warning = statusText("conflict", bn, null);
         try {
           savePhotoAdvice(actionId, {
@@ -228,7 +229,9 @@ export default function TuberScan({ onLeafPhoto }: {
             advice: assessments.some(item => item.condition === "defective" ||
               (item.device === "accepted" && item.cloud?.damage === "marks")) ? "observe" : undefined,
           });
-        } catch { setSaveFailed(true); }
+          await flushDeviceStorage();
+        } catch { if (!scan.signal.aborted) setSaveFailed(true); }
+        if (!scan.signal.aborted) setStatus("conflict");
         return;
       }
       const next = [...previous, reading];
@@ -259,7 +262,7 @@ export default function TuberScan({ onLeafPhoto }: {
           advice: label === "healthy" ? "healthy" : label ? "observe" : undefined,
           image: accepted.find(r => marks ? r.condition?.label === "defective" || r.review?.damage === "marks" : r.thumbnail)?.thumbnail,
           tuberModelResult: condition === "uncertain" ? undefined : condition,
-        }); } catch { setSaveFailed(true); }
+        }); await flushDeviceStorage(); } catch { if (!scan.signal.aborted) setSaveFailed(true); }
         return;
       }
 
@@ -362,7 +365,7 @@ export default function TuberScan({ onLeafPhoto }: {
       }
 
       if (scan.signal.aborted) return;
-      showResult(reading);
+      await showResult(reading);
     } catch (error) {
       if (scan.signal.aborted) return;
       setFailure(error instanceof PhotoCheckError ? error : new PhotoCheckError("photo_decode"));

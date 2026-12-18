@@ -2,7 +2,15 @@
 
 Keep preview and production origins, credentials, and databases separate. Test these settings on a disposable deployment before using any farmer data.
 
-## Marketplace and agent worker
+## Vercel and Supabase
+
+Apply the buyer request, agent store and agent inbox migrations in timestamp order. Skip migrations already installed. Set ALUSATHI_SITE_ORIGIN, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and the server-only ALUSATHI_AGENT_STORE_SECRET matching the private agent_config SHA-256 digest. Never commit the secret. Leave ALUSATHI_WORKER_URL and ALUSATHI_AGENT_URL unset for this path. Set ALUSATHI_AGENT_GROQ_KEY for ranking and TAVILY_API_KEY for search. Photo checks and daily planning use GROQ_API_KEY and require GROQ_FREE_CONFIRMED=true after verifying free-tier access.
+
+New signed-in publications use the verified account for offers and the browser owner cookie for edits. Guest publications stay browser-owned. Signing in later does not claim other listings. Editing terms archives prior runs for admin review. Withdrawal removes the lot and its archive. Publishing records a queued job before responding. Vercel waitUntil processes pending work within the function lifetime. Monitoring is read-only. A later publication or agent action can resume a stalled queue. Messages stay internal.
+
+Validate with node tests/hosted-inbox.mjs and node tests/agent-tavily.mjs. Run tests/agent-store.sql only on an isolated database after migrations. It uses synthetic records inside a rolled-back transaction.
+
+## Alternative SQLite marketplace and agent worker
 
 1. Run one Node 24 worker from the repository root with `node server/hosted-worker.mjs`. Mount a writable persistent volume and set `ALUSATHI_LISTINGS_DB` to an absolute SQLite path outside the public directory. Back up the database including its WAL using SQLite backup tooling. Never use an ephemeral function filesystem.
 2. The worker binds to 127.0.0.1 on `PORT` (default 8787). Put an HTTPS reverse proxy on that host and restrict ingress to the gateway. Set `ALUSATHI_WORKER_URL` on the web server to the worker HTTPS origin without a path or trailing slash. Keep the browser on the public web origin. Set `ALUSATHI_SITE_ORIGIN` on both servers to that exact HTTPS web origin.
