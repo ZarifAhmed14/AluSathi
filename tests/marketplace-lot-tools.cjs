@@ -9,7 +9,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
   const sample = initialData();
   assert.match(offerSummary(sample.offers[0], 500, 'en'), /11,000 taka/);
   assert.match(offerSummary(sample.offers[1], 500, 'en'), /accept 475 kg and reject 25 kg/);
-  assert.match(offerSummary(sample.offers[1], 500, 'en'), /2,825 taka/);
+  assert.match(offerSummary(sample.offers[1], 500, 'en'), /receive 8,375 taka/);
   assert.match(offerSummary(sample.offers[0], 500, 'bn'), /১১,০০০ টাকা/);
   const hostile = { ...sample.listings[0], variety: '<script>alert(1)</script>', notes: '<img src=x onerror=alert(1)>', photos: [{ src: 'javascript:alert(1)' }] };
   const document = passportDocument(hostile, [{ ...sample.offers[0], buyer: '<svg onload=alert(1)>', terms: '<script>bad()</script>', sample: false }]);
