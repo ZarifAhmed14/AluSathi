@@ -80,8 +80,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Reserve the initial scanner viewport while loading. */
-.farmer-photo-page-loading,
+/* Keep the footer below the viewport while the farmer dashboard loads. */
+.farmer-page-loading,
 .farmer-v2[data-view="photos"] .photo-scanner-loading { min-height: 100svh; }
 
 .crop-photo-thumb {
