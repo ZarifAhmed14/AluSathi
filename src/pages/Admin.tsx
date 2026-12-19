@@ -8,7 +8,7 @@ import '@/admin.css';
 import AgentPipeline from '@/components/AgentPipeline';
 
 type Lot = { id: string; variety: string; farmerName: string; district: string; quantityKg: number; askingPriceKg: number; readyDate: string };
-type Run = { id: string; lot_id: string; status: string; stage: string; updated_at: string; mode?: string; decision?: string; reason?: string; leads?: { title: string; url: string; description: string }[]; offer?: { gross: number; net: number | null; remainingKg: number; issues: string[] } | null };
+type Run = { id: string; lot_id: string; status: string; stage: string; updated_at: string; mode?: string; decision?: string; reason?: string; attempts?: number; leads?: { title: string; url: string; description: string }[]; offer?: { gross: number; net: number | null; remainingKg: number; issues: string[] } | null };
 type AgentEvent = { id: string; run_id: string; kind: string; agent: string; body: string; provider_message_id: string | null; created_at: string };
 type Snapshot = { runs: Run[]; events: AgentEvent[]; checkedAt: string; monitoringAvailable: boolean; localAccess?: boolean; connections?: { ai: boolean; search: boolean; tavily?: boolean; messaging: string } };
 
@@ -117,7 +117,7 @@ export default function Admin() {
         <small>{t('পরীক্ষায় নির্দিষ্ট উত্তর ও স্থানীয় মেইলবক্স ব্যবহৃত হয়। বাইরের কাউকে বার্তা যায় না, AI খরচ হয় না।', 'The local test uses fixed search/model responses and a local mailbox. No outside messages or AI charges.')}</small></>}
         {run?.mode === 'local_test' && <p className="admin-warning">{t('স্থানীয় পরীক্ষা — লাইভ AI বা ওয়েব অনুসন্ধান নয়।', 'Local test — not live AI or web search.')}</p>}
         {run?.reason && <p role="status">{run.reason}</p>}
-        {run && ['blocked','failed'].includes(run.status) && <button disabled={acting} onClick={() => void agentAction('retry')}>{t('একই রান আবার চেষ্টা করুন', 'Retry this run')}</button>}
+        {run && ['blocked','failed'].includes(run.status) && (run.attempts||0)<3 && <button disabled={acting} onClick={() => void agentAction('retry')}>{t('একই রান আবার চেষ্টা করুন', 'Retry this run')}</button>}
         {run?.leads?.map(lead => <p key={lead.url}><a href={/^https:\/\//.test(lead.url) ? lead.url : undefined} target="_blank" rel="noopener noreferrer">{lead.title}</a><small>{lead.description}</small></p>)}
         {run?.stage === 'outreach' && run.status === 'needs_approval' && <><label className="admin-consent"><input type="checkbox" checked={consent} onChange={e => setConsent(e.target.checked)}/>{t('খসড়া দেখে স্থানীয় মেইলবক্সে পাঠানোর অনুমতি দিচ্ছি।', 'I reviewed the draft and approve delivery to the local mailbox.')}</label><button disabled={acting || !consent} onClick={() => void agentAction('send_local')}>{t('স্থানীয় মেইলবক্সে পাঠান', 'Send to local mailbox')}</button></>}
         {run && ['waiting_reply','needs_approval','blocked','failed'].includes(run.status) && run.stage !== 'discovery' && <Link className="admin-mailbox-link" to={`/agent-mailbox?run=${encodeURIComponent(run.id)}`}>{t('ক্রেতার স্থানীয় মেইলবক্স খুলুন', 'Open buyer’s local mailbox')} →</Link>}

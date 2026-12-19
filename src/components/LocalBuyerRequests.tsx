@@ -36,13 +36,18 @@ export default function BuyerRequests() {
       window.removeEventListener("online", refresh);
     };
   }, []);
+  useEffect(() => {
+    if (status !== "loaded") return;
+    const id = new URLSearchParams(window.location.search).get("request");
+    if (id) document.getElementById("buyer-request-"+id)?.scrollIntoView({block:"center"});
+  }, [status]);
   const format = new Intl.NumberFormat(t("bn-BD", "en-BD"));
   return <section className="profile-sale-section" aria-labelledby="profile-requests-title">
     <header><div><h2 id="profile-requests-title">{t("ক্রেতাদের আলুর চাহিদা", "Buyer requests")}</h2>
       <p>{t("দর ও আলু নেওয়ার সময় ঠিক করতে ক্রেতার সঙ্গে সরাসরি কথা বলুন।", "Talk directly to buyers to agree on price and pickup.")}</p></div></header>
     {status === "loading" ? <p role="status">{t("চাহিদা দেখা হচ্ছে…", "Loading requests…")}</p> :
       status === "error" ? <p role="status">{t("চাহিদা দেখা যাচ্ছে না। ইন্টারনেট দেখে আবার প্রোফাইল খুলুন।", "Requests are unavailable. Check your connection and reopen the profile.")}</p> :
-      rows.length ? <ul className="divide-y">{rows.map(row => <li className="py-4 break-words" key={row.id}>
+      rows.length ? <ul className="divide-y">{rows.map(row => <li className="py-4 break-words" key={row.id} id={"buyer-request-"+row.id}>
         <h3>{row.variety || t("আলু", "Potatoes")} · {format.format(row.quantity)} {t("কেজি", "kg")}</h3>
         <p>{language === "bn" ? DISTRICT_NAMES[row.district] || row.district : row.district} · {t("দরকার", "Needed by")}: {row.readyDate}{row.budget > 0 ? " · " + t("বাজেট", "Budget") + ": ৳" + format.format(row.budget) : ""}</p>
         {row.note && <p>{row.note}</p>}

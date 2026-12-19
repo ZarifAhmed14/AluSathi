@@ -57,15 +57,19 @@ async function processRun(id) {
       log('activity','Checked published AluSathi buyer requests by district, variety and date.');
       const web = !sources.length && Boolean(tavily);
       let candidates = sources.map(({id,...row})=>row);
-      if (web || candidates.length) await reserve(id);
+      if (web) await reserve(id);
       if (web) {
         log('activity','No matching requests. Searching public websites with Tavily.');
         candidates = await searchBuyers(district, tavily);
       }
-      const selected = candidates.length ? await model(web
-        ? 'Return JSON {"indices":[]} with up to three zero-based source indices showing evidence of potato purchasing or procurement in Bangladesh. Exclude sellers, news and unrelated sites. Return an empty array if unsupported.'
-        : 'Rank up to three candidate potato requests by quantity, budget and date fit. Return JSON {"indices":[0]} using zero-based indices only.',
-        {lot:{district,variety,quantityKg,askingPriceKg,ready},requests:candidates}) : {indices:[]};
+      // Structured requests can be ranked without an AI call.
+      const selected = web && candidates.length ? await model(
+        'Return JSON {"indices":[]} with up to three zero-based source indices showing evidence of potato purchasing or procurement in Bangladesh. Exclude sellers, news and unrelated sites. Return an empty array if unsupported.',
+        {district,requests:candidates}) : {indices: candidates.map((r,i)=>({i,quantity: r.quantity, budget:r.budget, district:r.district}))
+          .filter(r=>Number(r.quantity)>0)
+          .sort((a,b)=>Number(b.district===district)-Number(a.district===district) ||
+            Number(!b.budget || b.budget >= Math.min(b.quantity,quantityKg)*askingPriceKg)-Number(!a.budget || a.budget >= Math.min(a.quantity,quantityKg)*askingPriceKg) ||
+            Math.abs(a.quantity-quantityKg)-Math.abs(b.quantity-quantityKg)).slice(0,3).map(r=>r.i)};
       const { indices } = selected;
       if (!Array.isArray(indices) || indices.length>3 || indices.some(i=>!Number.isInteger(i)||!candidates[i])) throw Error('Invalid ranking');
       if (!indices.length) {
@@ -76,10 +80,10 @@ async function processRun(id) {
         state.leads = [...new Set(indices)].map(i=>{
           if (web) return candidates[i];
           const r=sources[i];
-          return {title:r.district+' · '+r.quantity+' kg · '+(r.variety||'Potatoes'),url:site+'/farmer#profile',
+          return {title:r.district+' · '+r.quantity+' kg · '+(r.variety||'Potatoes'),url:site+'/farmer?request='+encodeURIComponent(r.id)+'#profile',requestId:r.id,
             description:'AluSathi buyer request · needed by '+r.readyDate+' · '+r.id};
         });
-        log('activity','Groq ranked '+state.leads.length+(web?' Tavily web lead(s).':' buyer request(s).')+' Interest in this lot is unconfirmed.');
+        log('activity',(web?'Groq ranked ':'Matched ')+state.leads.length+(web?' Tavily web lead(s).':' buyer request(s).')+' Interest in this lot is unconfirmed.');
         state.status='needs_approval';
         state.stage='outreach';
         state.draft='Hello, '+quantityKg+' kg of '+variety+' potatoes available in '+district+' from '+ready+' at Tk '+askingPriceKg+'/kg. Are you interested? Please confirm quantity, price, pickup, costs and payment terms.';
@@ -115,7 +119,7 @@ async function agents(method, body) {
   const expected=state.status;
   const events=[];
   const log=(kind,body)=>events.push({kind,body,agent:state.stage,run_id:id,created_at:stamp(),id:crypto.randomUUID()});
-  if (action==='retry' && ['failed','blocked'].includes(expected)) {
+  if (action==='retry' && ['failed','blocked'].includes(expected) && (state.attempts||0)<3) {
     state.status='queued';
     log('activity','Retry requested.');
   } else if (action==='send_local' && expected==='needs_approval' && state.stage==='outreach' && consent===true) {
@@ -124,6 +128,7 @@ async function agents(method, body) {
     state.stage='conversation';
   } else if (action==='reply' && expected==='waiting_reply' && typeof text==='string' && text.trim() && text.length<=4000) {
     state.reply=text.trim();
+    state.attempts=0;
     log('received',state.reply);
     state.status=/\b(stop|unsubscribe|not interested)\b|যোগাযোগ করবেন না|দরকার নেই/i.test(text)?'stopped':'queued';
   } else return Response.json({error:'Action unavailable'},{status:409});
@@ -142,9 +147,11 @@ async function listings(url,{method,headers,body,account}) {
       if (src.startsWith('/marketplace/')) return new Response(null,{status:302,headers:{location:src}});
       return new Response(Buffer.from(src.split(',')[1],'base64'),{headers:{'content-type':'image/jpeg'}});
     }
-    const rows=await store('list');
-    if (!id) return Response.json(rows.slice(Number(url.searchParams.get('offset')||0)));
-    const row=rows.find(r=>r.id===id);
+    if (!id) {
+      const rows=await store('list');
+      return Response.json(rows.slice(Number(url.searchParams.get('offset')||0)));
+    }
+    const row=await store('get',{id});
     return row?Response.json(row):Response.json({error:'not_found'},{status:404});
   }
   if (!id || photo!=null) return Response.json({error:'invalid'},{status:400});
@@ -186,7 +193,7 @@ function schedule({defer = waitUntil}) {
   defer(runPending().catch(() => console.error('Agent queue processing failed')));
 }
 
-async function runPending() {
+export async function runPending() {
   const id=await store('pending');
   if (id) await processRun(id);
 }
