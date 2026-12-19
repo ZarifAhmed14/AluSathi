@@ -935,6 +935,10 @@ function cataloguePhotos(lot) {
 
 const publicPhotoLabel = () => t("নমুনা লটের নাম, ছবি ও দর শুধু দেখার জন্য।", "Names, photos and prices in sample lots are examples.");
 function catalogueImageSources(src) {
+  if (/^\/marketplace\/listing-photos\/(?:potato-0[1-3]|red-(?:tray|sacks|crate|market)|yellow-(?:basket|display|sorted|small|crates|table|burlap))\.webp$/.test(src)) {
+    const candidates = [320, 640].map(size => src.replace(".webp", "-" + size + ".webp") + " " + size + "w");
+    return '<source srcset="' + h(candidates.join(", ")) + '" sizes="(max-width: 760px) calc(100vw - 64px), (max-width: 1100px) 50vw, 440px">';
+  }
   if (!/^\/marketplace\/demo-lots\/(?:potato-01|potato-0[2-5]-v2|potato-gallery-0[1-5])\.webp$/.test(src)) return "";
   const width = src.includes("gallery") ? 960 : src.endsWith("potato-01.webp") ? 720 : 1254;
   const candidates = [320, 640].map(size => `${src.replace(".webp", `-${size}.webp`)} ${size}w`).concat(width > 960 ? `${src.replace(".webp", "-960.webp")} 960w` : `${src} ${width}w`);
