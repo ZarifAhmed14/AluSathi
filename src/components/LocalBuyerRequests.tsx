@@ -51,6 +51,7 @@ export default function BuyerRequests() {
         <h3>{row.variety || t("আলু", "Potatoes")} · {format.format(row.quantity)} {t("কেজি", "kg")}</h3>
         <p>{language === "bn" ? DISTRICT_NAMES[row.district] || row.district : row.district} · {t("দরকার", "Needed by")}: {row.readyDate}{row.budget > 0 ? " · " + t("বাজেট", "Budget") + ": ৳" + format.format(row.budget) : ""}</p>
         {row.note && <p>{row.note}</p>}
+        {/^\+?8801[3-9][0-9]{8}$|^01[3-9][0-9]{8}$/.test(row.contact.phone) && <a className="underline mr-4" href={"https://wa.me/"+row.contact.phone.replace(/^\+/, "").replace(/^01/, "8801")} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
         <a className="underline" href={"tel:" + row.contact.phone}>{t("ক্রেতাকে ফোন করুন", "Call buyer")} · {row.contact.name || row.contact.phone}</a>
       </li>)}</ul> : <p>{t("এখন প্রকাশিত কোনো চাহিদা নেই।", "No active buyer requests yet.")}</p>}
   </section>;
