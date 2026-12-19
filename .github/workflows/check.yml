@@ -70,3 +70,11 @@ jobs:
           node tests/publish-retry.cjs
           node tests/external-buyer-sources.cjs
           node tests/whatsapp-buyer-groups.cjs
+          node tests/buyer-profile.cjs
+          node tests/farmer-ledger-flow.cjs
+          node tests/marketplace-injection.cjs
+          node tests/marketplace-transport.cjs
+          node tests/marketplace-lot-tools.cjs
+          node tests/marketplace-buyer-procurement.cjs
+          node tests/marketplace-trust-review.cjs
+          node tests/selling-preferences.cjs
