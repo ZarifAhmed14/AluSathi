@@ -1,3 +1,4 @@
+import { flushDeviceStorage } from "@/mobile/runtime";
 import { useState } from "react";
 import { Calculator } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -11,6 +12,7 @@ export default function NotebookCalculator({ bn, ledgerKey, spent, hasExpenses }
   const [result, setResult] = useState<{ id: string; kg: number; price: number; cost: number; sales: number; profit: number } | null>(null);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
   const number = (n: number) => n.toLocaleString(bn ? "bn-BD" : "en-GB", { maximumFractionDigits: 2 });
   const money = (n: number) => `৳${number(n)}`;
   function calculate(event: React.FormEvent) {
@@ -21,12 +23,15 @@ export default function NotebookCalculator({ bn, ledgerKey, spent, hasExpenses }
     setResult({ id: crypto.randomUUID(), kg, price: rate, cost: spent, sales, profit: Math.round((sales - spent) * 100) / 100 });
     setSaved(false); setError("");
   }
-  function save() {
-    if (!result || saved) return;
+  async function save() {
+    if (!result || saved || saving) return;
+    setSaving(true);
     try {
       writeNotebookCalculation(ledgerKey, { type: "calculation", id: result.id, date: notebookToday(), category: "profit", title: t("বিক্রির লাভ–লোকসানের হিসাব", "Sale profit/loss estimate"), result: { quantityKg: result.kg, pricePerKg: result.price, recordedCost: result.cost, gross: result.sales, estimatedProfit: result.profit, assumption: t("খাতার সব খরচ এই পরিমাণ আলুর ধরা হয়েছে। ভবিষ্যতের খরচ ধরা হয়নি। এটি বিক্রি হওয়ার রেকর্ড নয়।", "All Khata expenses are counted for this quantity. Future costs are not included. This is not a completed sale.") } });
+      await flushDeviceStorage();
       setSaved(true); setError("");
     } catch { setError(t("সেভ হয়নি। হিসাবটি আছে—আবার চেষ্টা করুন।", "Could not save. Your calculation is still here. Please try again.")); }
+    finally {setSaving(false);}
   }
   return <Dialog open={open} onOpenChange={value => { setOpen(value); if (value) { setResult(null); setSaved(false); setError(""); } }}>
     <DialogTrigger asChild><button type="button"><Calculator size={19}/>{t("হিসাব করুন", "Calculate profit")}</button></DialogTrigger>
@@ -49,7 +54,7 @@ export default function NotebookCalculator({ bn, ledgerKey, spent, hasExpenses }
             : t("অতিরিক্ত খরচ হলে লোকসান হবে।", "Any extra cost would produce a loss.")}</p>
         <p>{t("খরচ তুলতে প্রতি কেজির ন্যূনতম দাম", "Break-even price per kg")} {money(Math.ceil(Math.round(result.cost * 100) / result.kg) / 100)} · {t("কেজিতে ১ টাকা দাম বাড়লে আয় বাড়বে", "Extra revenue for a ৳1/kg increase")} {money(result.kg)}</p>
         <p>{t("শুধু খাতায় লেখা খরচ ধরে হিসাব—বিক্রি বা টাকা পাওয়ার রেকর্ড নয়।", "Uses only costs recorded in Khata. This is not a sale or payment record.")}</p>
-        {saved ? <p className="notebook-calc-saved" role="status">{t("হিসাব খাতায় রাখা হয়েছে।", "Calculation saved to Khata.")}</p> : <div className="notebook-calc-save"><strong>{t("খাতায় রাখবেন?", "Save to Khata?")}</strong><button className="notebook-calc-primary" type="button" onClick={save}>{t("হ্যাঁ, রাখুন", "Yes, save")}</button><button type="button" onClick={() => setOpen(false)}>{t("না", "No")}</button></div>}
+        {saved ? <p className="notebook-calc-saved" role="status">{t("হিসাব খাতায় রাখা হয়েছে।", "Calculation saved to Khata.")}</p> : <div className="notebook-calc-save"><strong>{t("খাতায় রাখবেন?", "Save to Khata?")}</strong><button className="notebook-calc-primary" type="button" disabled={saving} onClick={save}>{t("হ্যাঁ, রাখুন", "Yes, save")}</button><button type="button" onClick={() => setOpen(false)}>{t("না", "No")}</button></div>}
         <button type="button" onClick={() => { setResult(null); setError(""); }}>{t("আবার হিসাব করুন", "Calculate again")}</button>
       </>}
       {error && <p role="alert">{error}</p>}
