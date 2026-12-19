@@ -29,6 +29,8 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       }, language);
       const page = await context.newPage();
       const errors = [];
+      // Earlier suites publish lots with different capacities. Exercise the standalone planner.
+      await page.route('**/api/public-listings', route => route.fulfill({ json: [] }));
       let requests = 0;
       page.on('pageerror', error => errors.push(error.message));
       await page.route('https://unpkg.com/**', route => route.abort());
