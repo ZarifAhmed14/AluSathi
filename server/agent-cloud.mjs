@@ -110,9 +110,9 @@ async function agents(method, body) {
   if (method==='GET') {
     const snapshot=await store('snapshot');
     return Response.json({...snapshot,monitoringAvailable:true,localAccess:true,checkedAt:stamp(),
-      connections:{ai:Boolean(key),search:true,tavily:Boolean(tavily),messaging:'internal'}});
+      connections:{ai:Boolean(key),search:true,tavily:Boolean(tavily),messaging:'internal',email:Boolean(env.RESEND_API_KEY && env.ALUSATHI_RESEND_FROM)}});
   }
-  const {runId:id,action,consent,text}=JSON.parse(body);
+  const {runId:id,action,consent,text,email}=JSON.parse(body);
   if (!uuid.test(id)) return Response.json({error:'Invalid run'},{status:400});
   const {state}=await store('read',{id});
   if (!state) return Response.json({error:'Run missing'},{status:404});
@@ -122,6 +122,28 @@ async function agents(method, body) {
   if (action==='retry' && ['failed','blocked'].includes(expected) && (state.attempts||0)<3) {
     state.status='queued';
     log('activity','Retry requested.');
+  } else if (action==='send_email' && expected==='needs_approval' && state.stage==='outreach' && consent===true) {
+    if (!env.RESEND_API_KEY || !env.ALUSATHI_RESEND_FROM) return Response.json({error:'Email service unavailable'},{status:503});
+    if (typeof email!=='string' || email.length>254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email)) return Response.json({error:'Invalid email'},{status:400});
+    // Atomically reserve this outreach before contacting the provider.
+    state.status='sending';
+    if (await store('update',{id,expected,state,events})!==200) return Response.json({error:'Run changed'},{status:409});
+    try {
+      const result=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
+        headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'alusathi/'+id},
+        body:JSON.stringify({from:env.ALUSATHI_RESEND_FROM,to:[email],subject:'Potato availability enquiry',text:state.draft})});
+      if (!result.ok) throw Error('Email not accepted');
+      const provider=await result.json();
+      if (typeof provider.id!=='string') throw Error('Missing email ID');
+      log('sent','Email accepted by provider. '+state.draft);
+      events[0].provider_message_id=provider.id;
+      state.status='waiting_reply'; state.stage='conversation';
+    } catch {
+      state.status='stopped'; state.reason='Email delivery could not be confirmed. Review provider records before contacting again.';
+      log('failed',state.reason);
+    }
+    const code=await store('update',{id,expected:'sending',state,events});
+    return Response.json(code===200 && state.status==='waiting_reply'?{runId:id}:{error:'Email outcome requires review'},{status:code===200?(state.status==='waiting_reply'?200:503):code});
   } else if (action==='send_local' && expected==='needs_approval' && state.stage==='outreach' && consent===true) {
     log('sent','Internal mailbox only. '+state.draft);
     state.status='waiting_reply';
