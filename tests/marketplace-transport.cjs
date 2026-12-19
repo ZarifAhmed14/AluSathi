@@ -127,7 +127,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
     await page.goto(`${base}/marketplace/farmer.html#transport`);
     await page.locator('#transport-plan').waitFor();
     await page.locator('[data-transport=route]').click();
-    await page.getByText(/Route unavailable\. Try later/).waitFor();
+    await page.getByText(/No route found\. Try again later/).waitFor();
     assert.equal(await page.locator('.transport-distance').count(), 0);
     await page.locator('[name=fare]').fill('3000');
     await page.locator('[name=quantityKg]').fill('2000');
