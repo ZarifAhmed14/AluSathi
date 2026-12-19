@@ -67,7 +67,7 @@ export function mountBuyerProfile({draft,getProfile,onSave,t,h,icon,photoSrc,com
     for(const field of fields) {draft[field]=typeof saved[field]==='string' ? saved[field] : '';form.elements[field].value=draft[field];}
     draft.photo=photoSrc(saved.photo);photoError.textContent='';clear();showPhoto();
   });
-  form.addEventListener('submit',event=>{
+  form.addEventListener('submit',async event=>{
     event.preventDefault();event.stopPropagation();
     if(busy) return;
     clear();
@@ -81,10 +81,11 @@ export function mountBuyerProfile({draft,getProfile,onSave,t,h,icon,photoSrc,com
       if((field==='phone' || next[field]) && !/^\+?[0-9]{8,15}$/.test(next[field])) {error.textContent=t('ফোন বা WhatsApp নম্বরটি ঠিক করে লিখুন।','Enter a valid phone or WhatsApp number.');form.elements[field].focus();return;}
     }
     try {
-      onSave(next);Object.assign(draft,next);
+      busy=true;
+      await onSave(next);Object.assign(draft,next);
       for(const field of fields) form.elements[field].value=next[field];
       status.textContent=t('প্রোফাইল সেভ হয়েছে।','Profile saved.');
-    } catch {error.textContent=t('সেভ হয়নি। আপনার লেখা আছে—আবার চেষ্টা করুন।','Could not save. Your changes are still here. Please try again.');}
+    } catch {error.textContent=t('সেভ হয়নি। আপনার লেখা আছে—আবার চেষ্টা করুন।','Could not save. Your changes are still here. Please try again.');} finally {busy=false;}
   });
   mountProfileAvatars(form);
 }

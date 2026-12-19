@@ -1,5 +1,5 @@
 import { readSharedLots } from "./shared-listings.mjs";
-import { ready } from "/mobile-runtime.js";
+import { ready, flushDeviceStorage } from "/mobile-runtime.js";
 import { mountRetailPrices } from "./retail-prices.mjs";
 import { projectFooter } from "../project-footer.mjs";
 import { parsePotatoRequest, startPotatoVoice } from "./buyer-search.mjs";
@@ -1168,8 +1168,9 @@ function render() {
   }
   if (role === 'buyer' && view === 'profile') mountBuyerProfile({
     draft:buyerProfileDraft,getProfile:()=>buyerProfile,t,h,icon,photoSrc,compressPhoto,
-    onSave:profile=>{
+    onSave:async profile=>{
       localStorage.setItem(buyerProfileKey,JSON.stringify(profile));
+      await flushDeviceStorage();
       buyerProfile=profile;
       const account=document.querySelector('[data-action=open-profile]');
       if(account) account.querySelector('span').textContent=t('ক্রেতা','Buyer');
