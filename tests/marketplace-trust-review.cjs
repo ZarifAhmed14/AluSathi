@@ -16,7 +16,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
 
     await context.addInitScript(()=>{sessionStorage.setItem("alusathi-demo","true");sessionStorage.setItem("alusathi-role","farmer");});
     await page.goto(`${base}/farmer#photos`);
-    await page.locator('input[type=file]').first().waitFor();
+    await page.locator('.potato-scan input[type=file]:not([capture])').waitFor({state:'attached'});
     assert.ok(await page.locator('input[type=file]:not([capture])').count(), 'Scanners allow gallery selection');
     assert.equal(await page.locator('html').getAttribute('lang'), 'bn');
 
