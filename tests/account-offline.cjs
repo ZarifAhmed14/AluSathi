@@ -123,7 +123,8 @@ async function until(check, message) {
     assert.equal(await records(second, ledger(B)), null, 'B notebook must stay hidden after switching back to A');
     await add(first, 'conflicting-first-phone-expense');
     await first.page.locator('.farmer-more > summary').click();
-    await first.page.getByRole('button', { name: 'Saving & backup', exact: true }).click();
+    await first.page.locator('.farmer-more a[href="/farmer#profile"]').click();
+    await first.page.getByRole('button', { name: 'Backup and restore', exact: true }).click();
     const conflicts = first.page.locator('#device-records [data-conflicts]');
     await conflicts.getByText(/Expense notebook: Different changes on two devices/).waitFor();
     assert((await records(first, ledger(A))).includes('conflicting-first-phone-expense'), 'A conflicting local edit must remain intact');

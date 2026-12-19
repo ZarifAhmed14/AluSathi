@@ -13,7 +13,7 @@ export default function Index({ farmerHome = false }: { farmerHome?: boolean }) 
   const {demo}=useDemo();
   const { hash } = useLocation();
   const { language } = useLanguage();
-  if (farmerHome && loading) return <main className={`app-shell py-12 farmer-page-loading`} role="status">{language === "bn" ? "আপনার খাতা খুলছে…" : "Opening your notebook…"}</main>;
+  if (farmerHome && loading && (!demo || recordOwnerId)) return <main className={`app-shell py-12 farmer-page-loading`} role="status">{language === "bn" ? "আপনার খাতা খুলছে…" : "Opening your notebook…"}</main>;
   if (farmerHome && !user && !demo && !recordOwnerId) return <Navigate to="/auth" state={{ farmerHash: hash }} replace />;
   return (
     <>

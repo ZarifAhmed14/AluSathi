@@ -24,43 +24,35 @@ const weather = {
       await context.route('https://api.open-meteo.com/**', route => route.fulfill({ json: weather }));
       const page = await context.newPage();
       await page.goto(`${base}/farmer`, { waitUntil: 'domcontentloaded' });
-      await page.locator('.field-risk-banner').waitFor();
-
-      assert.equal(await page.locator('.weather-chip select').count(), 0, 'District is not in the weather chip');
-      assert.ok(await page.locator('.today-task').count() <= 3, 'At most three tasks');
-      assert.equal(await page.locator('.humidity-chart i').count(), 3, 'Alert explains humidity hours');
-      assert.match(await page.locator('.last-checkin-strip').innerText(), /শেষ ছবি আজ/);
-      assert.equal(await page.locator('.last-checkin-strip img').count(), 1, 'Last check-in thumbnail is shown');
-
-      await page.locator('.today-more-tasks > summary').click();
-      await page.locator('.today-task input').first().check();
+      await page.locator('.weather-current').getByText('২৩°').waitFor();
+      assert.match(await page.locator('.weather-readings').innerText(), /৯৫%/);
+      await page.locator('.today-task-list .today-weather-reason').waitFor();
+      assert.equal(await page.locator('.weather-chip select').count(), 0);
+      const checks = page.locator('.today-task-check input');
+      assert.ok(await checks.count() > 0 && await checks.count() <= 3);
+      await page.locator('.today-task-toggle').first().click();
+      await page.locator('.today-task-details').first().waitFor();
+      await checks.first().check();
       const taskActions = await page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]'));
       assert.equal(taskActions[0].kind, 'task', 'Ticking a task saves a dated action');
 
-      await page.getByRole('button', { name: 'দেখেছি, সমস্যা নেই' }).click();
-      assert.equal(await page.locator('.field-risk-banner').count(), 0, 'Acknowledged alert is hidden');
-      const allActions = await page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]'));
-      assert.ok(allActions.some(action => action.kind === 'observation'), 'Alert acknowledgement is logged');
-
-      await page.locator(viewport.width > 760 ? '.farmer-tabs a[href="/farmer#diary"]' : '.farmer-bottom-tabs a[href="/farmer#diary"]').click();
-      await page.locator('#diary').waitFor();
-      assert.equal(await page.locator('.diary-card').count(), 3, 'Saved photo, completed task and observation share one timeline');
-      assert.match(await page.locator('#diary').innerText(), /ছবি, কাজ ও জমির নোট/);
-      assert.equal(await page.locator('.diary-action-card').count(), 2, 'Both existing local action types are visible in the record');
-
-      if (viewport.width > 760) {
-        await page.locator('.farmer-more summary').click();
-        await page.getByRole('link', { name: 'জেলা ও চাষের সময়' }).click();
-        await page.locator('.farmer-settings select').waitFor();
-      }
-      await page.goto(`${base}/farmer`, { waitUntil: 'domcontentloaded' });
+      await page.locator('a[href="/farmer#diary"]:visible').first().click();
+      await page.locator('.notebook-record').first().waitFor();
+      assert.equal(await page.locator('.notebook-record').count(), 2, 'Saved photo and completed task share one timeline');
+      assert.match(await page.locator('.farm-notebook').innerText(), /আগের ছবির রেকর্ড/);
+      await page.locator('.farmer-profile-trigger').click();
+      await page.locator('.profile-sidebar button').nth(1).click();
+      await page.locator('#profile-field').waitFor();
+      await page.locator('.profile-exit').click();
+      await page.locator('.weather-current').waitFor();
       await context.setOffline(true);
       await page.evaluate(() => window.dispatchEvent(new Event('offline')));
-      await page.getByText('অফলাইনে আছেন — ছবি ফোনে সেভ হবে').waitFor();
+      await page.locator('.offline-status').waitFor();
+      assert.equal(await page.locator('.today-task-check input:checked').count(), 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'No horizontal overflow');
       await page.screenshot({ path: `test-results/farmer-today-${viewport.width}.png`, fullPage: true });
       await context.close();
     }
-    console.log('Farmer today tasks, alert, settings, offline state and responsive layout passed.');
+    console.log('Farmer today tasks, rain guidance, field profile, offline state and responsive layout passed.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

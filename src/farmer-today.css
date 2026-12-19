@@ -535,3 +535,12 @@
 @media(prefers-reduced-motion:reduce) { .today-summary .animate-spin { animation:none; } }
 .season-advice .farming-fertilizer > summary { grid-template-columns:minmax(0,1fr) auto; align-items:start; }
 .farming-fertilizer > summary > .season-first-photo { grid-column:1 / -1; width:100%; margin-bottom:6px; }
+
+.season-week .season-day-details ul {
+  display: block;
+  margin: 8px 0 0;
+  padding: 0 0 0 1.25em;
+  list-style: disc;
+  overflow: visible;
+}
+.season-week .season-day-details li { margin-block: 6px; line-height: 1.6; }

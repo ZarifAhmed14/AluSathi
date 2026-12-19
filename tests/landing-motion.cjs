@@ -15,6 +15,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(base, { waitUntil: 'domcontentloaded' });
 
+      await page.locator('.public-landing').waitFor();
       assert.equal(await page.locator('.public-landing').count(), 1);
       assert.equal(await page.locator('.journey-band span').count(), 3);
       assert.equal(await page.locator('.workflow-steps li').count(), 6);

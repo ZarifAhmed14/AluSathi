@@ -27,6 +27,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       assert.equal(await page.locator('.farmer-field-scene').evaluate(el => getComputedStyle(el, '::before').content), 'none', 'No chopped foreground duplicate');
       assert.equal(await page.locator('.farmer-field-scene').evaluate(el => el.getAnimations().length), 0, 'The illustration stays still');
       assert.equal(await page.locator('.field-leaves').count(), 5);
+      await page.locator('.field-leaves').evaluateAll(images => Promise.all(images.map(image => image.decode())));
       assert.ok(await page.locator('.field-leaves').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)), 'Leaf layers load');
       const leafTravel = await page.locator('.field-leaves-two').evaluate(el => {
         const animation = el.getAnimations()[0]; animation.pause(); animation.currentTime = -animation.effect.getTiming().delay;
@@ -63,7 +64,8 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       assert.equal(await page.evaluate(() => localStorage.getItem('alusathi-planting-age')), '30to60');
       assert.match(await page.locator('.today-crop-context').innerText(), /প্রায় ১–২ মাস/);
       await page.locator('.farmer-more summary').click();
-      await page.locator('.farmer-more a[href="/farmer#settings"]').click();
+      await page.locator('.farmer-more a[href="/farmer#profile"]').click();
+      await page.locator('.profile-utilities a[href="/farmer#settings"]').click();
       await page.locator('.farmer-settings input[type=date]').fill('2026-09-21');
       await page.goto(`${base}/farmer`);
       assert.match(await page.locator('.today-crop-context').innerText(), /২১ দিন/);

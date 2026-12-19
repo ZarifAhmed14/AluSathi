@@ -37,6 +37,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4193';
     await form.getByRole('button',{name:'Publish request'}).click();
     await form.getByText('Request published.',{exact:true}).waitFor();
     await farmerPage.goto(base+'/farmer#profile');
+    await farmerPage.locator('.profile-sidebar button').last().click();
     const card = farmerPage.locator('.profile-sale-section').filter({hasText:'Buyer requests'});
     await card.getByRole('heading',{name:/Integration Diamant/}).waitFor();
     assert.equal(await card.getByRole('link',{name:/Call buyer/}).getAttribute('href'),'tel:00000000000');
@@ -46,6 +47,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4193';
     await buyerPage.getByRole('button',{name:'Pause',exact:true}).click();
     await form.getByText('Request closed.',{exact:true}).waitFor();
     await farmerPage.reload();
+    await farmerPage.locator('.profile-sidebar button').last().click();
     await card.getByText('No active buyer requests yet.').waitFor();
     await buyerPage.evaluate(() => {
       const set = Storage.prototype.setItem;

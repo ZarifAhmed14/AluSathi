@@ -11,6 +11,8 @@ const assert = require('node:assert/strict');
   try {
     const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1440, height: 900 } });
     await context.addInitScript(value => localStorage.setItem('alusathi-marketplace-pilot-v1', JSON.stringify(value)), data);
+    // Keep unrelated shared lots from pushing the local fixture off the first page.
+    await context.route('**/api/public-listings*', route => route.fulfill({ json: [] }));
     const page = await context.newPage();
     await page.goto((process.env.BASE_URL || 'http://127.0.0.1:4176')+'/marketplace/buyer.html');
     await page.locator('.buyer-catalogue').waitFor();

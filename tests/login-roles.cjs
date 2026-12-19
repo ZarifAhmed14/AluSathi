@@ -35,7 +35,8 @@ assert.ok(vercel.rewrites.some(route => route.source === '/account' && route.des
         await page.locator('.farmer-today').waitFor();
         assert.equal(await page.locator('.farmer-header').count(), 1);
         await page.locator('.farmer-more summary').click();
-        await page.locator('.farmer-more a[href="/farmer#settings"]').click();
+        await page.locator('.farmer-more a[href="/farmer#profile"]').click();
+        await page.locator('.profile-utilities a[href="/farmer#settings"]').click();
         await page.locator('.farmer-settings input[type=date]').fill('2026-09-18');
         await page.locator('.farmer-tabs a[href="/farmer"], .farmer-bottom-tabs a[href="/farmer"]').filter({visible:true}).first().click();
         assert.match(await page.locator('.today-crop-context').innerText(), bn ? /২১ দিন/ : /Day 21/);
@@ -70,8 +71,11 @@ assert.ok(vercel.rewrites.some(route => route.source === '/account' && route.des
         assert.equal(await page.locator('[data-action=offer-lot]').count(),0);
         await page.goto(base+'/marketplace/buyer.html#profile');
         const profile = page.locator('#buyer-profile-form');
-        for (const [name,value] of Object.entries({businessName:'Test Traders',contactPerson:'Rahim',phone:'01712345678'}))
+        for (const [name,value] of Object.entries({businessName:'Test Traders',contactPerson:'Rahim'}))
           await profile.locator('[name='+name+']').fill(value);
+        await page.click('[data-profile-tab=contact]');
+        await profile.locator('[name=phone]').fill('01712345678');
+        await page.click('[data-profile-tab=collection]');
         await profile.locator('select').selectOption('pickup');
         await profile.locator('[type=submit]').click();
         await page.reload();

@@ -139,3 +139,14 @@
 .notebook-header-controls .notebook-work-filter select { font-size:16px; min-height:48px; max-width:100%; }
 .farm-notebook .notebook-expense-add { background:var(--home-green); color:white; }
 @media (max-width:700px) { .notebook-header-controls { justify-items:start; width:100%; } }
+
+@media (max-width: 700px) {
+  .farm-notebook .notebook-add { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .farm-notebook .notebook-add button { flex-direction: column; padding: 8px 2px; gap: 4px; font-size: 15px; line-height: 1.4; }
+  .farm-notebook .notebook-add svg { flex-shrink: 0; }
+  .farm-notebook .notebook-work-filter, .farm-notebook .notebook-work-filter select,
+  .farm-notebook .notebook-filters, .farm-notebook .notebook-date-filter,
+  .farm-notebook .notebook-date-filter label { width: 100%; }
+  .farm-notebook .notebook-date-filter label { justify-content: space-between; }
+  .farm-notebook .notebook-filters button { flex: 1 1 0; min-height: 46px; }
+}

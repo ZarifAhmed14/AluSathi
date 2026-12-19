@@ -1291,6 +1291,7 @@ document.addEventListener("click", event => {
   if (action === 'demo-contact') { document.querySelector('.demo-contact-status').textContent=t('এটি নমুনা। বাস্তব কল বা বার্তা পাঠানো হয়নি।','This is a demo. No real call or message was sent.'); return; }
   if (action === 'voice-search') { stopSearchVoice?.(); stopSearchVoice=startPotatoVoice(button,document.querySelector('#catalogue-query'),document.querySelector('[data-search-voice-status]'),{bn:language==='bn'}); return; }
   if (action === 'open-notebook' && role === 'buyer') {profileOpen=false;setView('notebook');return;}
+  if (action === "open-profile" && role === "buyer" && view !== "profile") { setView("profile"); return; }
   if (action === "open-profile") { document.querySelector(".buyer-more")?.removeAttribute("open"); profileOpen = true; render(); return; }
   if (action === "close-profile") { if (button === event.target || button.classList.contains("modal-close")) { profileOpen = false; render(); if(role==='buyer')document.querySelector('[data-action=open-profile]')?.focus(); } return; }
   if (action === "profile-page") { profileOpen = false; setView("profile"); return; }

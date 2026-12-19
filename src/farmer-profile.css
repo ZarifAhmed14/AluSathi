@@ -85,3 +85,70 @@
 
 .farmer-profile-form .crop-age-help { display:inline-flex; align-items:center; justify-content:center; vertical-align:middle; width:24px; height:24px; min-height:24px; padding:0; border:0; border-radius:50%; background:transparent; color:#527268; cursor:pointer; }
 .crop-age-help:focus-visible { outline:2px solid #176049; outline-offset:2px; }
+
+.farmer-v2 .farmer-profile-overlay { z-index: 1000; }
+.farmer-profile-overlay .farmer-profile-drawer { overflow-y: auto; padding-top: max(34px,env(safe-area-inset-top)); }
+.farmer-profile-drawer .farmer-profile-close {
+  width: 46px;
+  height: 46px;
+  top: max(12px,env(safe-area-inset-top));
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  z-index: 1;
+}
+.profile-sections { display: grid; margin-top: 20px; }
+.profile-sections a, .profile-exit, .profile-utilities > * {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--home-green);
+  font-weight: 600;
+}
+.profile-sections a { border-bottom: 1px solid var(--home-line); justify-content: space-between; }
+.profile-sections a::after { content: "›"; font-size: 22px; }
+.profile-sections a:hover { background: #e6efe7; }
+.profile-exit { white-space: nowrap; align-self: start; }
+.profile-utilities { display: flex; flex-wrap: wrap; gap: 0 24px; }
+#profile-field, #profile-requests-title { scroll-margin-top: 100px; }
+
+.profile-layout { display:grid; grid-template-columns: 240px minmax(0,1fr); gap:24px; align-items:start; }
+.profile-sidebar { display:grid; gap:6px; position:sticky; top:100px; padding:8px; background:white; border:1px solid var(--home-line); border-radius:18px; }
+.profile-sidebar button { display:flex; align-items:center; gap:10px; padding:12px; min-height:52px; text-align:left; font-size:17px; font-weight:600; border-radius:12px; }
+.profile-sidebar svg { flex:none; }
+.profile-sidebar button:hover { background:#edf5ef; }
+.profile-sidebar button[aria-pressed=true] { background:var(--home-green); color:white; }
+.profile-content > .profile-sale-section { margin-top:0; }
+.profile-content [hidden] { display:none; }
+@media (max-width: 900px) {
+  .profile-layout { grid-template-columns:minmax(0,1fr); gap:16px; }
+  .profile-sidebar { position:static; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .profile-sidebar button { padding:8px; gap:6px; font-size:16px; }
+}
+
+@media (min-width: 901px) {
+  .farmer-v2 .farmer-profile-page {
+    display:grid;
+    width:100%;
+    max-width:none;
+    padding:0 clamp(20px, 3vw, 56px) 0 0;
+    grid-template-columns:clamp(240px, 20vw, 320px) minmax(0, 1fr);
+    grid-template-rows:auto 1fr;
+    column-gap:clamp(20px, 3vw, 56px);
+    align-items:start;
+  }
+  .farmer-v2 .farmer-profile-page > header { grid-column:2; margin:28px 0 22px; }
+  .profile-layout { display:contents; }
+  .profile-sidebar {
+    grid-area:1 / 1 / 3 / 2;
+    position:sticky;
+    top:96px;
+    min-height:calc(100dvh - 96px);
+    padding:22px 12px;
+    border:0;
+    border-right:1px solid #d4e2da;
+    border-radius:0;
+    align-content:start;
+  }
+  .profile-layout > .profile-content { grid-column:2; min-width:0; margin-bottom:64px; }
+}
