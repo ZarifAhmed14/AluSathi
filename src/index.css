@@ -800,7 +800,7 @@
 .today-strip p { flex: 1; margin: 0; }
 @media (max-width: 640px) { .today-strip { align-items: stretch; flex-direction: column; } }
 /* Farmer workspace: a short daily screen, with tools kept on their own tabs. */
-@font-face { font-family: "Farmer Bangla"; src: url("/marketplace/fonts/anek-bangla-bn-latin.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+@font-face { font-family: "Farmer Bangla"; src: url("/marketplace/fonts/anek-bangla-normal.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
 @font-face { font-family: "Farmer Latin"; src: url("/marketplace/fonts/dm-sans-latin.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; }
 .farmer-v2 { background: #f6f3e8; min-height: 100vh; color: #153e2e; }
 .farmer-v2 { font-family: "Farmer Latin", sans-serif; }

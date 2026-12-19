@@ -40,6 +40,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4176';
     await page.keyboard.press('Escape');
 
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await notebook.getByRole('button',{name:'Work and photos',exact:true}).click();
     await notebook.getByText('Sale profit/loss estimate', { exact: true }).waitFor();
     assert.match(await notebook.locator('.notebook-totals').innerText(), /৳1,000/);
     assert.deepEqual(errors, []);

@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
     });
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
-    await page.goto('http://127.0.0.1:4176/farmer#profile', { waitUntil: 'domcontentloaded' });
+    await page.goto((process.env.BASE_URL || 'http://127.0.0.1:4176')+'/farmer#profile', { waitUntil: 'domcontentloaded' });
     console.log('Checking farmer profile');
     const minimum = page.getByLabel('Minimum after selling costs (৳/kg)', { exact: true });
     await minimum.fill('২০.৫০');
@@ -37,13 +37,10 @@ const { chromium } = require('playwright');
     await page.getByText('Profile saved.', { exact: true }).waitFor();
     await page.reload({ waitUntil: 'domcontentloaded' });
     assert.equal(await minimum.inputValue(), '');
-    console.log('Checking agent discovery');
-    await page.goto('http://127.0.0.1:4182', { waitUntil: 'domcontentloaded' });
-    assert.equal(await page.locator('#focus').count(), 0);
-    await page.getByRole('button', { name: 'Find buyers', exact: true }).click();
-    await page.getByRole('button', { name: 'Prepare outreach', exact: true }).waitFor();
-    assert.equal(await page.locator('#sources .source').count(), 4);
-    console.log('PASS: preferences persist/clear, Bangla numbers normalize, invalid price rejected, narrow layout fits, discovery works without buyer route.');
+    // The separate agent-room server is no longer part of the product.
+    const unauthorized=await page.request.get((process.env.BASE_URL || 'http://127.0.0.1:4176')+'/api/local-agents');
+    assert.ok([200,401,403].includes(unauthorized.status()));
+    console.log('PASS: preferences persist/clear, Bangla numbers normalize, invalid price rejected, narrow layout fits.');
     await context.close();
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
