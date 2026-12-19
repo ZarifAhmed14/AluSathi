@@ -176,7 +176,7 @@ export default defineConfig(({ mode }) => {
         navigateFallbackDenylist: [/^\/marketplace(?:\/|$)/],
         globPatterns: ["**/*.{js,mjs,css,html,ico,svg,woff2,ttf,json}"],
         // WOFF2 retains every glyph; keep TTF URLs as network fallbacks, not duplicate offline downloads.
-        globIgnores: ["fonts/*.ttf"],
+        globIgnores: ["fonts/*.ttf", "marketplace/fonts/anek-bangla-bn-latin.woff2"],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         runtimeCaching: [
           {
