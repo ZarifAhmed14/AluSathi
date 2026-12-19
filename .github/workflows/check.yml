@@ -59,6 +59,7 @@ jobs:
       - run: node tests/hosted-worker.mjs
       - run: node tests/hosted-inbox.mjs
       - run: node tests/agent-tavily.mjs
+      - run: node tests/agent-outreach.mjs
       - run: node tests/account-api.mjs
       - run: |
           npm run dev -- --host 127.0.0.1 --port 4193 --strictPort &
