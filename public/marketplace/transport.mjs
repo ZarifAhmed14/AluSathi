@@ -35,10 +35,13 @@ let draft, contextKey = "", map, pinTarget = "", route = null, routeError = "", 
 let lastRequest = 0, leafletPromise;
 const routeCache = new Map();
 let quotes = [];
-try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (Array.isArray(saved)) quotes = saved.filter(q => q && typeof q.id === "string" && typeof q.lotId === "string" && q.input && transportCost(q.input) && transportPlaces[q.input.from] && transportPlaces[q.input.to] && ["operator", "phone", "notes", "pickupDate"].every(key => typeof q.input[key] === "string") && ["fromPoint", "toPoint"].every(key => q.input[key] == null || inBangladesh(q.input[key]))).slice(0, 50);
-} catch { /* A broken local record cannot block transport planning. */ }
+function loadQuotes() {
+  quotes = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    if (Array.isArray(saved)) quotes = saved.filter(q => q && typeof q.id === "string" && typeof q.lotId === "string" && q.input && transportCost(q.input) && transportPlaces[q.input.from] && transportPlaces[q.input.to] && ["operator", "phone", "notes", "pickupDate"].every(key => typeof q.input[key] === "string") && ["fromPoint", "toPoint"].every(key => q.input[key] == null || inBangladesh(q.input[key]))).slice(0, 50);
+  } catch { /* A broken local record cannot block transport planning. */ }
+}
 
 function loadLeaflet() {
   if (window.L) return Promise.resolve(window.L);
@@ -65,6 +68,7 @@ export function disposeTransport() {
 
 export function mountTransport(root, { language, lot, lots, offers, remaining, prepareDemo }) {
   disposeTransport();
+  loadQuotes();
   const t = (bn, en) => language === "bn" ? bn : en;
   const fmt = value => new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD", { maximumFractionDigits: 2 }).format(value);
   const money = value => `৳${fmt(value)}`;
