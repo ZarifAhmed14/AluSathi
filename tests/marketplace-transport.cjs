@@ -78,7 +78,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       assert.equal(await page.locator('.transport-quote img').count(), 0);
       assert.equal(await page.evaluate(() => window.__xss), undefined);
       assert.equal(await page.locator('.transport-quote [href="tel:01712345678"]').count(), 1);
-      assert.match(await page.locator('.transport-quote').innerText(), language === 'bn' ? /অন্যের আলু/ : /Other farmers' load/);
+      assert.match(await page.locator('.transport-quote').innerText(), language === 'bn' ? /অন্যের আলু/ : /Other farmers' potatoes/);
       await form.locator('[data-transport=share]').click();
       const shared = await page.evaluate(() => window.__shares.at(-1).text);
       assert.match(shared, language === 'bn' ? /বুকিং নয়/ : /NOT a booking/);
