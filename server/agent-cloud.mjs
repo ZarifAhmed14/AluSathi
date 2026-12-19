@@ -93,18 +93,18 @@ async function processRun(id) {
       const reply=state.reply;
       const quantity=reply.match(/\b(\d+(?:\.\d+)?)\s*kg\b/i);
       const price=reply.match(/\b(\d+(?:\.\d+)?)\s*(?:taka|tk|bdt)\s*(?:per|\/)\s*kg\b/i);
-      const cost=reply.match(/\btotal\s+(?:transport|selling|delivery)\s+cost\s*(?:of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:taka|tk|bdt)\b/i);
+      const costMatch=reply.match(/\btotal\s+(?:transport|selling|delivery)\s+cost\s*(?:of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:taka|tk|bdt)\b/i);
       const date=reply.match(/\b(?:pickup|collection)\s+on\s+(\d{4}-\d{2}-\d{2})\b/i);
       const payment=reply.match(/\bpayment\s+on\s+(?:collection|pickup)\b/i);
       let result;
       // Only use the deterministic path when every term is explicit and unambiguous.
-      if (quantity && price && cost && date && payment && !/\b(?:or|maybe|unless|if|not|except|instead)\b/i.test(reply)) {
-        result={quantityKg:Number(quantity[1]),priceKg:Number(price[1]),cost:Number(cost[1]),collectionDate:date[1],paymentDays:0};
+      if (quantity && price && costMatch && date && payment && /^I can buy /i.test(reply) && (reply.match(/\bkg\b/gi)||[]).length===2 && !/\b(?:or|maybe|unless|if|not|except|instead|but|approximately|about|up to)\b/i.test(reply)) {
+        result={quantityKg:Number(quantity[1]),priceKg:Number(price[1]),cost:Number(costMatch[1]),collectionDate:date[1],paymentDays:0};
       } else {
         await reserve(id);
         result=await model('Extract explicitly stated fields as JSON: quantityKg, priceKg, cost (total farmer-paid selling/transport fees ONLY; exclude potato purchase price; never calculate or infer), collectionDate (YYYY-MM-DD), paymentDays. Use null for missing or ambiguous values.',{reply});
         // Never accept an inferred cost without a matching explicit amount.
-        if (!cost || Number(cost[1])!==result.cost) result.cost=null;
+        if (!costMatch || Number(costMatch[1])!==result.cost) result.cost=null;
       }
       const {quantityKg,priceKg,cost,collectionDate,paymentDays}=result;
       state.offer=summarize({quantityKg,priceKg,cost,collectionDate,paymentDays},lot,terms);
