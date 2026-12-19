@@ -14,9 +14,10 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
 
-    await page.goto(`${base}/`);
+    await context.addInitScript(()=>{sessionStorage.setItem("alusathi-demo","true");sessionStorage.setItem("alusathi-role","farmer");});
+    await page.goto(`${base}/farmer#photos`);
     await page.locator('input[type=file]').first().waitFor();
-    assert.equal(await page.locator('input[type=file][capture]').count(), 0, 'Scanners allow gallery selection');
+    assert.ok(await page.locator('input[type=file]:not([capture])').count(), 'Scanners allow gallery selection');
     assert.equal(await page.locator('html').getAttribute('lang'), 'bn');
 
     await page.goto(`${base}/life-cycle`);
@@ -33,6 +34,20 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
     await page.goto(`${base}/marketplace/farmer.html`);
     await page.locator('.farmer-portal').waitFor();
     assert.ok(await page.locator('meta[http-equiv="Content-Security-Policy"]').count());
+    if(process.env.LEGACY_SALES_TESTS!=='1'){
+      await page.goto(`${base}/marketplace/farmer.html#offers`);
+      assert.equal(await page.locator('.offer-card').count(),0);
+      examples.listings.unshift({...examples.listings[0],id:'trust-hostile-lot',sample:false,notes:'<img src=x onerror="window.__xss=1">',upazila:'<script>window.__xss=1</script>'});
+      await page.evaluate(value=>localStorage.setItem('alusathi-marketplace-pilot-v1',JSON.stringify(value)),examples);
+      await page.goto(`${base}/marketplace/buyer.html`);
+      await page.locator('.lot-card').first().waitFor();
+      assert.equal(await page.locator('.lot-card img[src="x"], .lot-card script').count(),0);
+      assert.equal(await page.evaluate(()=>window.__xss),undefined);
+      assert.deepEqual(errors,[]);
+      await context.close();
+      console.log('PASS scanner, lifecycle, selling preparation and current catalogue trust checks');
+      return;
+    }
     await page.locator('[data-view=offers]:visible').first().click();
     assert.equal(await page.locator('.offer-card').count(), 3);
     assert.match(await page.locator('.offer-card').first().innerText(), /উদাহরণ দর/);

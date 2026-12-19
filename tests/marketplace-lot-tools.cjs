@@ -43,6 +43,16 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(`${base}/marketplace/farmer.html`);
+      // Published listings now use the farmer dashboard. Legacy deal actions remain disabled.
+      await page.goto(base+'/marketplace/farmer.html#offers');
+      assert.equal(await page.locator('[data-action=review-offer]').count(),0);
+      await page.goto(base+'/marketplace/buyer.html?preview=public');
+      await page.locator('[data-action=view-lot]').first().click();
+      await page.locator('.catalogue-detail-dialog .lot-photo').waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+      assert.deepEqual(errors,[]);
+      if(process.env.LEGACY_SALES_TESTS!=='1'){await context.close();continue;}
+      await page.goto(base+'/marketplace/farmer.html');
       await page.locator('[data-action=view-passport]').first().click();
       await page.locator('.lot-passport').waitFor();
       assert.match(await page.locator('.passport-source').innerText(), /NOT VERIFIED/);
@@ -110,6 +120,6 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       assert.deepEqual(errors, []);
       await context.close();
     }
-    console.log('Lot tools passed: EN/BN summaries, partial quantity, farmer/buyer passport, photos, persistence, safe download and 320/390/1440px layouts. Native share sheet needs physical-device testing.');
+    console.log('PASS offer arithmetic, passport sanitization and current catalogue details. Disabled legacy sales browser scenarios require an explicitly enabled legacy build.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

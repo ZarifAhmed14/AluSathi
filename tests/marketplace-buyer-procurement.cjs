@@ -8,6 +8,16 @@ const base = process.env.BASE_URL || "http://127.0.0.1:4176";
   await page.goto(`${base}/marketplace/buyer.html`);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await page.locator("#buyer-catalogue-filters [name=district]").selectOption("Dinajpur");
+  await page.locator("#buyer-catalogue-filters").evaluate(form=>form.requestSubmit());
+  await page.locator(".lot-card").first().waitFor();
+  if (!(await page.locator(".lot-card").first().innerText()).match(/Dinajpur|দিনাজপুর/)) throw new Error("district filter failed");
+  if(process.env.LEGACY_SALES_TESTS!=="1"){
+    await page.locator('[data-action="offer-lot"]').count().then(count=>{if(count)throw new Error("Disabled offer action exposed")});
+    await browser.close();
+    console.log("PASS current buyer filtering; request publication is covered by buyer-requests.cjs");
+    return;
+  }
   if (await page.locator("#buyer-brief-form [name=readyDate]").count() !== 1) throw new Error("buyer filters missing");
   await page.locator("#buyer-brief-form [name=district]").selectOption("Dinajpur");
   await page.locator("#buyer-brief-form").evaluate(form => form.requestSubmit());

@@ -35,7 +35,7 @@ const key='alusathi-buyer-profile-v1';
    assert.equal(saved.legacyNote,'keep');assert.equal(saved.destinationDistrict,'Dhaka');assert.equal(saved.preferredLanguage,'en');
    assert.equal(await page.evaluate(()=>localStorage.getItem('alusathi-farmer-profile-v1')),null);
    for(const preference of ['pickup','delivery','discuss']) {
-    await form.locator('[name=collectionPreference]').selectOption(preference);await save();await page.reload();await form.waitFor();
+    await form.locator('[name=collectionPreference]').selectOption(preference);await save();await form.locator('[data-profile-status]').filter({hasText:bn?'সেভ হয়েছে':'Profile saved'}).waitFor();await page.reload();await form.waitFor();
     assert.equal(await form.locator('[name=collectionPreference]').inputValue(),preference);
     assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).collectionPreference,key),preference);
    }
