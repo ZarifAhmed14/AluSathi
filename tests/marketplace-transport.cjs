@@ -111,6 +111,7 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
       await page.locator('[name=operator]').fill('Second operator');
       await page.locator('[name=fare]').fill('6000');
       await page.locator('[data-transport=save]').click();
+      await page.waitForFunction(()=>document.querySelectorAll('.transport-quote').length===2);
       assert.equal(await page.locator('.transport-quote').count(), 2);
       assert.match(await page.locator('.transport-quote').first().innerText(), /Second operator/);
       await page.locator('.transport-quote [data-delete-quote]').first().click();

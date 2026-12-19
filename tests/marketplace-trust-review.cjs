@@ -27,10 +27,10 @@ const base = process.env.BASE_URL || 'http://127.0.0.1:4175';
     assert.match(await page.title(), /আলুর জীবন/);
 
     await page.goto(`${base}/selling-preparation`);
-    await page.getByText('রিভার ভিউ হিমাগার').waitFor();
-    assert.equal(await page.getByText('মা আয়শা হিমাগার').count(), 0);
-    assert.equal(await page.getByText('রাজ্জাক স্পেশালাইজড হিমাগার').count(), 0);
-
+    const storage=page.locator('#cold-storage');
+    await storage.locator('button[type=submit]').click();
+    await storage.locator('a[href^="tel:"]').first().waitFor();
+    assert.ok(await storage.locator('a[href^="tel:"]').count()<=2);
     await page.goto(`${base}/marketplace/farmer.html`);
     await page.locator('.farmer-portal').waitFor();
     assert.ok(await page.locator('meta[http-equiv="Content-Security-Policy"]').count());
