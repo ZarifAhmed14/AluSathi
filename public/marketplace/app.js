@@ -1812,9 +1812,9 @@ async function refreshSharedListings() {
       if (!districts.includes(lot.district)) districts.push(lot.district);
       if (typeof lot.districtBn === "string") districtNamesBn[lot.district] = lot.districtBn;
     }
-    if (role === "buyer" && view === "home") { render(); restoreFormState(pendingForm); }
+    if (role === "buyer" && view === "home" && !document.activeElement?.closest("#buyer-need-form")) { render(); restoreFormState(pendingForm); }
   } catch {
-    if (!notice && role === "buyer" && view === "home") { notice = t('নতুন তালিকা আনা যায়নি। ইন্টারনেট দেখে পাতা আবার খুলুন।', 'Could not load new listings. Check your connection and reopen this page.'); render(); }
+    if (!notice && role === "buyer" && view === "home" && !document.activeElement?.closest("#buyer-need-form")) { notice = t('নতুন তালিকা আনা যায়নি। ইন্টারনেট দেখে পাতা আবার খুলুন।', 'Could not load new listings. Check your connection and reopen this page.'); render(); }
   } finally { sharedReadBusy = false; }
 }
 void refreshSharedListings();
