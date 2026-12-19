@@ -1,4 +1,4 @@
-@font-face { font-family: "Anek Bangla"; src: url("./fonts/anek-bangla-bn-latin.woff2") format("woff2"); font-style: normal; font-weight: 100 800; font-display: swap; }
+@font-face { font-family: "Anek Bangla"; src: url("./fonts/anek-bangla-normal.woff2") format("woff2"); font-style: normal; font-weight: 100 800; font-display: swap; }
 @font-face { font-family: "DM Sans"; src: url("./fonts/dm-sans-latin.woff2") format("woff2"); font-style: normal; font-weight: 100 1000; font-display: swap; }
 .lot-form-centered.form-layout { display: block; max-width: 850px; margin-inline: auto; }
 .lot-notes { max-width: 560px; margin: 18px 0; }
