@@ -16,7 +16,7 @@ try {
   };
   assert.equal((await handleHosted('/api/local-agents',{method:'GET'})).status,200);
   for (const mode of ['internal','web','empty','invalid','limit','outage']) {
-    let calls=0, saved, query;
+    let calls=0, modelCalls=0, saved, query;
     globalThis.fetch=async(url,{body})=>{
       const data=JSON.parse(body);
       if(url==='https://api.tavily.com/search'){
@@ -26,7 +26,7 @@ try {
         const row={title:'Buyer',content:'Procurement',url:'https://buyer.example/need'};
         return Response.json({results:[{...row,url:'javascript:alert(1)'},{...row,url:'https://127.0.0.1/'},row,row]});
       }
-      if(url.startsWith('https://api.groq.com/'))return Response.json({choices:[{message:{content:JSON.stringify({indices:mode==='invalid'?[1]:mode==='empty'?[]:[0]})}}]});
+      if(url.startsWith('https://api.groq.com/')){modelCalls++;return Response.json({choices:[{message:{content:JSON.stringify({indices:mode==='invalid'?[1]:mode==='empty'?[]:[0]})}}]});}
       if(data.op==='update') saved=data.args.state;
       return Response.json(({put:200,pending:id,claim:{lot,state:{stage:'discovery',leads:[]}},sources:mode==='internal'?[{id,district:'Rangpur',quantity:500,readyDate:lot.readyDate}]:[],budget:mode!=='limit',update:200})[data.op]);
     };
@@ -43,6 +43,7 @@ try {
       assert.doesNotMatch(query.query,/Diamant|500|22/);
     }
     assert.equal(saved.status,['web','internal'].includes(mode)?'needs_approval':mode==='empty'?'blocked':'failed');
+    if(mode==='internal'){assert.equal(modelCalls,0);assert.equal(saved.leads[0].requestId,id);assert.match(saved.leads[0].url,new RegExp(id));}
     if(mode==='web') assert.equal(saved.leads[0].url,'https://buyer.example/need');
     if(!['web','internal'].includes(mode)) assert.equal(saved.leads.length,0);
     console.log('PASS',mode);
