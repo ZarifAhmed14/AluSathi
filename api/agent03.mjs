@@ -37,6 +37,8 @@ export default async function handler(req,res,env=process.env,request=fetch) {
         const rows = await store('offers',{account});
         const offers = rows.map(({offer,...row})=>({...row,terms:{
           quantityKg:offer.quantityKg, pricePerKg:offer.priceKg,
+          gross:offer.gross, sellingCost:offer.cost, net:offer.net, transportCost:offer.transportCost,
+          transportCostResponsibility:offer.payer==='buyer'?'ক্রেতা':offer.payer==='farmer'?'কৃষক':null,
           collectionDateText:offer.collectionDate, buyerConfirmed:false,
           paymentTiming:offer.paymentDays == null ? null : offer.paymentDays===0 ? 'সংগ্রহের সময়' : offer.paymentDays+' দিনের মধ্যে',
           missingFields:offer.issues

@@ -20,7 +20,7 @@ try {
     if(op==='pending') return Response.json(null);
     if(op==='put') {put=args;return Response.json(200)}
     assert.equal(args.account,account);
-    if(op==='offers') return Response.json([{offer_id:id,offer:{quantityKg:50,priceKg:20,paymentDays:0,issues:[]}}]);
+    if(op==='offers') return Response.json([{offer_id:id,offer:{quantityKg:50,priceKg:20,gross:1000,cost:0,payer:"buyer",transportCost:50,net:1000,paymentDays:0,issues:[]}}]);
     assert.equal(op,'decision');
     assert.equal(args.id,id);
     return Response.json(200);
@@ -32,6 +32,10 @@ try {
   assert.equal(res.statusCode,200);
   assert.equal(res.data[0].terms.pricePerKg,20);
   assert.equal(res.data[0].terms.quantityKg,50);
+  assert.equal(res.data[0].terms.net,1000);
+  assert.equal(res.data[0].terms.transportCost,50);
+  assert.equal(res.data[0].terms.sellingCost,0);
+  assert.equal(res.data[0].terms.transportCostResponsibility,'ক্রেতা');
   const decision={url:'/api/agent03/decision',method:'POST',headers,body:{offerId:id,decision:'discuss',account:randomUUID()}};
   await inbox({...decision,headers:{...headers,origin:'https://other.example'}},res);
   assert.equal(res.statusCode,403);

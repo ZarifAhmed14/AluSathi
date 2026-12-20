@@ -26,6 +26,7 @@ jobs:
       - run: |
           npm run preview -- --host 127.0.0.1 --port 4175 &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4175/ > /dev/null
+          BASE_URL=http://127.0.0.1:4175 node tests/mobile-competition-flows.cjs
           node tests/leaf-triage.cjs
           node tests/login-roles.cjs
           node tests/language-preference.cjs
@@ -59,12 +60,18 @@ jobs:
       - run: node tests/hosted-worker.mjs
       - run: node tests/hosted-inbox.mjs
       - run: node tests/agent-tavily.mjs
+      - run: node tests/agent-email.mjs
+      - run: |
+          VITE_ENABLE_ACCOUNTS=true npm run dev -- --host 127.0.0.1 --port 5189 --strictPort &
+          curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:5189/ > /dev/null
+          node tests/agent03-farmer.cjs
       - run: node tests/agent-outreach.mjs
       - run: node tests/agent-explicit-offer.mjs
       - run: node tests/account-api.mjs
       - run: |
           npm run dev -- --host 127.0.0.1 --port 4193 --strictPort &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4193/ > /dev/null
+          node tests/scanner-reliability.cjs
           node tests/shared-listings.cjs
           node tests/buyer-requests.cjs
           node tests/publish-retry.cjs

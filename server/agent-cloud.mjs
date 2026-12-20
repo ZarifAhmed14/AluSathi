@@ -1,3 +1,4 @@
+import { replyAddress } from './agent-email.mjs';
 import { waitUntil } from '@vercel/functions';
 import { searchBuyers } from './tavily.mjs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -41,6 +42,20 @@ async function model(instruction, data) {
   });
   if (!response.ok) throw Error('AI call failed');
   return JSON.parse((await response.json()).choices[0].message.content);
+}
+
+// Only charge the farmer for a single, explicitly assigned fee.
+function transportTerms(reply, match) {
+  const unknown={cost:null, transportCost:null, payer:null};
+  if (!match || (reply.match(/\bcost\b/gi)||[]).length!==1 ||
+      /\b(?:or|maybe|unless|if|not|except|instead|but|approximately|about|up to|split|shared)\b/i.test(reply)) return unknown;
+  const amount=Number(match[1]);
+  if (!Number.isFinite(amount) || amount>1e8) return unknown;
+  const clause=reply.slice(match.index).split(/[,;!\n]|\.(?!\d)/,1)[0];
+  const buyer=/\b(?:paid by (?:the )?buyer|buyer (?:pays|will pay)|I will pay (?:for )?(?:transport|delivery))\b/i.test(clause);
+  const farmer=/\b(?:paid by (?:the )?(?:farmer|seller)|(?:farmer|seller) (?:pays|will pay))\b/i.test(clause);
+  const payer=buyer===farmer ? null : buyer ? 'buyer' : 'farmer';
+  return {transportCost:amount,payer,cost:amount===0||payer==='buyer'?0:payer==='farmer'?amount:null};
 }
 
 async function processRun(id) {
@@ -96,19 +111,27 @@ async function processRun(id) {
       const costMatch=reply.match(/\btotal\s+(?:transport|selling|delivery)\s+cost\s*(?:of|is|:)?\s*(\d+(?:\.\d+)?)\s*(?:taka|tk|bdt)\b/i);
       const date=reply.match(/\b(?:pickup|collection)\s+on\s+(\d{4}-\d{2}-\d{2})\b/i);
       const payment=reply.match(/\bpayment\s+on\s+(?:collection|pickup)\b/i);
+      const previous=state.previousOffer;
+      const priceOnly=previous && /^(?:correction[: ]+|new price[: ]+)?\d+(?:\.\d+)?\s*(?:taka|tk|bdt)\s*(?:per|\/)\s*kg[.!]?$/i.test(reply);
+      const quantityOnly=previous && /^(?:correction[: ]+|new quantity[: ]+)?\d+(?:\.\d+)?\s*kg[.!]?$/i.test(reply);
       let result;
       // Only use the deterministic path when every term is explicit and unambiguous.
-      if (quantity && price && costMatch && date && payment && /^I can buy /i.test(reply) && (reply.match(/\bkg\b/gi)||[]).length===2 && !/\b(?:or|maybe|unless|if|not|except|instead|but|approximately|about|up to)\b/i.test(reply)) {
-        result={quantityKg:Number(quantity[1]),priceKg:Number(price[1]),cost:Number(costMatch[1]),collectionDate:date[1],paymentDays:0};
+      if (priceOnly || quantityOnly) {
+        result={...previous,...(priceOnly ? {priceKg:Number(price[1])} : {quantityKg:Number(quantity[1])})};
+      } else if (quantity && price && costMatch && date && payment && /^I can buy /i.test(reply) && (reply.match(/\bkg\b/gi)||[]).length===2 && !/\b(?:or|maybe|unless|if|not|except|instead|but|approximately|about|up to)\b/i.test(reply)) {
+        result={quantityKg:Number(quantity[1]),priceKg:Number(price[1]),collectionDate:date[1],paymentDays:0};
       } else {
         await reserve(id);
-        result=await model('Extract explicitly stated fields as JSON: quantityKg, priceKg, cost (total farmer-paid selling/transport fees ONLY; exclude potato purchase price; never calculate or infer), collectionDate (YYYY-MM-DD), paymentDays. Use null for missing or ambiguous values.',{reply});
-        // Never accept an inferred cost without a matching explicit amount.
-        if (!costMatch || Number(costMatch[1])!==result.cost) result.cost=null;
+        result=await model('Extract explicitly stated fields as JSON: quantityKg, priceKg, collectionDate (YYYY-MM-DD), paymentDays. Use null for missing or ambiguous values.',{reply});
       }
-      const {quantityKg,priceKg,cost,collectionDate,paymentDays}=result;
-      state.offer=summarize({quantityKg,priceKg,cost,collectionDate,paymentDays},lot,terms);
+      const {quantityKg,priceKg,collectionDate,paymentDays}=result;
+      const charges=priceOnly || quantityOnly
+        ? {cost:previous.cost,transportCost:previous.transportCost,payer:previous.payer}
+        : transportTerms(reply,costMatch);
+      state.offer=summarize({quantityKg,priceKg,...charges,collectionDate,paymentDays},lot,terms);
       state.status='needs_approval';
+      if (priceOnly || quantityOnly) state.offer.issues.push('Confirm unchanged terms from the earlier offer.');
+      delete state.previousOffer;
       state.stage='followup';
       log('activity','Offer extracted for farmer review. Nothing sold or reserved.');
     }
@@ -120,7 +143,9 @@ async function processRun(id) {
   await store('update',{id,expected:'running',state,events});
 }
 
-async function agents(method, body) {
+const isStop = text => /\b(stop|unsubscribe|not interested)\b|যোগাযোগ করবেন না|দরকার নেই/i.test(text);
+
+async function agents(method, body, emailEvent) {
   if (method==='GET') {
     const snapshot=await store('snapshot');
     return Response.json({...snapshot,monitoringAvailable:true,localAccess:true,checkedAt:stamp(),
@@ -143,14 +168,16 @@ async function agents(method, body) {
     state.status='sending';
     if (await store('update',{id,expected,state,events})!==200) return Response.json({error:'Run changed'},{status:409});
     try {
+      const reply_to=replyAddress(id,email);
       const result=await fetch('https://api.resend.com/emails',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
         headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'alusathi/'+id},
-        body:JSON.stringify({from:env.ALUSATHI_RESEND_FROM,to:[email],subject:'Potato availability enquiry',text:state.draft})});
+        body:JSON.stringify({from:env.ALUSATHI_RESEND_FROM,to:[email],reply_to,subject:'Potato availability enquiry',text:state.draft})});
       if (!result.ok) throw Error('Email not accepted');
       const provider=await result.json();
       if (typeof provider.id!=='string') throw Error('Missing email ID');
       log('sent','Email accepted by provider. '+state.draft);
       events[0].provider_message_id=provider.id;
+      if (reply_to) state.emailReplyEnabled=true;
       state.status='waiting_reply'; state.stage='conversation';
     } catch {
       state.status='stopped'; state.reason='Email delivery could not be confirmed. Review provider records before contacting again.';
@@ -162,11 +189,32 @@ async function agents(method, body) {
     log('sent','Internal mailbox only. '+state.draft);
     state.status='waiting_reply';
     state.stage='conversation';
-  } else if (action==='reply' && expected==='waiting_reply' && typeof text==='string' && text.trim() && text.length<=4000) {
+  } else if (action==='reply' && (expected==='waiting_reply' ||
+      (emailEvent && state.emailReplyEnabled && ['conversation','followup'].includes(state.stage) &&
+       ['needs_approval','failed','completed'].includes(expected))) && typeof text==='string' && text.trim() && text.length<=4000) {
+    if (emailEvent) {
+      const {message,receivedAt}=emailEvent;
+      const ids=state.receivedIds || [];
+      if (ids.includes(message)) return new Response(null,{status:204});
+      state.receivedIds=[...ids.slice(-63),message];
+      if (Number.isFinite(receivedAt)) {
+        if (receivedAt<state.lastReceivedAt && !isStop(text)) {
+          log('received','Earlier reply (superseded): '+text);
+          const saved=await store('update',{id,expected,state,events});
+          return new Response(null,{status:saved===200?204:409});
+        }
+        state.lastReceivedAt=Math.max(state.lastReceivedAt||0,receivedAt);
+      }
+      state.stage='conversation';
+      if (state.offer) state.previousOffer=state.offer;
+      delete state.offer;
+      delete state.decision;
+    }
     state.reply=text.trim();
     state.attempts=0;
     log('received',state.reply);
-    state.status=/\b(stop|unsubscribe|not interested)\b|যোগাযোগ করবেন না|দরকার নেই/i.test(text)?'stopped':'queued';
+    if (isStop(text)) delete state.previousOffer;
+    state.status=isStop(text)?'stopped':'queued';
   } else return Response.json({error:'Action unavailable'},{status:409});
   const code=await store('update',{id,expected,state,events});
   return Response.json(code===200?{runId:id}:{error:'Run changed'},{status:code});
@@ -212,7 +260,7 @@ async function listings(url,{method,headers,body,account}) {
 export async function handleHosted(path, options) {
   try {
     if (path==='/api/local-agents') {
-      const response=await agents(options.method,options.body);
+      const response=await agents(options.method,options.body,options.emailEvent);
       if (options.method==='POST' && response.ok) schedule(options);
       return response;
     }
