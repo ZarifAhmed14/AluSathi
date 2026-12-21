@@ -62,13 +62,13 @@ const { chromium } = require('playwright');
       await input.setInputFiles(path.join(__dirname, 'fixtures', file));
       await scanner.getByRole('button', { name: 'Check photo', exact: true }).click();
       await page.waitForFunction(() => !document.querySelector('.potato-scan button .animate-spin'), null, { timeout: 90000 });
-      assert((await scanner.innerText()).includes('The photo was checked on this device'), `Real close-up failed: ${file}`);
+      assert((await scanner.innerText()).includes('Potato detected'), `Real close-up failed: ${file}`);
     }
     await input.setInputFiles(path.join(__dirname, 'fixtures/not-potato-orange.jpg'));
     await scanner.getByRole('button', { name: 'Check photo', exact: true }).click();
     await page.waitForFunction(() => !document.querySelector('.potato-scan button .animate-spin'), null, { timeout: 90000 });
     const text = await scanner.innerText();
-    assert(!text.includes('The photo was checked on this device') && !text.includes('Closest photo match'), 'Orange must not get potato analysis');
+    assert(!text.includes('Potato detected') && !text.includes('Closest photo match'), 'Orange must not get potato analysis');
     console.log('Browser inference, genuine uploads and unrelated-object handling passed. Model:', process.env.CANDIDATE_MODEL || 'current public model');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

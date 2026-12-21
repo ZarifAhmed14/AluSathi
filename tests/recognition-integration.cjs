@@ -37,7 +37,7 @@ const { chromium } = require('playwright');
     await scan.locator('.camera-stage').waitFor();
     await scan.locator('input[type=file]').setInputFiles(path.join(__dirname, 'fixtures/potato-diamant.jpg'));
     await scan.getByRole('button', { name: 'Check photo', exact: true }).click();
-    await scan.getByText(/The photo was checked on this device/).waitFor({ timeout: 90000 });
+    await scan.getByText(/Potato detected/).waitFor({ timeout: 90000 });
     assert(requests.some(url => /potato_variety\.onnx/.test(url)), 'Tuber flow loads the three-class rejection model');
     assert.doesNotMatch(await scan.innerText(), /Hagrai/);
     console.log('PASS: real ONNX leaf inference in farmer UI, other plant handling, no tuber/age inference on leaves, visible follow-up, mobile width, 3-class rejection output and no Hagrai fallback.');

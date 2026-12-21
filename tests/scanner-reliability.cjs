@@ -128,14 +128,46 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       let calls = 0;
       page.on('request', r => { if (r.url().endsWith('/api/today-ai')) calls++; });
       assert.equal(await scan.getByRole('checkbox').count(),0);
-      await scan.getByText(/resized photo to Groq AI/).waitFor();
+      const notice=scan.getByText(/resized photo to Groq AI/);
+      assert.equal(await notice.isVisible(),false);
+      await scan.getByText('Online check and privacy').click();
+      await notice.waitFor();
       await page.context().setOffline(true);
       await inspect();
       await scan.getByText(/No potato detected/).waitFor();
       assert.equal(calls,0);
     }, rejected);
+    for (const [label,name] of Object.entries({lal_pakri:'Lal Pakri',diamant:'Diamant',asterix:'Asterix',hagrai:'Hagrai'})) {
+      await check(name+' requires distinct photos', async ({page,scan,inspect,input}) => {
+        if (label==='hagrai') await page.route('**/api/today-ai',r=>r.fulfill({json:{mode:'ai',choice:'potato',variety:label,damage:'clear'}}));
+        else await page.context().setOffline(true);
+        await inspect();
+        await scan.getByText(/Show the other side/).waitFor();
+        await scan.getByText('Add another angle').click();
+        await input.setInputFiles(fixture);
+        await inspect();
+        await scan.getByText(/Show the other side/).waitFor();
+        assert.equal(await scan.getByText(name).count(),0);
+        await scan.getByText('Add another angle').click();
+        await input.setInputFiles('tests/fixtures/potato-diamant-side.jpg');
+        await inspect();
+        await scan.locator('.tuber-result strong').filter({hasText:name}).waitFor();
+        assert.equal(await scan.locator('.tuber-result strong').filter({hasText:'Closest photo match'}).count(),0);
+      }, label==='hagrai' ? {} : { 'variety-offline-model': `export async function scanPotatoVarietyOffline(){return {label:"${label}",score:.99}}` });
+    }
+    await check('conflicting varieties never force a name', async ({page,scan,inspect,input}) => {
+      await page.context().setOffline(true);
+      await inspect();
+      await scan.getByText('Add another angle').click();
+      await input.setInputFiles('tests/fixtures/potato-diamant-side.jpg');
+      await inspect();
+      await scan.getByText(/Show the other side/).waitFor();
+      assert.equal(await scan.getByText(/Closest photo match|Possible variety/).count(),0);
+      const entries=await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')));
+      assert(entries.every(r=>!r.variety));
+    }, { 'variety-offline-model': 'export async function scanPotatoVarietyOffline(file){return {label:file.name.includes("side")?"asterix":"diamant",score:.99}}' });
     await check('condition completes when optional variety stalls', async ({ scan, inspect }) => {
-      await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor({timeout:60000});
+      await inspect(); await scan.getByText(/Potato detected/).waitFor({timeout:60000});
       await scan.getByText('Variety check is unavailable. The surface result is still shown.', { exact: true }).waitFor();
     }, { 'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return new Promise(()=>{})}' });
     await check('condition-model failure has an actionable, distinct error', async ({ scan, inspect }) => {
@@ -152,7 +184,7 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
     });
     await check('failed saving preserves the valid surface result', async ({ page, scan, inspect }) => {
       await page.evaluate(() => { const original = Storage.prototype.setItem; Storage.prototype.setItem = function(k,v) { if(k==='alusathi-field-actions-v1') throw new DOMException('Full','QuotaExceededError'); return original.call(this,k,v); }; });
-      await inspect(); await scan.getByText(/The photo was checked on this device/).waitFor();
+      await inspect(); await scan.getByText(/Potato detected/).waitFor();
       await scan.getByText('The result is shown, but could not be saved. Free some device storage and check again.', { exact: true }).waitFor();
       assert.equal(await scan.getByText('The photo could not be checked. Please try again.', { exact: true }).count(), 0);
     });

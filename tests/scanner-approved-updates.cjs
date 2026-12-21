@@ -15,6 +15,7 @@ const fixture = path.resolve('tests/fixtures/potato-diamant.jpg');
         sessionStorage.setItem('alusathi-demo', 'true'); sessionStorage.setItem('alusathi-role', 'farmer');
         localStorage.setItem('alusathi-lang', lang);
       }, lang);
+      await context.route('**/api/today-ai**', route => route.fulfill({json:{photoAvailable:false}}));
       // Controlled outputs isolate UI decisions; real ONNX replay follows below.
       await context.route('**/src/lib/potato-object-model.ts*', route => route.fulfill({contentType: 'text/javascript', body: `export async function prepareDetector(){} export async function detectPotato(){return {decision:'accepted'};}`}));
       await context.route('**/src/lib/tuber-offline-model.ts*', route => route.fulfill({contentType: 'text/javascript', body: `export async function scanPotatoTuberOffline(){return {label:'healthy',defectScore:.1};}`}));
@@ -26,13 +27,10 @@ const fixture = path.resolve('tests/fixtures/potato-diamant.jpg');
       const scanner = page.locator('.potato-scan');
       await scanner.locator('input[type=file]').setInputFiles(fixture);
       await scanner.getByRole('button', {name: lang === 'bn' ? 'ছবি পরীক্ষা করুন' : 'Check photo', exact:true}).click();
-      await scanner.locator('.tuber-result').getByText(lang === 'bn' ? 'আলু শনাক্ত হয়েছে' : 'Potato detected', {exact: true}).waitFor();
+      await scanner.locator('.tuber-result').getByText(lang === 'bn' ? 'আলু শনাক্ত হয়েছে।' : 'Potato detected', {exact: true}).waitFor();
       const resultText = await scanner.locator('.tuber-result').innerText();
-      if (unavailable) assert.ok(resultText.includes('Variety is not available'));
-      else {
-        assert.ok(resultText.includes('Diamant'));
-        assert.ok(resultText.includes(lang === 'bn' ? 'জাতের মিল অনিশ্চিত' : 'variety match is uncertain'));
-      }
+      assert.ok(!resultText.includes('Diamant'));
+      assert.ok(resultText.includes(lang === 'bn' ? 'জাত মিলিয়ে দেখতে' : 'Show the other side'));
       const records = await page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1')));
       assert.equal(records[0].tuberModelResult, 'healthy');
       assert.equal(records[0].variety, undefined);

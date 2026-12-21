@@ -67,9 +67,9 @@ async function inViewport(locator, label) {
             await (await chooser).setFiles(path.join(__dirname, 'fixtures', name));
             await scan.getByRole('button', { name: t('ছবি পরীক্ষা করুন', 'Check photo'), exact: true }).click();
             await page.waitForFunction(() => !document.querySelector('#scan .animate-spin'), null, { timeout: 120000 });
-            if (await scan.getByText(t('ছবিটি এই ডিভাইসেই পরীক্ষা করা হয়েছে।', 'The photo was checked on this device'), { exact: false }).count()) break;
+            if (await scan.getByText(t('আলু শনাক্ত হয়েছে।', 'Potato detected'), { exact: false }).count()) break;
           }
-          await scan.getByText(t('ছবিটি এই ডিভাইসেই পরীক্ষা করা হয়েছে।', 'The photo was checked on this device'), { exact: false }).waitFor();
+          await scan.getByText(t('আলু শনাক্ত হয়েছে।', 'Potato detected'), { exact: false }).waitFor();
           assert(requestedModels.some(url => new URL(url).pathname === '/models/potato_presence.onnx'), 'Actual ONNX presence model must run');
           const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]').filter(x => x.category === 'photo'));
           assert(saved.length > 0, 'Screening result must save a photo observation');

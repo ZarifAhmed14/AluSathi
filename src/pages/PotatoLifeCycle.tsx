@@ -43,6 +43,7 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
   const [day, setDay] = useState(initialDay);
   const dayRef = useRef(initialDay);
   const [playing, setPlaying] = useState(false);
+  const autoplay = useRef(compact && !reducedMotion);
   const [artState, setArtState] = useState("loading");
   const copy = stages[language];
   const dayLabel = (value: number) => Math.round(value).toLocaleString(language === "bn" ? "bn-BD" : "en-GB");
@@ -61,14 +62,22 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
 
   useEffect(() => {
     const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const changed = () => { setReducedMotion(preference.matches); if (preference.matches) setPlaying(false); };
+    const changed = () => { setReducedMotion(preference.matches); if (preference.matches) { autoplay.current = false; setPlaying(false); } };
     preference.addEventListener("change", changed);
     return () => preference.removeEventListener("change", changed);
   }, []);
 
   useEffect(() => {
-    if (compact && artState === "ready" && !reducedMotion) setPlaying(true);
-  }, [compact, artState, reducedMotion]);
+    if (!compact || artState !== "ready" || reducedMotion || !autoplay.current) return;
+    setPlaying(true);
+    const timer = window.setInterval(() => {
+      if (document.hidden || !autoplay.current || dayRef.current < endDay) return;
+      dayRef.current = 0;
+      setDay(0);
+      setPlaying(true);
+    }, 30000);
+    return () => window.clearInterval(timer);
+  }, [compact, artState, reducedMotion, endDay]);
 
   useEffect(() => {
     let active = true;
@@ -98,7 +107,7 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
     return () => cancelAnimationFrame(frame);
   }, [playing, endDay]);
 
-  const chooseDay = (next: number) => { dayRef.current = next; setDay(next); setPlaying(false); };
+  const chooseDay = (next: number) => { autoplay.current = false; dayRef.current = next; setDay(next); setPlaying(false); };
   const label = language === "bn" ? "আলুর জীবনচক্র" : "Potato life cycle";
   const growthStyle = {
     "--foliage-scale": (0.025 + 0.635 * grow(day, 8, 66)).toFixed(3),
@@ -172,7 +181,7 @@ export default function PotatoLifeCycle({ compact = false, showExploreLink = tru
         {copy.map((item, index) => <button disabled={artState !== "ready"} key={item.title} className={index === stage ? "active" : ""} onClick={() => chooseDay(item.day)} aria-label={`${language === "bn" ? "দিন" : "Day"} ${dayLabel(item.day)}: ${item.title}`} aria-current={index === stage ? "step" : undefined}><i /><span className="sr-only">{item.title}</span></button>)}
       </div>}
       <div className="life-scrubber"><span>{language === "bn" ? "বীজ আলু" : "Seed potato"}</span><input disabled={artState !== "ready"} type="range" min="0" max={endDay} step="0.1" value={day} onChange={(event) => chooseDay(Number(event.target.value))} aria-label={language === "bn" ? "আলুর বৃদ্ধির সময়" : "Potato growing time"} /><span>{compact ? (language === "bn" ? "আলু বড় হয়" : "Growth") : (language === "bn" ? "ফসল তোলা" : "Harvest")}</span></div>
-      <div className="life-action-row"><button disabled={artState !== "ready"} type="button" className="life-play" onClick={() => { if (dayRef.current >= endDay) { dayRef.current = 0; setDay(0); } setPlaying(value => !value); }} aria-pressed={playing}>{playing ? <Pause fill="currentColor" size={15} /> : <Play fill="currentColor" size={15} />}{playLabel}</button>{compact ? showExploreLink && <Link to="/life-cycle">{language === "bn" ? "পুরো জীবনচক্র দেখুন" : "Explore the full life cycle"} <span aria-hidden="true">↗</span></Link> : <span>{language === "bn" ? `আলুর মৌসুম · ${active.duration}` : `Potato season · ${active.duration}`}</span>}</div>
+      <div className="life-action-row"><button disabled={artState !== "ready"} type="button" className="life-play" onClick={() => { autoplay.current = !playing && !reducedMotion; if (dayRef.current >= endDay) { dayRef.current = 0; setDay(0); } setPlaying(value => !value); }} aria-pressed={playing}>{playing ? <Pause fill="currentColor" size={15} /> : <Play fill="currentColor" size={15} />}{playLabel}</button>{compact ? showExploreLink && <Link to="/life-cycle">{language === "bn" ? "পুরো জীবনচক্র দেখুন" : "Explore the full life cycle"} <span aria-hidden="true">↗</span></Link> : <span>{language === "bn" ? `আলুর মৌসুম · ${active.duration}` : `Potato season · ${active.duration}`}</span>}</div>
       {artState !== "ready" && <p role="status" className="life-timing-note">{artState === "error" ? (language === "bn" ? "ছবি আসেনি। পাতাটি আবার খুলুন।" : "Illustration could not load. Refresh the page.") : (language === "bn" ? "ছবি আসছে…" : "Loading illustration…")}</p>}
       {!compact && <><p className="life-caption">{active.body}</p>
       <small className="life-timing-note">{language === "bn" ? "বোঝানোর জন্য সময় দেখানো হয়েছে। জাত ও আবহাওয়ায় সময় বদলাবে।" : "These times are examples. Actual growth depends on the variety and weather."}</small></>}

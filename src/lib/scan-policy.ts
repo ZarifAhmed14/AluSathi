@@ -27,9 +27,12 @@ export function presenceDecision(score: number): "accepted" | "rejected" | "unce
 }
 
 export type VarietyMatch = { label: "diamant" | "asterix" | "lal_pakri"; score: number };
+export function clearVariety(item: VarietyMatch) {
+  return item.score >= scanPolicy.variety.minimumScore && 2 * item.score - 1 >= scanPolicy.variety.minimumMargin;
+}
+
 export function varietyDecision(matches: VarietyMatch[]) {
   const strongest = [...matches].sort((a, b) => b.score - a.score)[0] ?? null;
-  const clear = matches.filter(item => item.score >= scanPolicy.variety.minimumScore && 2 * item.score - 1 >= scanPolicy.variety.minimumMargin);
-  const agreed = clear.length > 0 && new Set(clear.map(item => item.label)).size === 1;
-  return { candidate: strongest, matched: agreed ? clear[0].label : null };
+  const agreed = matches.filter(clearVariety).length >= 2 && new Set(matches.map(item => item.label)).size === 1;
+  return { candidate: strongest, matched: agreed ? strongest.label : null };
 }

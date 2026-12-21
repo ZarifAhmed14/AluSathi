@@ -52,6 +52,7 @@ const path = require('node:path');
       await scanner.getByRole('button',{name:'Check photo',exact:true}).click();
       await scanner.locator('.tuber-result').getByText('Potato detected',{exact:true}).waitFor({timeout:90000});
     }
+    await scanner.getByText('Offline settings',{exact:true}).click();
     await scanner.getByRole('button', {name:'Download on Wi-Fi',exact:true}).waitFor();
     await check();
     const transfers = await page.evaluate(()=>performance.getEntriesByType('resource')
@@ -77,11 +78,13 @@ const path = require('node:path');
     await page.locator('.farmer-today').waitFor();
     assert.equal(await scanner.count(),0);
     await page.locator('.farmer-bottom-tabs a[href="/farmer#photos"]').click();
+    if (!await scanner.getByText('Ready to scan offline',{exact:true}).isVisible()) await scanner.getByText('Offline settings',{exact:true}).click();
     await scanner.getByText('Ready to scan offline', {exact:true}).waitFor();
     await check();
     await page.locator('.farmer-bottom-tabs a[href="/farmer"]').click();
     await page.locator('.farmer-bottom-tabs a[href="/farmer#photos"]').click();
     await scanner.locator('.tuber-result').getByText('Potato detected',{exact:true}).waitFor();
+    if (!await scanner.getByText('Ready to scan offline',{exact:true}).isVisible()) await scanner.getByText('Offline settings',{exact:true}).click();
     await scanner.getByText('Ready to scan offline', {exact:true}).waitFor();
     await page.evaluate(async () => {
       const cache = await caches.open('ml-assets-v2');
@@ -89,6 +92,7 @@ const path = require('node:path');
       if (!key || !await cache.delete(key)) throw new Error('Expected detector to be cached');
     });
     await page.reload();
+    await scanner.getByText('Offline settings',{exact:true}).click();
     await scanner.getByRole('button', {name:'Download on Wi-Fi',exact:true}).waitFor();
     assert.equal(await scanner.getByText('Ready to scan offline', {exact:true}).count(), 0);
     assert.deepEqual(errors, []);

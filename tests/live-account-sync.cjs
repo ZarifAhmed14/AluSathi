@@ -74,7 +74,7 @@ const folder = '.local-data/mobile-web-2026-12-10';
     await first.page.goto(base + '/farmer#photos', { waitUntil: 'domcontentloaded' });
     await first.page.locator('#scan input[type=file]').setInputFiles(path.join(__dirname, 'fixtures/potato-diamant.jpg'));
     await first.page.locator('#scan').getByRole('button', { name: 'Check photo', exact: true }).click();
-    await first.page.locator('#scan').getByText('The photo was checked on this device', { exact: false }).waitFor({ timeout: 120000 });
+    await first.page.locator('#scan').getByText('Potato detected', { exact: false }).waitFor({ timeout: 120000 });
     const photoTitle = await first.page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]').find(row => row.category === 'photo')?.title);
     assert(photoTitle, 'Real screening must save a photo note');
     await until(async () => {

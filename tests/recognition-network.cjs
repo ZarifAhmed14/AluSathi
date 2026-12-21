@@ -14,6 +14,7 @@ const photo = path.join(__dirname, 'fixtures/potato-diamant.jpg');
         sessionStorage.setItem('alusathi-role', 'farmer');
       });
       const page = await context.newPage(); page.setDefaultTimeout(30000);
+      await page.route('**/api/today-ai**', r => r.fulfill({json:{photoAvailable:false,mode:'offline'}}));
       await page.goto(base + '/farmer#photos');
       const scanner = page.locator('.potato-scan'); await scanner.waitFor();
       return { context, page, scanner };
@@ -23,7 +24,7 @@ const photo = path.join(__dirname, 'fixtures/potato-diamant.jpg');
       await device.scanner.getByRole('button', { name: 'Check photo', exact: true }).click();
     }
     const broken = await device('block'); let interrupted = false;
-    await broken.context.route(/\/models\/potato_presence\.onnx(?:\?|$)/, route => {
+    await broken.context.route(/\/models\/potato_object_clip\.onnx(?:\.packed)?(?:\?|$)/, route => {
       if (!interrupted) { interrupted = true; return route.abort('connectionreset'); }
       return route.continue();
     });
@@ -33,19 +34,19 @@ const photo = path.join(__dirname, 'fixtures/potato-diamant.jpg');
     assert(await broken.scanner.getByRole('button', { name: 'Check photo', exact: true }).isEnabled());
     assert.equal(await broken.page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]').length), 0);
     await broken.scanner.getByRole('button', { name: 'Check photo', exact: true }).click();
-    await broken.scanner.getByText(/The photo was checked on this device/).waitFor({ timeout: 90000 });
+    await broken.scanner.getByText(/Potato detected/).waitFor({ timeout: 90000 });
     await broken.context.close();
     console.log('PASS: interrupted model download creates no result; the same selected photo succeeds on retry.');
 
     const offline = await device('allow');
     await offline.page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await check(offline);
-    await offline.scanner.getByText(/The photo was checked on this device/).waitFor({ timeout: 90000 });
+    await offline.scanner.getByText(/Potato detected/).waitFor({ timeout: 90000 });
     await offline.context.setOffline(true);
     await offline.page.reload({ waitUntil: 'domcontentloaded' });
     await offline.scanner.waitFor();
     await check(offline);
-    await offline.scanner.getByText(/The photo was checked on this device/).waitFor({ timeout: 90000 });
+    await offline.scanner.getByText(/Potato detected/).waitFor({ timeout: 90000 });
     await offline.context.setOffline(false);
     await offline.page.reload(); await offline.scanner.waitFor();
     assert(await offline.page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1') || '[]').length > 0));

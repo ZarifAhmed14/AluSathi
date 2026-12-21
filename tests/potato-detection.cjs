@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
     for (const file of ['potato-diamant.jpg', 'potato-diamant-side.jpg']) {
       const result = await inspect(path.join(__dirname, 'fixtures', file));
       assert(!result.includes('No potato detected'), `Real potato rejected: ${file}`);
-      assert(result.includes('The photo was checked on this device'), `Close-up did not complete: ${file}`);
+      assert(result.includes('Potato detected'), `Close-up did not complete: ${file}`);
     }
     // Exercise retry handling deterministically as recognition models improve.
     await page.route(/\/src\/lib\/potato-presence-model\.ts(?:\?|$)/, route => route.fulfill({
