@@ -51,11 +51,7 @@ const publicNotPotato = path.resolve('tests/fixtures/not-potato-orange.jpg');
       await input.setInputFiles(potato);
       await button.click();
       await scanner.getByText(/Potato detected|আলু শনাক্ত হয়েছে|another photo|আরেক দিক থেকে ছবি/).first().waitFor({ timeout: 90000 });
-      if (/Closest photo match|ছবিতে সবচেয়ে মিলছে/.test(await scanner.innerText())) throw new Error('Single view named a variety');
-      await scanner.getByRole('button', { name: /Add another angle|আরেক দিকের ছবি দিন/ }).click();
-      await input.setInputFiles(anotherSide);
-      await button.click();
-      await scanner.getByText(/Potato detected|আলু শনাক্ত হয়েছে/).first().waitFor();
+      if (/Add another angle|আরেক দিকের ছবি দিন/.test(await scanner.innerText())) throw new Error('Clear photo requested another view');
       await scanner.getByText(/About this result|ফল সম্পর্কে/).click();
       const result = await scanner.innerText();
       if (!/Diamant|Asterix/.test(result) || !/seed record|বীজের রেকর্ড/.test(result)) {

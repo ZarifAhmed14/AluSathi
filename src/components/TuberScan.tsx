@@ -245,7 +245,7 @@ export default function TuberScan({ onLeafPhoto }: {
         review?.choice === "potato" && review.variety !== "unknown" ? [review.variety] : []);
       const labels = new Set([...hints, ...accepted.flatMap(r => r.variety ? [r.variety.label] : [])]);
       const confirmed = labels.size === 1 ? match.matched : null;
-      const hint = labels.size === 1 && hints.length >= 2 && !confirmed ? hints[0] : null;
+      const hint = labels.size === 1 && hints.length > 0 && !confirmed ? hints[0] : null;
       const possible = hint ? (hint === "hagrai" ? "Hagrai" : VARIETY_NAMES[hint]) : "";
       setVariety(confirmed);
       setSuggestion(possible);
@@ -419,10 +419,7 @@ export default function TuberScan({ onLeafPhoto }: {
           {variety ? (bn ? "ছবিতে সবচেয়ে মিলছে: " : "Closest photo match: ") : (bn ? "সম্ভাব্য জাত: " : "Possible variety: ")}
           <strong>{variety ? VARIETY_NAMES[variety] : suggestion}</strong>
         </p>}
-        {checked && !variety && !suggestion && <p>{readings.length < MAX_PHOTOS
-          ? (bn ? "জাত মিলিয়ে দেখতে একই আলুর আরেক পাশ দেখান।" : "Show the other side of this potato to check the variety.")
-          : (bn ? "জাত জানতে বীজের রেকর্ড দেখুন।" : "Check the seed record for the variety.")}</p>}
-        {checked && readings.length < MAX_PHOTOS && <button className="secondary-main" type="button" onClick={() => { setNeedsMore(true); cancelReview(); setFile(null); setPreview(""); setStatus("ready-more"); }}>{bn ? "আরেক দিকের ছবি দিন" : "Add another angle"}</button>}
+
 
         {preparing ? <>
           <p role="status">{bn ? "মডেল প্রস্তুত হচ্ছে। প্রথমবার ডাউনলোডের জন্য ওয়াই-ফাই ব্যবহার করুন।" : "Preparing scanner. Use Wi-Fi for the first download."}</p>

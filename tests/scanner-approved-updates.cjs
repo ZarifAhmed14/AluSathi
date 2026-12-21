@@ -30,7 +30,7 @@ const fixture = path.resolve('tests/fixtures/potato-diamant.jpg');
       await scanner.locator('.tuber-result').getByText(lang === 'bn' ? 'আলু শনাক্ত হয়েছে।' : 'Potato detected', {exact: true}).waitFor();
       const resultText = await scanner.locator('.tuber-result').innerText();
       assert.ok(!resultText.includes('Diamant'));
-      assert.ok(resultText.includes(lang === 'bn' ? 'জাত মিলিয়ে দেখতে' : 'Show the other side'));
+      assert.doesNotMatch(resultText, /জাত মিলিয়ে দেখতে|Show the other side|Add another angle|আরেক দিকের ছবি দিন/);
       const records = await page.evaluate(() => JSON.parse(localStorage.getItem('alusathi-field-actions-v1')));
       assert.equal(records[0].tuberModelResult, 'healthy');
       assert.equal(records[0].variety, undefined);

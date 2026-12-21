@@ -138,34 +138,23 @@ const fixture = 'tests/fixtures/potato-diamant.jpg';
       assert.equal(calls,0);
     }, rejected);
     for (const [label,name] of Object.entries({lal_pakri:'Lal Pakri',diamant:'Diamant',asterix:'Asterix',hagrai:'Hagrai'})) {
-      await check(name+' requires distinct photos', async ({page,scan,inspect,input}) => {
+      await check(name+' from one clear photo', async ({page,scan,inspect}) => {
         if (label==='hagrai') await page.route('**/api/today-ai',r=>r.fulfill({json:{mode:'ai',choice:'potato',variety:label,damage:'clear'}}));
         else await page.context().setOffline(true);
         await inspect();
-        await scan.getByText(/Show the other side/).waitFor();
-        await scan.getByText('Add another angle').click();
-        await input.setInputFiles(fixture);
-        await inspect();
-        await scan.getByText(/Show the other side/).waitFor();
-        assert.equal(await scan.getByText(name).count(),0);
-        await scan.getByText('Add another angle').click();
-        await input.setInputFiles('tests/fixtures/potato-diamant-side.jpg');
-        await inspect();
+        assert.equal(await scan.getByText('Add another angle').count(),0);
         await scan.locator('.tuber-result strong').filter({hasText:name}).waitFor();
         assert.equal(await scan.locator('.tuber-result strong').filter({hasText:'Closest photo match'}).count(),0);
       }, label==='hagrai' ? {} : { 'variety-offline-model': `export async function scanPotatoVarietyOffline(){return {label:"${label}",score:.99}}` });
     }
-    await check('conflicting varieties never force a name', async ({page,scan,inspect,input}) => {
-      await page.context().setOffline(true);
+    await check('conflicting varieties never force a name', async ({page,scan,inspect}) => {
+      await page.route('**/api/today-ai',r=>r.fulfill({json:{mode:'ai',choice:'potato',variety:'asterix',damage:'clear'}}));
       await inspect();
-      await scan.getByText('Add another angle').click();
-      await input.setInputFiles('tests/fixtures/potato-diamant-side.jpg');
-      await inspect();
-      await scan.getByText(/Show the other side/).waitFor();
-      assert.equal(await scan.getByText(/Closest photo match|Possible variety/).count(),0);
+      await scan.getByText('Potato detected',{exact:true}).waitFor();
+      assert.equal(await scan.getByText(/Closest photo match|Possible variety|Add another angle/).count(),0);
       const entries=await page.evaluate(()=>JSON.parse(localStorage.getItem('alusathi-field-actions-v1')));
       assert(entries.every(r=>!r.variety));
-    }, { 'variety-offline-model': 'export async function scanPotatoVarietyOffline(file){return {label:file.name.includes("side")?"asterix":"diamant",score:.99}}' });
+    }, { 'variety-offline-model': 'export async function scanPotatoVarietyOffline(){return {label:"diamant",score:.55}}' });
     await check('condition completes when optional variety stalls', async ({ scan, inspect }) => {
       await inspect(); await scan.getByText(/Potato detected/).waitFor({timeout:60000});
       await scan.getByText('Variety check is unavailable. The surface result is still shown.', { exact: true }).waitFor();

@@ -33,6 +33,6 @@ export function clearVariety(item: VarietyMatch) {
 
 export function varietyDecision(matches: VarietyMatch[]) {
   const strongest = [...matches].sort((a, b) => b.score - a.score)[0] ?? null;
-  const agreed = matches.filter(clearVariety).length >= 2 && new Set(matches.map(item => item.label)).size === 1;
+  const agreed = matches.some(clearVariety) && new Set(matches.map(item => item.label)).size === 1;
   return { candidate: strongest, matched: agreed ? strongest.label : null };
 }
