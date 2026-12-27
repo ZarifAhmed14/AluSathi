@@ -43,6 +43,7 @@ export async function setup() {
     "20261227000100_discovery",
     "20261227000200_settlement",
     "20261227000300_coordination",
+    "20261228000100_farmer_inventory",
   ]) {
     await db.query(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
@@ -77,6 +78,8 @@ export async function query(role, sql, values = []) {
 const methods = {
   market_trade: ["p_key", "p_action", "p_data"],
   market_book: [],
+  market_my_listings: [],
+  market_restock: ["p_id","p_version","p_key","p_data"],
   market_coordination: [],
   market_coordinate: ["p_key", "p_action", "p_data"],
   market_photo: ["p_photo"],
@@ -85,6 +88,7 @@ const methods = {
 export function rpc(role, method, params = {}) {
   if (!Object.hasOwn(methods, method) || !Object.hasOwn(users, role)) throw Error("denied");
   const fields = methods[method];
+  if (Object.keys(params).some(k => !fields.includes(k))) throw Error("unexpected RPC field");
   return query(
     role,
     "select public." + method + "(" + fields.map((_, i) => "$" + (i + 1)).join(",") + ") as value",

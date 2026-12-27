@@ -25,6 +25,7 @@ const actions: Record<string, string> = {
   withdraw: "দর তুলে নিন",
   collect: "সংগ্রহের তথ্য দিন",
   receive: "ওজন নিশ্চিত করুন",
+  restock: "মজুতের হিসাব নিশ্চিত করুন",
   return_delivery: "ওজন সংশোধনে ফেরত দিন",
   pay: "পেমেন্টের তথ্য দিন",
   refund: "ফেরতের তথ্য দিন",
@@ -83,6 +84,7 @@ const english: Record<string, string> = {
   flag: "Flag review",
   refund: "Report refund",
   complete: "Complete transaction",
+  restock: "Confirm stock decision",
   return_delivery: "Return for correction",
   missing: "Missing payment",
   confirmation: "Incorrect confirmation",
@@ -237,6 +239,7 @@ function Ledger({ uid }: { uid: string }) {
   const pending = p?.reports.find((r) => r.status === "reported");
   const closed = p?.stage === "completed" || p?.stage==="cancelled",
     delivery = p?.delivery;
+  const rejected = delivery?.status==="confirmed" && p.kg!=null ? Number((delivery.received_kg-p.kg).toFixed(3)) : 0;
   const trust = (u: Order["buyer"]) => (
     <small>
       {t("সম্পন্ন", "Completed")} {n(u.completed)} ·{" "}
@@ -263,11 +266,12 @@ function Ledger({ uid }: { uid: string }) {
     setNotice("");
     try {
       const data: Record<string, unknown> = { ...extra, ...Object.fromEntries(fields) };
+      if (action==="restock") data.inspected = fields.has("inspected");
       if (file instanceof File) data.pixels = await normalize(file);
       const key = (form.dataset.key ||= crypto.randomUUID());
-      await rpc(trade ? "trade" : "action", {
+      await rpc(trade ? "trade" : action === "restock" ? "restock" : "action", {
         p_key: key,
-        p_action: action,
+        ...(action !== "restock" && { p_action: action }),
         p_data: data,
         ...(!trade && { p_id: p.id, p_version: p.version }),
       });
@@ -322,7 +326,7 @@ function Ledger({ uid }: { uid: string }) {
     </label>
   );
   const kg = t("কেজি", "kg");
-  const weight = (title: string, max?: number, optional = false) => (
+  const weight = (title: string, max?: number, optional = false, allowZero = optional) => (
     <label>
       {title} ({kg})
       <input
@@ -331,7 +335,7 @@ function Ledger({ uid }: { uid: string }) {
         required={!optional}
         type="number"
         step=".001"
-        min={optional ? 0 : 0.001}
+        min={allowZero ? 0 : 0.001}
         max={max}
       />
     </label>
@@ -573,6 +577,18 @@ function Ledger({ uid }: { uid: string }) {
                 {label(delivery.status)}
               </p>
             )}
+            {seller && rejected>0 && <section className="tx-stock">
+              <h3>{t("বাতিল আলু","Rejected potatoes")} · {n(rejected)} {kg}</h3>
+              {p.restocked_kg!=null ?
+                <p>{t("মজুতে ফিরেছে","Restocked")} {n(p.restocked_kg)} {kg} · {t("আলাদা রাখা হয়েছে","Kept aside")} {n(rejected-p.restocked_kg)} {kg}</p>
+                : p.stage!=="completed" || p.disputed ?
+                <p>{t("লেনদেন ও অভিযোগ নিষ্পত্তির পর মজুত ঠিক করুন।","Review this stock after settlement and dispute resolution.")}</p>
+                : command("restock",<>
+                  <p>{t("ফেরত পাওয়া আলু পরীক্ষা করুন। বিক্রির উপযোগী পরিমাণই তালিকায় ফিরবে। কিছুই না হলে ০ লিখুন। একবারই নিশ্চিত করা যাবে।","Inspect returned stock. Restore only saleable kg to this lot. Enter 0 to keep all aside. This is a one-time decision.")}</p>
+                  {weight(t("মজুতে ফেরাব","Return to stock"),rejected,false,true)}
+                  <label><input name="inspected" type="checkbox" value="true" required />{t("পরিমাণ যাচাই করেছি","I checked the quantity")}</label>
+                </>)}
+            </section>}
             <p>
               {t("কৃষক", "Farmer")} {p.seller_id} {trust(p.seller)}
             </p>

@@ -30,6 +30,7 @@ export type Order = Parties & {
   stage: string;
   due_on: string;
   corrected: number;
+  restocked_kg: number | null;
   settled_price: number;
   agreed_value: number;
   price_kg: number;
@@ -98,7 +99,7 @@ export type Book = {
   })[];
 };
 
-export async function rpc<T>(name: "book" | "coordinate" | "coordination" | "action" | "trade" | "photo", body: object = {}): Promise<T> {
+export async function rpc<T>(name: "book" | "my_listings" | "restock" | "coordinate" | "coordination" | "action" | "trade" | "photo", body: object = {}): Promise<T> {
   const token = getAccessToken();
   if (!token) throw Error("session");
   const response = await fetch(

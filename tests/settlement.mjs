@@ -204,6 +204,15 @@ try {
   });
   assert.equal(withdrawn.disputed, false);
   pass("Cancellation, duplicate external reference and withdrawal");
+  const rejected = await step("farmer", await purchase(600), "complete");
+  assert.equal(rejected.payable, 0);
+  await rpc("farmer", "market_restock", {
+    p_id: rejected.id, p_version: rejected.version, p_key: randomUUID(),
+    p_data: { quantity: 0, inspected: true },
+  });
+  assert.equal((await read(rejected)).restocked_kg, 0);
+  assert.equal((await book("buyer")).lots.find(x => x.id === rejected.lot_id).available, 400);
+  pass("Full rejection, no payable amount and no unsafe stock released");
   const own = await purchase(0, "admin");
   const opened = await step("buyer", own, "open", { reason, category: "weight" });
   const ownCase = { target: opened.cases[0].id, reason };

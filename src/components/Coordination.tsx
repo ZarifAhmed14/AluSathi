@@ -63,7 +63,7 @@ type Inbox = {
     confirmed?: Terms;
   }[];
 };
-type Props = { farmer?: boolean; admin?: boolean; refresh?: () => Promise<void>; orders?: Order[] };
+type Props = { compact?: boolean; farmer?: boolean; admin?: boolean; refresh?: () => Promise<void>; orders?: Order[] };
 const words: Record<string, string> = {
   any: "আলোচনা সাপেক্ষে",
   language: "ভাষা সহায়তার অনুরোধ",
@@ -108,8 +108,9 @@ const words: Record<string, string> = {
   "7days": "৭ দিনের মধ্যে",
   discrepancy: "প্রাপ্তিতে অমিল",
   partial_receipt: "আংশিক প্রাপ্তি",
+  restock: "বাতিল আলুর হিসাব",
 };
-export default function Coordination({ farmer, admin, refresh, orders }: Props) {
+export default function Coordination({ compact, farmer, admin, refresh, orders }: Props) {
   const { language } = useLanguage(),
     bn = language === "bn";
   const t = (a: string, b: string) => (bn ? a : b);
@@ -125,28 +126,40 @@ export default function Coordination({ farmer, admin, refresh, orders }: Props) 
   const [data, set] = useState<Inbox>(),
     [notice, say] = useState(""),
     [busy, wait] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const reading = useRef(false);
   const seq = useRef(0),
     lock = useRef(false);
   const load = useCallback(async () => {
     const i = ++seq.current;
-    const next = await rpc<Inbox>("coordination");
-    if (i === seq.current && Array.isArray(next?.dialogs) && Array.isArray(next?.sales)) set(next);
+    reading.current = true;
+    try {
+      const next = await rpc<Inbox>("coordination");
+      if (!Array.isArray(next?.dialogs) || !Array.isArray(next?.sales) || !Array.isArray(next?.requests) || !Array.isArray(next?.audit)) throw Error("invalid");
+      if (i === seq.current) {
+        set(next);
+        setOffline(false);
+      }
+    } catch {
+      if (i === seq.current) setOffline(true);
+    } finally {
+      if (i === seq.current) reading.current=false;
+    }
   }, []);
   useEffect(() => {
     const poll = () => {
-      if (!lock.current && !document.hidden)
-        void load().catch(() => {
-          if (!farmer) say("offline");
-        });
+      if (!reading.current && !lock.current && !document.hidden) void load();
     };
     poll();
     const timer = setInterval(poll, 8000);
     window.addEventListener("focus", poll);
+    window.addEventListener("online", poll);
     return () => {
       clearInterval(timer);
       window.removeEventListener("focus", poll);
+      window.removeEventListener("online", poll);
     };
-  }, [load, farmer]);
+  }, [load]);
   const pending = useRef({ fingerprint: "", key: "" });
   async function send(action: string, fields: object = {}, d?: Dialog, p?: Order) {
     if (lock.current) return;
@@ -170,7 +183,7 @@ export default function Coordination({ farmer, admin, refresh, orders }: Props) 
       return true;
     } catch (e) {
       say(e instanceof Error ? e.message : "failed");
-      await load().catch(() => {});
+      await load();
     } finally {
       lock.current = false;
       wait(false);
@@ -274,9 +287,15 @@ export default function Coordination({ farmer, admin, refresh, orders }: Props) 
     const { text, confirm, ...terms } = read(e.currentTarget);
     void send("reply", { text, terms, confirm: !!confirm }, d);
   }
-  const receiptLink = (d: Dialog) => (
-    <a href={"/transactions?order=" + d.purchase}>{t("হিসাব দেখুন বা সমস্যা জানান", "Receipt or dispute")}</a>
-  );
+  function needsStockReview(d: Dialog) {
+    const p = d.receipt;
+    return d.seller && p?.stage === "completed" && p.kg != null && p.delivery?.received_kg > p.kg &&
+      !d.history.some(h => h.kind === "restock");
+  }
+  const receiptLink = (d: Dialog) => {
+    return <a href={"/transactions?order=" + d.purchase}>{needsStockReview(d) ?
+      t("বাতিল আলুর হিসাব দিন","Review rejected stock") : t("হিসাব দেখুন বা সমস্যা জানান", "Receipt or dispute")}</a>;
+  };
   function card(d: Dialog) {
     const v = d.terms,
       ledger = orders?.find((o) => o.id === d.purchase),
@@ -624,11 +643,9 @@ export default function Coordination({ farmer, admin, refresh, orders }: Props) 
     );
   const runFilter = new URLSearchParams(location.search).get("run");
   const rest = list.filter((d) => d.seller && !d.purchase && d.state !== "ready");
-  if (farmer && !data?.sales.length && !list.length) return null;
-  return (
-    <div className={farmer ? "tx coord-wrap" : "coord-wrap"}>
-      <section className="coord">
-        <h2>{farmer ? t("আমার বিক্রি", "My sales") : t("প্রস্তাব ও সংগ্রহ", "Offers and pickup")}</h2>
+  if (farmer && !offline && !data?.sales.length && !list.length) return null;
+  const title = farmer ? t("আমার বিক্রি","My sales") : t("প্রস্তাব ও সংগ্রহ","Offers and pickup");
+  const sales = <>
         {notice && (
           <p role="status">
             {notice === "saved"
@@ -786,6 +803,21 @@ export default function Coordination({ farmer, admin, refresh, orders }: Props) 
               ))}
           </details>
         )}
+  </>;
+  const attention = list.filter(d => needsStockReview(d) || d.state === "ready" || d.proposed || d.receipt?.delivery?.status === "reported" ||
+    d.receipt?.reports.some(r=>!r.refund && r.status==="reported") || d.receipt?.disputed).length;
+  return (
+    <div className={farmer ? "tx coord-wrap" : "coord-wrap"}>
+      <section className="coord">
+        {offline && <p role="alert">
+          {t("বিক্রির তথ্য হালনাগাদ হয়নি।", "Sales could not be refreshed.")}
+          {data && t(" আগের তথ্য দেখানো হচ্ছে।"," Showing the last update.")}
+          <button type="button" disabled={busy} onClick={()=>void load()}>{t("আবার চেষ্টা করুন","Retry")}</button>
+        </p>}
+        {compact ? <details className="coord-summary">
+          <summary>{title} · {attention ? n(attention)+t("টি দেখুন"," to review") : t("বিস্তারিত দেখুন","View details")}</summary>
+          {sales}
+        </details> : <><h2>{title}</h2>{sales}</>}
       </section>
     </div>
   );

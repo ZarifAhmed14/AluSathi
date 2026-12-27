@@ -10,7 +10,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { DISTRICT_NAMES } from "@/lib/district-names";
 import { FARMER_LOCATIONS } from "@/data/farmer-locations";
 import { PROFILE_CHANGED } from "@/lib/farmer-profile";
-import { marketEvent, ownLots, phoneLink, photoSource, readObject, record, profilePhoto, text as safeText, type SaleLot } from "@/lib/farmer-market";
+import { useFarmerListings } from "./useFarmerListings";
+import { phoneLink, photoSource, profilePhoto, text as safeText } from "@/lib/farmer-market";
 import { seasonDay } from "@/lib/crop-advice";
 import { notebookToday, validDay } from "@/lib/notebook";
 import "@/farmer-profile.css";
@@ -47,8 +48,6 @@ export default function FarmerProfile() {
   const [busy, setBusy] = useState(false);
   const photoRequest = useRef(0);
   const [failedPhoto, setFailedPhoto] = useState("");
-  const [lots, setLots] = useState(ownLots);
-  const [market, setMarket] = useState(() => readObject("alusathi-marketplace-pilot-v1"));
   const location=useLocation();
   const [section, setSection] = useState("personal");
   useEffect(() => {
@@ -61,27 +60,11 @@ export default function FarmerProfile() {
     if(location.hash==="#profile"){setProfile(readProfile());setStatus("");}
     return()=>{requests.current++;};
   },[location.hash]);
-  useEffect(() => {
-    const refresh = () => { setLots(ownLots()); setMarket(readObject("alusathi-marketplace-pilot-v1")); };
-    refresh();
-    window.addEventListener(marketEvent, refresh);
-    window.addEventListener("storage", refresh);
-    return () => { window.removeEventListener(marketEvent, refresh); window.removeEventListener("storage", refresh); };
-  }, [location.key]);
+  const {lots, pending, failed: stockFailed, retry} = useFarmerListings(user?.id, location.hash === "#profile" && section === "lots");
   const text = (bengali: string, english: string) => bn ? bengali : english;
   const upazilas = FARMER_LOCATIONS[profile.district || ""]?.upazilas || [];
   const selectedUpazila = upazilas.find(place => [place.en, place.bn].some(name => name.normalize("NFC") === profile.upazila?.normalize("NFC")))?.en || "";
-  const number = (value: number) => value.toLocaleString(bn ? "bn-BD" : "en-BD", {maximumFractionDigits: 2});
-  function remaining(lot: SaleLot) {
-    const deals = Array.isArray(market.deals) ? market.deals : [];
-    const committed = deals.reduce((sum: number, raw: unknown) => {
-      const deal = record(raw);
-      if (deal.lotId !== lot.id) return sum;
-      const kg = ["collected", "payment_pending", "paid"].includes(String(deal.status)) ? deal.actualAcceptedKg : deal.quantityKg;
-      return sum + (typeof kg === "number" && Number.isFinite(kg) && kg > 0 ? kg : 0);
-    }, 0);
-    return Math.max(0, lot.quantityKg - committed);
-  }
+  const number = (value: number) => value.toLocaleString(bn ? "bn-BD" : "en-BD", {maximumFractionDigits: 3});
   async function upload(file?: File) {
     if (!file) return;
     const request=++photoRequest.current;
@@ -172,7 +155,8 @@ export default function FarmerProfile() {
   </div>
   <section hidden={section !== "lots"} className="profile-sale-section" aria-labelledby="profile-listings-title"><header><div><p className="section-kicker">{text("আমার তালিকা", "My listings")}</p><h2 id="profile-listings-title">{text("বিক্রির জন্য আলু", "Potatoes for sale")}</h2></div><Link className="secondary-main" to="/farmer#market"><Plus size={18}/>{text("আলু যোগ করুন", "Add potatoes")}</Link></header>
     <Link className="secondary-main" to="/transactions">{text("লেনদেন ও বাকি টাকা", "Transactions and balances")}</Link>
-    {lots.length ? <div className="profile-listings">{lots.map(lot=>{const kg=remaining(lot),ready=safeText(lot.readyDate,10),dated=validDay(ready);return <article className="profile-lot" key={lot.id}>{lot.photos[0] ? <img src={lot.photos[0].src} alt={lot.variety} loading="lazy"/> : <span className="profile-lot-placeholder"><Package size={30}/></span>}<div className="profile-lot-body"><div className="profile-lot-heading"><h3>{lot.variety === "Potatoes" ? text("আলু", "Potatoes") : lot.variety}</h3><span className={lot.hiddenAt || !kg ? "profile-lot-status muted" : "profile-lot-status"}>{lot.hiddenAt ? text("লুকানো", "Hidden") : !kg ? text("অবশিষ্ট নেই", "None remaining") : dated && ready > notebookToday() ? text("শিগগির পাওয়া যাবে", "Available soon") : dated ? text("নেওয়া যাবে", "Ready to collect") : text("তারিখ দেওয়া নেই", "Date not set")}</span></div><p><MapPin size={15}/>{[lot.upazila,bn ? DISTRICT_NAMES[lot.district] || lot.district : lot.district].filter(Boolean).join(", ")}</p><dl><div><dt>{text("অবশিষ্ট পরিমাণ", "Remaining quantity")}</dt><dd>{number(kg)} {text("কেজি", "kg")}</dd></div><div><dt>{text("নেওয়ার তারিখ", "Collection date")}</dt><dd>{dated ? new Date(`${ready}T12:00:00`).toLocaleDateString(bn ? "bn-BD" : "en-GB",{day:"numeric",month:"short",year:"numeric"}) : text("দেওয়া নেই", "Not provided")}</dd></div></dl><Link to="/farmer#my-listings">{text("তালিকা দেখুন ও বদলান", "View and edit listing")} →</Link></div></article>;})}</div> : <div className="profile-listings-empty"><span><Package size={28}/></span><h3>{text("বিক্রির আলু এখনো যোগ করেননি", "No potatoes listed yet")}</h3><p>{text("আলুর ছবি, পরিমাণ ও নেওয়ার সময় দিলে এখানে দেখা যাবে।", "Add photos, quantity and collection time to see your potatoes here.")}</p><Link className="main-button" to="/farmer#market"><Plus size={18}/>{text("প্রথম তালিকা যোগ করুন", "Add your first listing")}</Link></div>}
+    {stockFailed && <p role="alert">{text("তালিকা হালনাগাদ হয়নি।","Listings could not be refreshed.")} <button type="button" onClick={retry}>{text("আবার চেষ্টা করুন","Retry")}</button></p>}
+    {pending ? <p role="status">{text("তালিকা দেখা হচ্ছে…","Loading listings…")}</p> : lots.length ? <div className="profile-listings">{lots.map(lot=>{const kg=lot.available,ready=safeText(lot.readyDate,10),dated=validDay(ready);return <article className="profile-lot" key={lot.id}>{lot.photos[0] ? <img src={lot.photos[0].src} alt={lot.variety} loading="lazy"/> : <span className="profile-lot-placeholder"><Package size={30}/></span>}<div className="profile-lot-body"><div className="profile-lot-heading"><h3>{lot.variety === "Potatoes" ? text("আলু", "Potatoes") : lot.variety}</h3><span className={lot.hiddenAt || !kg ? "profile-lot-status muted" : "profile-lot-status"}>{lot.hiddenAt ? text("লুকানো", "Hidden") : kg == null ? text("এই ডিভাইসে","Device copy") : !kg ? text("অবশিষ্ট নেই", "None remaining") : dated && ready > notebookToday() ? text("শিগগির পাওয়া যাবে", "Available soon") : dated ? text("নেওয়া যাবে", "Ready to collect") : text("তারিখ দেওয়া নেই", "Date not set")}</span></div><p><MapPin size={15}/>{[lot.upazila,bn ? DISTRICT_NAMES[lot.district] || lot.district : lot.district].filter(Boolean).join(", ")}</p><dl><div><dt>{text("অবশিষ্ট পরিমাণ", "Remaining quantity")}</dt><dd>{kg == null ? "—" : number(kg)+" "+text("কেজি", "kg")}</dd></div><div><dt>{text("নেওয়ার তারিখ", "Collection date")}</dt><dd>{dated ? new Date(`${ready}T12:00:00`).toLocaleDateString(bn ? "bn-BD" : "en-GB",{day:"numeric",month:"short",year:"numeric"}) : text("দেওয়া নেই", "Not provided")}</dd></div></dl><Link to="/farmer#my-listings">{lot.editable ? text("তালিকা দেখুন ও বদলান", "View and edit listing") : text("তালিকা দেখুন", "View listing")} →</Link></div></article>;})}</div> : !stockFailed && <div className="profile-listings-empty"><span><Package size={28}/></span><h3>{text("বিক্রির আলু এখনো যোগ করেননি", "No potatoes listed yet")}</h3><p>{text("আলুর ছবি, পরিমাণ ও নেওয়ার সময় দিলে এখানে দেখা যাবে।", "Add photos, quantity and collection time to see your potatoes here.")}</p><Link className="main-button" to="/farmer#market"><Plus size={18}/>{text("প্রথম তালিকা যোগ করুন", "Add your first listing")}</Link></div>}
   </section>
     {section === "requests" && location.hash === "#profile" && <BuyerRequests />}
     </div>

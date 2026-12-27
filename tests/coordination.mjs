@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { agentSetup, db, query, rpc, users, worker } from "./settlement-db.mjs";
 import { rankRequests, today } from "../server/buyer-match.mjs";
@@ -81,10 +82,38 @@ async function act(role, d, p_action, p_data) {
 }
 try {
   await agentSetup();
+  // Stand-ins only in the isolated fixture. Never load a real secret or send HTTP.
+  await db.query(`
+    create schema cron;
+    create schema net;
+    create schema vault;
+    create table cron.job(jobid bigint, active boolean, schedule text, command text);
+    insert into cron.job values (3,true,'','https://alusathi-fieldwatch.vercel.app/api/agent-tick');
+    create table vault.decrypted_secrets(name text, decrypted_secret text);
+    create function cron.alter_job(bigint, schedule text, command text) returns void language sql as $$
+      update cron.job set schedule=$2, command=$3 where jobid=$1
+    $$;
+    create function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int)
+      returns boolean language sql as $$
+        select $1='https://alusathi-fieldwatch.vercel.app/api/agent-tick' and
+          $2->>'Authorization'='Bearer fixture' and $3='{}' and $4=50000
+      $$;
+  `);
+  const schedule = readFileSync("supabase/coordination_schedule.sql", "utf8");
+  await assert.rejects(db.query(schedule), /Missing scheduler credential/);
+  await db.query("insert into vault.decrypted_secrets values ('alusathi_scheduler_secret','fixture')");
+  await db.query(schedule);
+  const job = (await db.query("select schedule,command from cron.job")).rows[0];
+  assert.equal(job.schedule, "*/5 * * * *");
+  assert.ok(!job.command.includes("fixture"));
+  const tick = async () => (await db.query(job.command)).rows.map(r => r.http_post);
+  await assert.rejects(query("buyer", "select alusathi_private.agent_tick_due()"), {code:"42501"});
+  assert.deepEqual(await tick(), []);
   await assert.rejects(query("other", "select * from alusathi_private.mandates"), { code: "42501" });
   await request("buyer");
   await assert.rejects(coord("other", "request", { consent: false }));
   await put(null);
+  assert.deepEqual(await tick(), [true]);
   await discover();
   assert.equal((await info("buyer")).dialogs.length, 0);
   await put();
@@ -113,6 +142,12 @@ try {
   ]);
   await assert.rejects(action("farmer", "approve", ready));
   assert.equal((await worker("get", { id: lot.id })).quantityKg, 400);
+  const stock = async () => (await rpc("farmer", "market_my_listings")).find(row=>row.id===lot.id);
+  assert.equal((await stock()).quantityKg,400);
+  assert.equal((await stock()).locked,true);
+  assert.equal(JSON.stringify(await stock()).includes("minimum"),false);
+  assert.deepEqual(await rpc("other","market_my_listings"),[]);
+  assert.deepEqual(await rpc("buyer","market_my_listings"),[]);
   const deal = await find("buyer", run);
   assert.equal((await order(deal)).agreed_value, 13200);
   console.log(
@@ -122,8 +157,8 @@ try {
   await action("farmer", "agree_time", await find("farmer", run));
   assert.ok((await find("buyer", run)).pickup.includes("16:00"));
   await db.query("update alusathi_private.dialogs set pickup=now()-interval '1 day' where id=$1", [deal.id]);
-  await worker("pending");
-  await worker("pending");
+  await tick();
+  await tick();
   assert.equal((await find("buyer", run)).history.filter((h) => h.kind === "missed").length, 1);
   await action("buyer", "dispatch", await find("buyer", run));
   await assert.rejects(action("buyer", "cancel", await find("buyer", run)));
@@ -142,6 +177,34 @@ try {
   console.log(
     "PASS rescheduling, missed pickup, partial collection, paid balance, dispute blocks completion"
   );
+  const restore=(role,order,quantity,key=id(),inspected=true)=>rpc(role,"market_restock",{
+    p_id:order.id,p_version:order.version,p_key:key,p_data:{quantity,inspected}
+  });
+  await assert.rejects(restore("farmer",p,10));
+  assert.equal((await stock()).quantityKg,450);
+  p=await act("farmer",deal,"withdraw_case",{target:p.cases[0].id,reason:"Checked returned goods"});
+  await assert.rejects(restore("farmer",p,10));
+  p=await act("farmer",deal,"complete",{});
+  for (const role of ["buyer","other","admin"]) await assert.rejects(restore(role,p,6));
+  for (const value of [-1,11,0.0001,"NaN",null,""]) await assert.rejects(restore("farmer",p,value));
+  await assert.rejects(restore("farmer",p,6,id(),false));
+  const recovery=id();
+  const twice=await Promise.all([restore("farmer",p,6,recovery),restore("farmer",p,6,recovery)]);
+  assert.equal(twice[0],twice[1]);
+  await assert.rejects(restore("farmer",p,8,recovery));
+  p=await order(deal);
+  assert.equal(p.restocked_kg,6);
+  assert.equal(p.payable,11880);
+  assert.equal(p.balance,0);
+  assert.equal(p.events.filter(e=>e.event_type==="restock").length,1);
+  assert.equal((await stock()).quantityKg,456);
+  assert.equal((await worker("get",{id:lot.id})).quantityKg,456);
+  assert.equal((await info("farmer")).sales[0].available,456);
+  await assert.rejects(restore("farmer",p,4));
+  await assert.rejects(db.query("update public.market_purchases set settled_kg=545 where id=$1", [p.id]),
+    /stock already released/);
+  assert.equal((await stock()).quantityKg,456);
+  console.log("PASS scoped listings and inspected returns, 450 + 6 available, 4 withheld, no duplicate or payment change");
   const originalRequest = (await info("buyer")).requests[0];
   await coord("buyer", "optout", { id: originalRequest.id });
   for (const role of ["buyer", "other", "third"]) await request(role, 1000);
@@ -246,6 +309,7 @@ try {
   await db.query("update alusathi_private.mandates set checked=now()-interval '31 minutes' where run=$1", [
     external,
   ]);
+  assert.deepEqual(await tick(), [true]);
   const queued = await worker("pending");
   assert.equal(queued.id, external);
   const matches = rankRequests(queued.lot, await worker("sources", { run: queued.id }));
@@ -259,7 +323,7 @@ try {
     late.id,
   ]);
   await assert.rejects(reply("buyer", late, terms));
-  await worker("pending");
+  await tick();
   assert.equal((await find("buyer", external)).state, "expired");
   console.log("PASS A14 A24 A25 deferred match, deduplication and expiration");
   console.log("PASS A07 A27 A28 external leads never bind, unauthorized worker blocked");

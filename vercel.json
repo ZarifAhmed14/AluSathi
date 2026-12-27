@@ -23,6 +23,7 @@
     { "source": "/agent-theatre", "destination": "/index.html" },
     { "source": "/admin", "destination": "/index.html" },
     { "source": "/auth", "destination": "/index.html" },
+    { "source": "/transactions", "destination": "/index.html" },
     { "source": "/farmer", "destination": "/index.html" },
     { "source": "/life-cycle", "destination": "/index.html" },
     { "source": "/selling-preparation", "destination": "/index.html" },

@@ -117,6 +117,11 @@ try {
   await refresh(f);
   await send(f, "confirm");
   await send(f, "complete");
+  await form(f, "restock").locator("[name=inspected]").check();
+  await send(f, "restock", { quantity: "5" });
+  await f.locator(".tx-stock").getByText(/মজুতে ফিরেছে ৫.*১৫/).waitFor();
+  await check(f, "১২,৭৬০");
+  await screen(f, "restock-360");
   await send(f, "review", { rating: "4", reason: "সময়মতো নিয়েছেন" });
   await refresh(b);
   await send(b, "review", { rating: "5" });

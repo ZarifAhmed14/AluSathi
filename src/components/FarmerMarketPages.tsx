@@ -1,4 +1,5 @@
 import { useAuth } from "@/contexts/AuthContext";
+import { useFarmerListings } from "./useFarmerListings";
 import BuyerProgress from './BuyerProgress';
 import { numbers, parseListing, varieties as potatoVarieties } from '@/lib/sale-text.mjs';
 import { flushDeviceStorage } from "@/mobile/runtime";
@@ -9,7 +10,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { DISTRICT_NAMES } from "@/lib/district-names";
 import { notebookToday } from "@/lib/notebook";
 import { demoBuyerInterests } from "@/lib/demo-buyer-interests";
-import { availableFrom, buyerInterests, draftKey, formDraftKey, marketEvent, ownLots, providedPhotos, publishLot, readObject, salePhoto, savedPhotos, text, type BuyerInterest, type SaleLot, type ListingDetails } from "@/lib/farmer-market";
+import { availableFrom, buyerInterests, draftKey, formDraftKey, marketEvent, providedPhotos, publishLot, readObject, salePhoto, savedPhotos, text, type BuyerInterest, type SaleLot, type ListingDetails } from "@/lib/farmer-market";
 import "@/farmer-market.css";
 import { record } from "@/lib/farmer-market";
 import { publishSharedLot } from "@/lib/shared-listings";
@@ -23,7 +24,7 @@ import Agent03FarmerOffers from "@/components/Agent03FarmerOffers";
 export default function FarmerMarketPages({view, district}: {view: "market" | "interest" | "my-listings"; district: string}) {
   const {language} = useLanguage(), bn = language === "bn";
   const t = (a:string,b:string) => bn ? a : b;
-  const n = (value:number) => value.toLocaleString(bn ? "bn-BD" : "en-BD", {maximumFractionDigits: 2});
+  const n = (value:number) => value.toLocaleString(bn ? "bn-BD" : "en-BD", {maximumFractionDigits: 3});
   const money = (value:number) => `৳${n(value)}`;
   const {user} = useAuth();
   const profile = readObject("alusathi-farmer-profile-v1");
@@ -39,13 +40,14 @@ export default function FarmerMarketPages({view, district}: {view: "market" | "i
   const [editing,setEditing] = useState(text(unfinished.editingId,100));
   const [source,setSource]=useState(details.original||"");
   const [draftWarning,setDraftWarning] = useState("");
-  const [lots,setLots] = useState(ownLots), [interests,setInterests] = useState(buyerInterests);
+  const {lots, pending, failed: stockFailed, retry} = useFarmerListings(user?.id, view==="my-listings");
+  const [interests,setInterests] = useState(buyerInterests);
   const [saved,setSaved] = useState<SaleLot | null>(null), [error,setError] = useState("");
   const [busy,setBusy] = useState(false), lock = useRef(false);
   const [filter,setFilter] = useState("all"), [contact,setContact] = useState<string | null>(null);
   const [showExamples,setShowExamples] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null), success = useRef<HTMLDivElement>(null);
-  const editLot = lots.find(l=>l.id===editing);
+  const editLot = editing ? lots.find(l=>l.id===editing) : undefined;
   const [area, setArea] = useState(() => text(unfinished.area,60) || editLot?.district || text(profile.district,60) || district);
   const [upazila, setUpazila] = useState(() => text(unfinished.upazila ?? editLot?.upazila ?? profile.upazila ?? draft.upazila,60));
   const [editLocation, setEditLocation] = useState(false);
@@ -59,7 +61,7 @@ export default function FarmerMarketPages({view, district}: {view: "market" | "i
   }
   function startNew() { setSource("");setPickupChanged(false); publicationId.current=crypto.randomUUID();setSaved(null);setError("");updateForm({quantity:"",price:"",photos:[],editingId:"",area:text(profile.district,60)||district,upazila:text(profile.upazila,60),details:{variety:text(profile.variety,60),notes:"",harvestDate:"",storageDescription:""}}); }
   useEffect(() => {
-    const refresh = () => { setLots(ownLots()); setInterests(buyerInterests()); };
+    const refresh = () => { setInterests(buyerInterests()); };
     window.addEventListener("storage",refresh); window.addEventListener("focus",refresh); window.addEventListener(marketEvent,refresh);
     refresh(); return () => { window.removeEventListener("storage",refresh); window.removeEventListener("focus",refresh); window.removeEventListener(marketEvent,refresh); };
   }, []);
@@ -105,7 +107,8 @@ export default function FarmerMarketPages({view, district}: {view: "market" | "i
   const examples: BuyerInterest[] = demoBuyerInterests.map(item => ({id:item.id,buyer:bn ? item.nameBn : item.name,quantity:item.quantity,lot:bn ? "ডায়মন্ড" : item.variety,notes:bn ? item.noteBn : item.note,district:item.district,price:item.price,phone:"",whatsapp:"",expires:""}));
   const displayed = (exampleMode ? examples : current).filter(item => filter === "all" || item.district === area);
   const preview = (lot:SaleLot) => `/marketplace/buyer.html?lot=${encodeURIComponent(lot.id)}&preview=farmer#buyer-detail`;
-  if (view === "my-listings") return <section className="farmer-market-page app-shell"><h1>{t("আমার তালিকা", "My listings")}</h1><Link to="/transactions">{t("লেনদেন ও বাকি টাকা", "Transactions and balances")}</Link><Agent03FarmerOffers bn={bn}/>{buyerDiscoveryEnabled && lots.length > 0 && <WhatsAppBuyerGroups />}{lots.length ? lots.map(lot=><article className="fm-form" key={lot.id}><h2>{lot.variety}</h2><p>{n(lot.quantityKg)} {t("কেজি", "kg")} · {money(lot.askingPriceKg)} / {t("কেজি", "kg")}</p><p>{lot.upazila}, {bn ? DISTRICT_NAMES[lot.district] || lot.district : lot.district}</p><BuyerProgress id={lot.id} withdraw/><button type="button" onClick={()=>{setPickupChanged(false);updateForm({area:lot.district,upazila:lot.upazila,editingId:lot.id,quantity:String(lot.quantityKg),price:String(lot.askingPriceKg),photos:lot.photos,details:{variety:lot.variety,notes:text(lot.notes,300),harvestDate:text(lot.harvestDate,10),storageDescription:text(lot.storageDescription,200),condition:text(lot.condition,20),purpose:text(lot.purpose),country:text(lot.country),batchCode:text(lot.batchCode),packedMonth:text(lot.packedMonth),transport:text(lot.transport),packaging:text(lot.packaging),collectBy:text(lot.collectBy),readyDate:text(lot.readyDate)}});window.location.hash="market";}}>{t("এডিট করুন", "Edit")}</button> <a href={preview(lot)}>{t("তালিকা দেখুন", "View listing")}</a></article>) : <p>{t("এখনো কোনো তালিকা নেই।", "No listings yet.")}</p>}<Link to="/farmer#market">{t("আলু বাজারে দিন", "List for sale")}</Link></section>;
+  if (view === "my-listings") return <section className="farmer-market-page app-shell"><h1>{t("আমার তালিকা", "My listings")}</h1><Link to="/transactions">{t("লেনদেন ও বাকি টাকা", "Transactions and balances")}</Link><Agent03FarmerOffers bn={bn}/>{buyerDiscoveryEnabled && lots.length > 0 && <WhatsAppBuyerGroups />}{stockFailed && <p role="alert">{t("তালিকা হালনাগাদ হয়নি।","Listings could not be refreshed.")} <button type="button" onClick={retry}>{t("আবার চেষ্টা করুন","Retry")}</button></p>}
+  {pending ? <p role="status">{t("তালিকা দেখা হচ্ছে…","Loading listings…")}</p> : lots.length ? lots.map(lot=><article className="fm-form" key={lot.id}><h2>{lot.variety}</h2><p>{lot.available == null ? t("এই ডিভাইসের কপি · মজুত যাচাই হয়নি","Device copy · stock unverified") : n(lot.available)+" "+t("কেজি", "kg")} · {money(lot.askingPriceKg)} / {t("কেজি", "kg")}</p><p>{lot.upazila && lot.upazila+", "}{bn ? DISTRICT_NAMES[lot.district] || lot.district : lot.district}</p>{!lot.remoteOnly && <BuyerProgress id={lot.id} withdraw/>}{lot.editable && <button type="button" onClick={()=>{setPickupChanged(false);updateForm({area:lot.district,upazila:lot.upazila,editingId:lot.id,quantity:String(lot.quantityKg),price:String(lot.askingPriceKg),photos:lot.photos,details:{variety:lot.variety,notes:text(lot.notes,300),harvestDate:text(lot.harvestDate,10),storageDescription:text(lot.storageDescription,200),condition:text(lot.condition,20),purpose:text(lot.purpose),country:text(lot.country),batchCode:text(lot.batchCode),packedMonth:text(lot.packedMonth),transport:text(lot.transport),packaging:text(lot.packaging),collectBy:text(lot.collectBy),readyDate:text(lot.readyDate)}});window.location.hash="market";}}>{t("এডিট করুন", "Edit")}</button>} {!!lot.available && <a href={preview(lot)}>{t("তালিকা দেখুন", "View listing")}</a>}</article>) : !stockFailed && <p>{t("এখনো কোনো তালিকা নেই।", "No listings yet.")}</p>}<Link to="/farmer#market">{t("আলু বাজারে দিন", "List for sale")}</Link></section>;
   return <section className="farmer-market-page app-shell" aria-labelledby="farmer-market-title">
     <header className="fm-heading"><p className="section-kicker">{view === "market" ? <Package size={18}/> : <Users size={18}/>} {t("কৃষক ও ক্রেতার যোগাযোগ", "Farmer and Buyer contact")}</p><h1 id="farmer-market-title">{view === "market" ? t("আলু বাজারে দিন", "List your potatoes for sale") : t("ক্রেতার আগ্রহ", "Buyer interest")}</h1><p>{view === "market" ? t("পরিমাণ, দাম আর ছবি দিন—ক্রেতারা আপনার আলু দেখতে পারবেন।", "Add your lot details and preview how buyers would see them.") : t("আপনার আলু নিতে আগ্রহী ক্রেতার তথ্য দেখে সরাসরি কথা বলুন।", "See Buyers interested in your potatoes and contact them directly.")}</p></header>
     {view === "market" ? <>

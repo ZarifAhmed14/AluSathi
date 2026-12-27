@@ -158,6 +158,48 @@ try {
   assert.equal(await available(), 400);
   await screen(f, "07-completed");
   console.log("post-publication", await f.evaluate((i) => counts.slice(i), before));
+  const second = await login("farmer",360);
+  const unavailable = r=>r.fulfill({status:503,json:{}});
+  await second.route("**/market_my_listings", unavailable);
+  for (const page of [f,second]){
+    await page.goto(base+"/farmer#my-listings");
+    if (page === second) {
+      const alert = page.locator(".farmer-market-page > [role=alert]");
+      await alert.waitFor();
+      await second.unroute("**/market_my_listings", unavailable);
+      await alert.locator("button").click();
+      await alert.waitFor({state:"detached"});
+    }
+    const row=page.locator(".farmer-market-page article.fm-form");
+    await row.getByText(/৪০০ কেজি/).waitFor();
+    assert.equal(await row.count(),1);
+    assert.doesNotMatch(await row.innerText(),/১,০০০/);
+    assert.equal(await row.getByText("এডিট করুন").count(),0);
+    await page.goto(base+"/farmer#profile");
+    await page.locator('button[aria-pressed]').filter({hasText:"আমার তালিকা"}).first().click();
+    await page.locator(".profile-lot").getByText(/৪০০ কেজি/).waitFor();
+    await page.locator(".profile-lot img").evaluate(img=>img.decode());
+  }
+  await screen(second,"11-other-browser");
+  await second.route("**/market_coordination",unavailable);
+  await second.goto(base+"/farmer#today");
+  await second.locator(".coord [role=alert]").waitFor();
+  await screen(second,"12-offline");
+  await second.unroute("**/market_coordination",unavailable);
+  await second.locator(".coord [role=alert] button").click();
+  await second.locator(".coord [role=alert]").waitFor({state:"detached"});
+  await second.locator(".coord-summary summary").first().click();
+  await second.locator(".coord").getByText(/৪০০ kg/).waitFor();
+  await second.route("**/market_coordination",unavailable);
+  await second.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await second.locator(".coord [role=alert]").waitFor();
+  assert.match(await second.locator(".coord").innerText(),/৪০০ kg/);
+  await second.unroute("**/market_coordination",unavailable);
+  await second.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await second.locator(".coord [role=alert]").waitFor({state:"detached"});
+  await second.close();
+  await f.goto(base+"/farmer#market");
+  console.log("PASS same stock on both browsers and profile, outage, cached view, retry and online recovery");
   const a = await login("admin", 1280);
   await a.locator(".coord summary").click();
   await a
@@ -187,7 +229,7 @@ try {
     await request.locator("button").click();
     await person.locator("[data-do=optout]").waitFor();
   }
-  await f.locator(".fm-success button").click();
+  await field(f,"coordinate").waitFor();
   await f.locator(".fm-form .buyer-progress summary").first().click();
   await f.locator(".fm-form textarea").first().fill("Bogura 1 tonne Diamant at 22 taka per kg");
   await f.locator(".fm-form .buyer-progress button").first().click();
@@ -226,6 +268,13 @@ try {
     await person.locator("[data-state=ready]").waitFor();
   }
   await f.goto(base + "/farmer#today");
+  await f.locator(".coord-summary > summary").waitFor();
+  await f.evaluate(()=>document.fonts.ready);
+  const position=await f.locator(".farmer-today h1").boundingBox();
+  console.log("Today heading at",position.y);
+  assert.ok(position.y < 600);
+  await f.screenshot({path:dir+"10-today.png"});
+  await f.locator(".coord-summary > summary").click();
   const best = f.locator(".coord-card[data-state=ready]").first();
   await best.waitFor();
   assert.match(await best.innerText(), /Buyer B/);
