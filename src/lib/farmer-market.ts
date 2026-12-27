@@ -8,7 +8,7 @@ export const formDraftKey = "alusathi-sale-form-v1";
 export const providedPhotos = [1,2,3].map(i => ({src:`/marketplace/listing-photos/potato-0${i}.webp`}));
 type RecordData = Record<string, unknown>;
 export type SaleLot = RecordData & { id: string; quantityKg: number; askingPriceKg: number; district: string; upazila: string; variety: string; createdAt: string; photos: { src: string }[] };
-export type ListingDetails = { variety: string; notes: string; harvestDate: string; storageDescription: string; condition?: string; country?: string; purpose?: string; batchCode?: string; packedMonth?: string };
+export type ListingDetails = { readyDate?:string; collectBy?:string; original?:string; transport?:string; packaging?:string; variety: string; notes: string; harvestDate: string; storageDescription: string; condition?: string; country?: string; purpose?: string; batchCode?: string; packedMonth?: string };
 export function record(value: unknown): RecordData { return value && typeof value === "object" && !Array.isArray(value) ? value as RecordData : {}; }
 export function text(value: unknown, limit = 200) { return typeof value === "string" ? value.slice(0, limit) : ""; }
 export function readObject(key: string) { try { return record(JSON.parse(localStorage.getItem(key) || "{}")); } catch { return {}; } }
@@ -42,11 +42,7 @@ export function setLotHidden(id: string, hidden: boolean) {
   localStorage.setItem(marketKey,JSON.stringify({...data,listings:lots.map(l=>l.id===id ? {...l,hiddenAt:hidden ? new Date().toISOString() : null} : l)}));
   window.dispatchEvent(new Event(marketEvent));
 }
-export function publishLot(quantity: string, price: string, photos: {src: string}[], district: string, editingId?: string, details?: ListingDetails, pickupDays = 0, upazila?: string, pickupChanged = true, publicationId?: string) {
-  const kg = amountFromText(quantity), rate = amountFromText(price);
-  if (!kg || kg > 100000 || !rate || rate > 10000 || !DISTRICT_NAMES[district] || !photos.length || photos.length > 3 || photos.some(p => !photoSource(p.src))) throw new Error("invalid");
-  if (details?.harvestDate && (!validDay(details.harvestDate) || details.harvestDate > notebookToday())) throw new Error("harvest");
-  if (![0, 14, 30].includes(pickupDays)) throw new Error("invalid");
+export function availableFrom(pickupDays:number) {
   const ready = new Date(`${notebookToday()}T00:00:00Z`);
   if (pickupDays === 30) {
     const day = ready.getUTCDate();
@@ -55,6 +51,15 @@ export function publishLot(quantity: string, price: string, photos: {src: string
     const lastDay = new Date(Date.UTC(ready.getUTCFullYear(), ready.getUTCMonth() + 1, 0)).getUTCDate();
     ready.setUTCDate(Math.min(day, lastDay));
   } else ready.setUTCDate(ready.getUTCDate() + pickupDays);
+  return ready.toISOString().slice(0,10);
+}
+export function publishLot(quantity: string, price: string, photos: {src: string}[], district: string, editingId?: string, details?: ListingDetails, pickupDays = 0, upazila?: string, pickupChanged = true, publicationId?: string) {
+  const kg = amountFromText(quantity), rate = amountFromText(price);
+  if (!kg || kg > 100000 || !rate || rate > 10000 || !DISTRICT_NAMES[district] || !photos.length || photos.length > 3 || photos.some(p => !photoSource(p.src))) throw new Error("invalid");
+  if (details?.harvestDate && (!validDay(details.harvestDate) || details.harvestDate > notebookToday())) throw new Error("harvest");
+  if (![0, 14, 30].includes(pickupDays)) throw new Error("invalid");
+  const start=details?.readyDate||availableFrom(pickupDays);
+  if (!validDay(start) || details?.collectBy && (!validDay(details.collectBy) || details.collectBy<start)) throw Error("invalid");
   const data = writableMarket();
   const listingId = editingId || publicationId || crypto.randomUUID();
   const previous = (data.listings as RecordData[]).find(l=>l.id===listingId && !l.sample && !l.archivedAt);
@@ -64,13 +69,13 @@ export function publishLot(quantity: string, price: string, photos: {src: string
   const lot: SaleLot = {
     ...draft, ...previous, id: listingId, sample: false, quantityKg: kg, askingPriceKg: rate, priceKg: rate,
     district, upazila: text(upazila ?? previous?.upazila ?? profile.upazila ?? draft.upazila, 60), variety: text(previous?.variety ?? draft.variety, 60) || "Potatoes",
-    farmerName: text(previous?.farmerName ?? profile.name, 100), readyDate: (!pickupChanged && text(previous?.readyDate,10)) || ready.toISOString().slice(0,10), createdAt: text(previous?.createdAt,30) || new Date().toISOString(), updatedAt:new Date().toISOString(),
+    farmerName: text(previous?.farmerName ?? profile.name, 100), readyDate: details?.readyDate || (!pickupChanged && text(previous?.readyDate,10)) || start, collectBy:details?.collectBy, packaging:details?.packaging, transport:details?.transport, createdAt: text(previous?.createdAt,30) || new Date().toISOString(), updatedAt:new Date().toISOString(),
     contactSharingEnabled: profile.contactSharingEnabled === true,
     phone: profile.contactSharingEnabled === true ? phoneLink(profile.phone) : "",
     whatsapp: profile.contactSharingEnabled === true ? phoneLink(profile.whatsapp) : "",
     notes: text(previous?.notes ?? draft.notes, 300), storageDescription: text(previous?.storageDescription ?? draft.storageDescription), photos, photo: photos[0].src,
     preparation: previous?.preparation ?? { checks: Array.isArray(prep.checks) ? prep.checks.filter(c => ["sort","bag","weight","label","photos","example","scales","terms"].includes(String(c))) : [], checkedOn: text(prep.checkedOn, 10) },
-    ...(details ? {variety:text(details.variety.trim(),60) || "Potatoes",notes:text(details.notes.trim(),300),harvestDate:text(details.harvestDate,10),storageDescription:text(details.storageDescription.trim(),200),condition:["harvested","cold-storage","unharvested"].includes(details.condition || "") ? details.condition : "harvested"} : {}),
+    ...(details ? {variety:text(details.variety.trim(),60) || "Potatoes",notes:text(details.notes.trim(),300),harvestDate:text(details.harvestDate,10),storageDescription:text(details.storageDescription.trim(),200),condition:["harvested","cold-storage","unharvested"].includes(details.condition || "") ? details.condition : "unknown"} : {}),
     ...(details ? {country:text(details.country,60), purpose:["table","seed","processing"].includes(details.purpose || "") ? details.purpose : "unknown", batchCode:text(details.batchCode,40), packedMonth:/^\d{4}-(0[1-9]|1[0-2])$/.test(details.packedMonth || "") ? details.packedMonth : ""} : {}),
   };
   localStorage.setItem(marketKey, JSON.stringify({...data, listings: previous ? (data.listings as RecordData[]).map(l=>l.id===listingId ? lot : l) : [lot, ...(data.listings as unknown[])]}));

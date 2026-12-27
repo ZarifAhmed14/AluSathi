@@ -7,7 +7,7 @@ process.env.ALUSATHI_SITE_ORIGIN='https://site.example';
 process.env.VITE_SUPABASE_URL='https://db.example';
 const {handleHosted}=await import('../server/agent-cloud.mjs');
 const id=randomUUID();
-const lot={id,quantityKg:500,askingPriceKg:22,readyDate:'2026-12-20',variety:'Diamant',district:'Rangpur',photos:[{src:'/marketplace/listing-photos/potato-01.webp'}]};
+const lot={id,quantityKg:500,askingPriceKg:22,readyDate:'2099-12-20',variety:'Diamant',district:'Rangpur',photos:[{src:'/marketplace/listing-photos/potato-01.webp'}]};
 const original=globalThis.fetch;
 try {
   globalThis.fetch=async (_,options)=>{
@@ -15,15 +15,17 @@ try {
     return Response.json({runs:[],events:[]});
   };
   assert.equal((await handleHosted('/api/local-agents',{method:'GET'})).status,200);
-  for (const mode of ['internal','web','empty','invalid','limit','outage']) {
+  for (const mode of ['internal','web','empty','invalid','limit','outage','timeout']) {
+    const {handleHosted}=await import('../server/agent-cloud.mjs?case='+mode);
     let calls=0, modelCalls=0, saved, query;
     globalThis.fetch=async(url,{body})=>{
       const data=JSON.parse(body);
       if(url==='https://api.tavily.com/search'){
         calls++;
         query=data;
+        if(mode==='timeout') throw new DOMException('Timeout','TimeoutError');
         if(mode==='outage') return new Response(null,{status:429});
-        const row={title:'Buyer',content:'Procurement',url:'https://buyer.example/need'};
+        const row={title:'Buyer',content:'Potato procurement in Bangladesh',url:'https://buyer.example/need'};
         return Response.json({results:[{...row,url:'javascript:alert(1)'},{...row,url:'https://127.0.0.1/'},row,row]});
       }
       if(url.startsWith('https://api.groq.com/')){modelCalls++;return Response.json({choices:[{message:{content:JSON.stringify({indices:mode==='invalid'?[1]:mode==='empty'?[]:[0]})}}]});}
@@ -43,6 +45,7 @@ try {
       assert.doesNotMatch(query.query,/Diamant|500|22/);
     }
     assert.equal(saved.status,['web','internal'].includes(mode)?'needs_approval':mode==='empty'?'blocked':'failed');
+    assert.equal(modelCalls,['web','empty','invalid'].includes(mode)?1:0);
     if(mode==='internal'){assert.equal(modelCalls,0);assert.equal(saved.leads[0].requestId,id);assert.match(saved.leads[0].url,new RegExp(id));}
     if(mode==='web') assert.equal(saved.leads[0].url,'https://buyer.example/need');
     if(!['web','internal'].includes(mode)) assert.equal(saved.leads.length,0);

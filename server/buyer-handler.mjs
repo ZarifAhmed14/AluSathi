@@ -75,7 +75,10 @@ export function buyerHandler(store, siteOrigin) {
           !Number.isFinite(v.budget) || v.budget < 0 || v.budget > 100000000 ||
           !/^\d{4}-\d{2}-\d{2}$/.test(readyDate || '') || readyDate < today ||
           !Number.isFinite(Date.parse(readyDate)) || new Date(readyDate).toISOString().slice(0, 10) !== readyDate) return reply(400, { error: 'invalid' });
-      const record = { id, district: v.district, variety: text(v.variety, 60), quantity: v.quantity, readyDate, budget: v.budget, note: text(v.note, 240), contact: { phone: number, name: text(v.contact.name, 100) } };
+      const record = { id, fullOnly:v.fullOnly===true,
+        transport:['buyer','farmer','shared'].includes(v.transport)?v.transport:null,
+        purpose:['seed','processing','table'].includes(v.purpose)?v.purpose:null,
+        packaging:text(v.packaging,60), district: v.district, variety: text(v.variety, 60), quantity: v.quantity, readyDate, budget: v.budget, note: text(v.note, 240), contact: { phone: number, name: text(v.contact.name, 100) } };
       if (!token) return reply(403, { error: 'cookies_required' });
       return await mutate(record);
     } catch (error) {

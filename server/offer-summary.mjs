@@ -6,9 +6,10 @@ export function summarize(offer, lot, terms) {
   const gross = Math.round(offer.quantityKg * offer.priceKg * 100) / 100;
   const net = offer.cost === null ? null : Math.round((gross - offer.cost) * 100) / 100;
   const issues = [];
-  issues.push('Latest collection deadline requires farmer confirmation.');
+  if (lot.collectBy && offer.collectionDate>lot.collectBy) issues.push('Collection is after the farmer deadline.');
+  if (!lot.collectBy) issues.push('Latest collection deadline requires farmer confirmation.');
   if (net === null) issues.push('Selling costs not confirmed; net proceeds unknown.');
-  if (terms.minimumNetPrice === null) issues.push('Farmer minimum net price not provided.');
+  if (terms.minimumNetPrice == null) issues.push('Farmer minimum net price not provided.');
   if (net !== null && terms.minimumNetPrice !== null && net < terms.minimumNetPrice * offer.quantityKg) issues.push('Offer falls below the farmer minimum net price.');
   if (!offer.collectionDate) issues.push('Collection date not confirmed.');
   else if (offer.collectionDate < lot.readyDate) issues.push('Collection is before the lot is available.');

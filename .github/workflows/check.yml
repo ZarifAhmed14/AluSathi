@@ -59,18 +59,25 @@ jobs:
       - run: node tests/shared-listings-storage.mjs
       - run: node tests/hosted-worker.mjs
       - run: node tests/hosted-inbox.mjs
+      - run: node tests/discovery.mjs
+      - run: node tests/local-agents.mjs
       - run: node tests/agent-tavily.mjs
       - run: node tests/agent-email.mjs
       - run: |
-          VITE_ENABLE_ACCOUNTS=true npm run dev -- --host 127.0.0.1 --port 5189 --strictPort &
+          # Keep the account fixture on its own database and CSP-allowed mock origin.
+          VITE_SUPABASE_URL=http://127.0.0.1:5189 ALUSATHI_LISTINGS_DB=.local-data/ci-accounts.sqlite VITE_ENABLE_ACCOUNTS=true npm run dev -- --host 127.0.0.1 --port 5189 --strictPort &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:5189/ > /dev/null
           node tests/agent03-farmer.cjs
+          node tests/agent03-inbox.cjs
+          BASE_URL=http://127.0.0.1:5189 node tests/account-offline.cjs
+          BASE_URL=http://127.0.0.1:5189 node tests/account-recovery.cjs
       - run: node tests/agent-outreach.mjs
       - run: node tests/agent-explicit-offer.mjs
       - run: node tests/account-api.mjs
       - run: |
           npm run dev -- --host 127.0.0.1 --port 4193 --strictPort &
           curl --retry 30 --retry-connrefused --retry-delay 1 --fail --silent --show-error http://127.0.0.1:4193/ > /dev/null
+          BASE_URL=http://127.0.0.1:4193 node tests/discovery-browser.cjs
           node tests/scanner-reliability.cjs
           node tests/shared-listings.cjs
           node tests/buyer-requests.cjs

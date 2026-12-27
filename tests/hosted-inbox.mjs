@@ -20,6 +20,11 @@ try {
     if(op==='pending') return Response.json(null);
     if(op==='put') {put=args;return Response.json(200)}
     assert.equal(args.account,account);
+    if(op==='progress'){
+      assert.equal(args.id,id);
+      assert.equal(args.owner.length,64);
+      return Response.json({id,state:{status:'needs_approval',stage:'outreach',leads:[],reply:'private history'},lot:put.lot});
+    }
     if(op==='offers') return Response.json([{offer_id:id,offer:{quantityKg:50,priceKg:20,gross:1000,cost:0,payer:"buyer",transportCost:50,net:1000,paymentDays:0,issues:[]}}]);
     assert.equal(op,'decision');
     assert.equal(args.id,id);
@@ -45,9 +50,19 @@ try {
   assert.equal(res.statusCode,400);
   const body={id,quantityKg:100,askingPriceKg:25,variety:'Diamant',district:'Rangpur',readyDate:'2026-12-25',
     photos:[{src:'/marketplace/listing-photos/potato-01.webp'}],account:randomUUID()};
+  body.agentPreferences={original:'private description'};
   await forward({method:'PUT',headers,url:'/api/public-listings/'+id,body},res,'lots');
   assert.equal(res.statusCode,200);
   assert.equal(put.account,account);
   assert.equal(put.lot.account,undefined);
+  assert.equal(put.terms.original,'private description');
+  assert(!JSON.stringify(put.lot).includes('private description'));
+  const url='/api/public-listings?lot='+id+'&progress';
+  await forward({method:'GET',url,headers},res,'lots');
+  assert.equal(res.statusCode,404);
+  await forward({method:'GET',url,headers:{...headers,cookie:'other=0; alusathi_market_owner='+'a'.repeat(64)}},res,'lots');
+  assert.equal(res.statusCode,200);
+  assert(res.data.drafts.bn && res.data.drafts.en);
+  assert(!JSON.stringify(res.data).includes('private'));
   console.log('PASS authenticated publication, offer isolation, terms, origin and decision checks');
 } finally {globalThis.fetch=original}

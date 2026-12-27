@@ -1,3 +1,4 @@
+const Coordination = lazy(()=>import("./Coordination"));
 import FarmerUpdates from "./FarmerUpdates";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -582,6 +583,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         </section>
       </div>}
 
+      {farmerHome && user && ["market","today","my-listings"].includes(farmerView) && <Suspense fallback={null}><Coordination farmer key={user.id}/></Suspense>}
       {farmerHome && <div hidden={farmerView !== "today"}><FarmerToday active={farmerView === "today"} weather={weather} loading={weatherLoading} district={district} districts={districtOptions} plantingDate={plantingDate} onPhoto={() => startScan("quick")} lastCheckin={diary[0] ? { createdAt: diary[0].createdAt, thumbnails: (diary[0].thumbnails || []).filter(src => /^data:image\/jpeg;base64,/.test(src)) } : undefined} /></div>}
       {farmerHome && farmerView === "season" && <>
         <picture className="farmer-season-banner" aria-hidden="true">

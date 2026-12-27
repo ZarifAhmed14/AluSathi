@@ -10,6 +10,7 @@ export default function Auth({ register = false }: { register?: boolean }) {
   const { language, setLanguage } = useLanguage();
   const bn = language === "bn";
   const navigate = useNavigate();
+  const destination = new URLSearchParams(location.search).get("next") === "transactions" ? "/transactions" : "/farmer#photos";
   const [reset, setReset] = useState(false);
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -19,7 +20,7 @@ export default function Auth({ register = false }: { register?: boolean }) {
     sessionStorage.removeItem("alusathi-auth-link-error");
     setMessage({ text: bn ? "লিংকটির মেয়াদ শেষ বা এটি আগে ব্যবহার করা হয়েছে। নতুন লিংক নিন।" : "This link has expired or was already used. Request a new link.", error: true });
   }, [loading, bn]);
-  useEffect(() => { if (user && !recovering) navigate("/farmer#photos", { replace: true }); }, [user, recovering, navigate]);
+  useEffect(() => { if (user && !recovering) navigate(destination, { replace: true }); }, [user, recovering, navigate, destination]);
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || loading || !configured) return;
@@ -38,7 +39,7 @@ export default function Auth({ register = false }: { register?: boolean }) {
         ? (bn ? "অ্যাকাউন্ট খোলা যায়নি। তথ্য ও ইন্টারনেট দেখে আবার চেষ্টা করুন।" : "Could not create your account. Check your details and connection, then retry.")
         : (bn ? "লগইন হয়নি। ইমেইল ও পাসওয়ার্ড দেখুন। নতুন অ্যাকাউন্ট হলে আগে ইমেইলের লিংক খুলুন।" : "Could not log in. Check your email and password. For a new account, open the email confirmation link first."), error: true });
       else if (register) { form.reset(); setShowPassword(false); setMessage({ text: bn ? "ইমেইল দেখুন। পাঠানো লিংক খুলে অ্যাকাউন্ট চালু করুন, তারপর লগইন করুন।" : "Check your email. Open the confirmation link, then log in.", error: false }); }
-      else navigate("/farmer#photos");
+      else navigate(destination);
     } catch { setMessage({ text: bn ? "সংযোগ পাওয়া যায়নি। ইন্টারনেট চালু করে আবার চেষ্টা করুন।" : "Could not connect. Check your internet connection and retry.", error: true }); }
     finally { setBusy(false); }
   }
