@@ -3,6 +3,9 @@ begin;
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002'), ('00000000-0000-0000-0000-000000000003');
 insert into public.market_lots(id,seller_id,variety,quantity_kg,district,ready_date,published) values ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','Potato',100,'Rangpur',current_date,true);
 do $$ begin
+  if exists(select from pg_class c cross join (values ('anon'),('authenticated')) r(role)
+    where c.relnamespace='public'::regnamespace and c.relkind='r' and c.relname like 'market_%'
+      and has_table_privilege(role,c.oid,'TRUNCATE,REFERENCES,TRIGGER')) then raise exception 'unexpected marketplace grant'; end if;
   if has_function_privilege('anon','public.market_respond_offer(uuid,text,integer,jsonb)','execute') then raise exception 'anonymous execute allowed'; end if;
   if has_column_privilege('authenticated','public.market_lots','reserved_kg','update') or has_column_privilege('authenticated','public.market_lots','version','update') then raise exception 'restricted columns writable'; end if;
 end $$;

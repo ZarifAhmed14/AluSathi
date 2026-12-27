@@ -44,7 +44,12 @@ export async function setup() {
     "20261227000200_settlement",
     "20261227000300_coordination",
     "20261228000100_farmer_inventory",
+    "20261228000200_marketplace_grants",
   ]) {
+    if (name === "20261228000200_marketplace_grants") {
+      // Reproduce hosted default grants that a clean local PostgreSQL database lacks.
+      await db.query("grant truncate, references, trigger on public.market_lots to anon,authenticated");
+    }
     await db.query(readFileSync("supabase/migrations/" + name + ".sql", "utf8"));
   }
   const regression = readFileSync("tests/marketplace-auth.sql", "utf8")
