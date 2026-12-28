@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => {
   define: {
     __ML_ASSETS__: scannerManifest,
   },
+  // Avoid a mid-form dev reload when the lazy scanner is first discovered.
+  optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   server: {
     host: "::",
     port: 8080,

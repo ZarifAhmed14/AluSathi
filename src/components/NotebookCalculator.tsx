@@ -229,7 +229,7 @@ export default function NotebookCalculator({
                 </>
               )}
             </details>
-            <button className="notebook-calc-primary" type="submit">
+            <button className="notebook-calc-primary" type="submit" disabled={!quantity.trim() || !price.trim()}>
               {t("হিসাব দেখুন", "Calculate")}
             </button>
           </form>
@@ -245,6 +245,7 @@ export default function NotebookCalculator({
                 <>
                   <p>{t("আনুমানিক লাভ (+) বা ক্ষতি (−)", "Estimated profit (+) or loss (−)")}</p>
                   <strong>{money(result.profit)}</strong>
+                  {result.profit === 0 && <p>{t("লাভ বা ক্ষতি নেই", "No profit or loss")}</p>}
                 </>
               ) : (
                 <>
