@@ -119,7 +119,7 @@ export function mountRetailPrices(root, { group, t, h }) {
     status.textContent = t("দর দেখা হচ্ছে…", "Checking prices…");
     let refreshed = false;
     try {
-      const response = await fetch("/api/retail-potato-prices", {cache:"no-store", signal:AbortSignal.timeout(16000)});
+      const response = await fetch("/api/retail-potato-prices", {cache:"no-store", signal:AbortSignal.timeout(27000)});
       if (!response.ok) throw new Error("price response");
       const feed = await response.json();
       date = dayKey(Date.now());

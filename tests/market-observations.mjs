@@ -113,6 +113,35 @@ for (const change of [
   { destination: "" },
 ])
   assert.equal(freightPreview({ ...fare, ...change }, "A", v), null);
+assert.equal(freightPreview({ ...fare, capacity: "১০০০০১" }, "A", v), null);
+assert.equal(evidence([row, { ...row, id: "different" }], row).items.length, 1);
+const { currentReference, freightExplains } = await import(
+  "../src/lib/income.mjs"
+);
+assert.equal(
+  currentReference(new Date(now - 86400000).toISOString(), now),
+  false
+);
+assert.equal(currentReference(at, now), true);
+const win = { terms: { ...v, transport: "buyer", fee: 0, price: 22 } };
+assert.equal(
+  freightExplains(win, { terms: { ...v, price: 24, fee: 1, other: 5000 } }),
+  false
+);
+assert.equal(
+  freightExplains(win, { terms: { ...v, price: 24, fee: 5000 } }),
+  true
+);
+const shared = {
+  ...fare,
+  origin: "Farm",
+  route: "same",
+  capacity: "৩০০০",
+  partner: "২০০০",
+  fare: "৬০০০",
+};
+assert.equal(freightPreview(shared, "A", v).freight, 2000);
+assert.equal(freightPreview({ ...shared, capacity: "২৯৯৯" }, "A", v), null);
 const old = globalThis.fetch,
   clock = Date.now;
 let requests = 0,
@@ -121,7 +150,9 @@ globalThis.fetch = async (url) => {
   requests++;
   if (failed || url.includes("pathao")) throw new Error("timeout");
   if (url.includes("agora"))
-    return new Response("Potato red loose per 500 gm ৳ 16 Add");
+    return new Response(
+      " ".repeat(3100000) + "Potato red loose per 500 gm ৳ 16 Add"
+    );
   return new Response("unavailable", { status: 503 });
 };
 async function get() {
@@ -143,6 +174,27 @@ try {
   assert.equal(requests, 9);
   assert.equal(a.prices["agora-red"], 32);
   assert.equal(a.observations["meena-regular"].freshnessStatus, "unavailable");
+  const originalMock=globalThis.fetch;
+  const calls=[];
+  const menu="https://food.pathao.com/restaurants/geydambugu/meena-bazar";
+  for(const allowed of [true,false]){
+    globalThis.fetch=async (url,options)=>{
+      if(!url.startsWith(menu))return new Response("",{status:404});
+      if(url===menu){
+        assert.equal(options.redirect,"manual");
+        return new Response("",{status:302,headers:{location:allowed?new URL(menu).pathname+"?_guestTokenRedirected=true":"https://example.invalid/menu"}});
+      }
+      calls.push(url);
+      assert.equal(options.redirect,"error");
+      return new Response("Potato White Regular 1 Kg [PVELORVXX0006] ৳ 28 Add");
+    };
+    const module=await import("../api/retail-potato-prices.mjs?redirect="+allowed);
+    let value;
+    await module.default({method:"GET"},{setHeader(){},end(x){value=JSON.parse(x)}});
+    assert.equal(value.prices["meena-regular"],allowed?28:null);
+  }
+  assert.deepEqual(calls,[menu+"?_guestTokenRedirected=true"]);
+  globalThis.fetch=originalMock;
   failed = true;
   Date.now = () => now + 90000;
   const c = await get();

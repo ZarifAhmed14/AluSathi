@@ -36,3 +36,19 @@ const delayedCloud={...cloud, put:async(k,value,expected)=>{reopened.write(k,"ne
 await reopened.sync(delayedCloud,false); assert.equal(reopened.records.get(key).value,"newer edit"); assert.equal(reopened.records.get(key).dirty,true);
 await reopened.sync(cloud,false); assert.equal(cloudRows.get(key).value,"newer edit");
 console.log("Mobile storage: recovery, failed-save retry, account separation, backup validation and sync conflict tests passed.");
+
+// Separate disks, same authenticated workspace and a synthetic cloud.
+const owner="11111111-1111-1111-1111-111111111111";
+const secondDevice=fixture();
+const receiver=new DeviceStore(owner,secondDevice.driver,secondDevice.mirror);
+await receiver.open();
+cloudRows.clear();
+for(const k of ["alusathi-evidence-v2:"+owner+":22222222-2222-2222-2222-222222222222:3","alusathi-income-v1-"+owner,"alusathi-transport-account-v2:"+owner]){
+  assert.ok(savedKey(k));
+  separate.write(k,JSON.stringify([{fare:"1000",scope:owner}]));
+  await separate.flush();
+  await separate.sync(cloud,false);
+  await receiver.sync(cloud,true);
+  assert.equal(secondDevice.mirror.getItem(k),JSON.stringify([{fare:"1000",scope:owner}]));
+}
+console.log("PASS financial keys across two isolated stores");

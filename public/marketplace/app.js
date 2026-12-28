@@ -1,3 +1,4 @@
+import {clearPlannerSession} from "./planner-session.mjs";
 import {sale,sum,difference} from "./income.mjs";
 import { readSharedLots } from "./shared-listings.mjs";
 import { ready, flushDeviceStorage, recordOwnerId } from "/mobile-runtime.js";
@@ -1434,7 +1435,7 @@ document.addEventListener("click", event => {
   if (action === "view-passport") { selectedLotId = button.dataset.id; setView("passport"); return; }
   if (["download-passport", "share-passport", "print-passport"].includes(action)) { exportPassport(action); return; }
   if (action === "language") { const formState = captureFormState(); language = language === "bn" ? "en" : "bn"; setNumberFormat(); localStorage.setItem(langKey, language); localStorage.setItem("alusathi-lang", language); render(); restoreFormState(formState); }
-  if (action === "logout") { try { sessionStorage.removeItem(sessionKey); sessionStorage.removeItem("alusathi-transport-session-v2"); sessionStorage.removeItem("alusathi-role"); sessionStorage.setItem("alusathi-demo", "false"); } catch { /* Session can still end by leaving this page. */ } location.assign("/"); }
+  if (action === "logout") { try { sessionStorage.removeItem(sessionKey); clearPlannerSession(null); sessionStorage.removeItem("alusathi-role"); sessionStorage.setItem("alusathi-demo", "false"); } catch { /* Session can still end by leaving this page. */ } location.assign("/"); }
   if (action === "dismiss") { notice = ""; render(); }
   if (action === "reset" && confirm(t("এই ব্রাউজারের রাখা তথ্য মুছে আবার শুরু করবেন?", "Clear saved data in this browser and start over?"))) { data = initialData(); buyerProfile = {}; try { localStorage.removeItem(buyerProfileKey); } catch { /* Data remains editable in memory. */ } selectedLotId = data.listings[0].id; storageInputs = null; quoteOpen = false; save(); setView("home"); }
   if (action === "select-lot") { selectedLotId = button.dataset.id; setView("offers"); }

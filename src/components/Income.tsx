@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { categories, ledgerKey, ledgerEvent, notebookToday, readNotebookLedger } from "@/lib/notebook";
-import { linkedCost, decimal, allocate, sale, quote, reconcile, sum, difference, storage } from "@/lib/income.mjs";
+import { comparisonBasis, currentReference, linkedCost, decimal, allocate, sale, quote, reconcile, sum, difference, storage } from "@/lib/income.mjs";
 import { rpc, type Book, type Order } from "@/pages/settlement";
 import "./income.css";
 
@@ -79,7 +79,7 @@ export function StorageScenario({ kg, net }: { kg: number; net: number }) {
 
 type Link = { values: Values; ids: string[]; at: string; signature: string };
 type Links = Record<string, Link>;
-type Props = { lot: string; id: string; terms?: Values | null; orders?: Order[]; order?: Order };
+type Props = { pickup?:string; variety?:string; lot: string; id: string; terms?: Values | null; orders?: Order[]; order?: Order };
 const eventName = "income-links";
 function read(key: string): Links {
   const parsed = JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -111,7 +111,7 @@ export function Income(props: Props) {
   );
 }
 
-function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string }) {
+function Review({ pickup,variety,lot, id, terms, orders, order, uid }: Props & { uid: string }) {
   const { t, n, m, bn } = useCopy();
   const key = "alusathi-income-v1-" + uid;
   const [book, setBook] = useState<Order[]>();
@@ -132,6 +132,7 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
       }
     }
     reload();
+    const timer=setInterval(reload,60000);
     if (fetchBook)
       void rpc<Book>("book")
         .then((b) => {
@@ -141,6 +142,7 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
     const events = ["storage", eventName, ledgerEvent, "focus"];
     events.forEach((e) => window.addEventListener(e, reload));
     return () => {
+      clearInterval(timer);
       live = false;
       events.forEach((e) => window.removeEventListener(e, reload));
     };
@@ -176,7 +178,7 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
       : null;
   const production = order?.kg != null ? remaining?.shares[order.id] : simulated?.shares[id];
   const expected = terms ? quote(terms) : null;
-  const kg = order?.agreed_quantity_kg ?? terms?.quantity;
+  const kg = order?.kg ?? order?.agreed_quantity_kg ?? terms?.quantity;
   const paidCost = cost(paid);
   const actual = order ? reconcile(order, paid?.values.complete === "yes" ? paidCost : null, paidCost) : null;
   const accepted = order?.kg != null;
@@ -188,17 +190,9 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
         production
       )
     : sale(kg, terms?.price, [expected?.cost], production);
-  const signature = JSON.stringify([
-    lot,
-    Number(kg),
-    terms?.date,
-    terms?.quality,
-    terms?.timing,
-    terms?.transport,
-    terms?.method,
-  ]);
+  const signature=comparisonBasis(lot,terms,order,paidCost,pickup,variety);
   const base =
-    local && local.values.same === "yes" && local.signature === signature
+    local && !order?.disputed && currentReference(local.at) && local.values.same === "yes" && local.signature === signature
       ? sale(kg, local.values.price, [local.values.cost])
       : null;
   const field = fields(v, set);
@@ -347,10 +341,10 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
                 {local.at?.slice(0, 10)} · {t("একই শর্তে", "Matched terms")} ·{" "}
                 {m(decimal(local.values.price))}/kg × {n(Number(kg))} kg · {t("হাতে", "Net")} {m(base.net)}
               </p>
-              {delta(expected, t("আনুমানিক পার্থক্য", "Estimated difference"))}
+              {!accepted && delta(expected, t("আনুমানিক পার্থক্য", "Estimated difference"))}
               {order?.stage === "completed" &&
               !order.disputed &&
-              order.kg === order.agreed_quantity_kg &&
+              accepted &&
               !order.balance &&
               !order.credit
                 ? delta(calc, t("মেটানো বিক্রির পার্থক্য", "Reconciled difference"))
@@ -366,6 +360,8 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
               )}
             </p>
           )}
+          {local && (order?.disputed || local.signature!==signature) && <p>{t("শর্ত বদলেছে। স্থানীয় দর আবার যাচাই করুন।","Terms changed. Review the local quote.")}</p>}
+          {local && !currentReference(local.at) && <p>{t("স্থানীয় দর পুরনো। নতুন দর দিন।","Local quote expired. Refresh it to compare.")}</p>}
           <button type="button" onClick={() => start(refKey)}>
             {t("স্থানীয় ক্রেতার দর", "Local buyer quote")}
           </button>

@@ -1,7 +1,7 @@
 // Local synthetic sessions only. Never imported by the application.
 import { createServer } from "vite";
 import { randomUUID } from "node:crypto";
-import { users, agentSetup, secret, worker, rpc } from "./settlement-db.mjs";
+import { query, users, agentSetup, secret, worker, rpc } from "./settlement-db.mjs";
 const port = 5189,
   host = "127.0.0.1",
   origin = "http://" + host + ":" + port;
@@ -91,6 +91,14 @@ const server = await createServer({
               res.writeHead(400);
               return res.end("{}");
             }
+          }
+          if(path==="/rest/v1/mobile_records" && req.method==="GET"){
+            const token=req.headers.cookie?.match(/(?:^|; )settlement_test=([^;]+)/)?.[1];
+            const role=sessions.get(token);
+            if(!role || req.headers.authorization!=="Bearer "+token){res.writeHead(403);return res.end();}
+            const rows=await query(role,"select coalesce(json_agg(t),'[]') as value from (select record_key,value,version from public.mobile_records) t");
+            res.setHeader("Content-Type","application/json");
+            return res.end(JSON.stringify(rows));
           }
           if (req.method !== "POST" || req.headers.origin !== origin) {
             res.writeHead(403);

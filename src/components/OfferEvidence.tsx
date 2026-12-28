@@ -1,10 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { recordOwnerId } from "@/mobile/runtime";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { decimal, freightPreview } from "@/lib/income.mjs";
 import {
   evidence,
   observation,
+  observationKey,
 } from "../../public/marketplace/observations.mjs";
 import type { Dialog } from "./Coordination";
 
@@ -40,14 +42,55 @@ export function OfferEvidence({ d, lot }: { d: Dialog; lot: string }) {
     d.pickup,
     d.terms,
   ]);
-  return user?.id ? <Records key={scope} scope={scope} d={d} /> : null;
+  return user?.id ? (
+    <Records key={scope} scope={scope} owner={user.id} d={d} />
+  ) : null;
 }
 
-function Records({ scope, d }: { scope: string; d: Dialog }) {
+function Records({
+  scope,
+  owner,
+  d,
+}: {
+  scope: string;
+  owner: string;
+  d: Dialog;
+}) {
   const { language } = useLanguage();
   const t = (bn: string, en: string) => (language === "bn" ? bn : en);
-  const key = "alusathi-evidence-v1:" + scope;
-  const [rows, setRows] = useState(() => read(key));
+  const key = "alusathi-evidence-v2:" + owner + ":" + d.id + ":" + d.revision;
+  const legacy = "alusathi-evidence-v1:" + scope;
+  const load = useCallback(
+    () =>
+      read(localStorage.getItem(key) === null ? legacy : key).filter(
+        (r) => r.scope === scope
+      ),
+    [key, legacy, scope]
+  );
+  const [rows, setRows] = useState(() => {
+    try {
+      return load();
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      if (recordOwnerId(true) === owner && localStorage.getItem(key) === null) {
+        const previous = load();
+        if (previous.length) localStorage.setItem(key, JSON.stringify(previous));
+      }
+    } catch { /* Keep the original readable if storage is full. */ }
+    const reload = () => {
+      try {
+        setRows(load());
+      } catch {
+        setRows([]);
+      }
+    };
+    window.addEventListener("storage", reload);
+    return () => window.removeEventListener("storage", reload);
+  }, [load, owner, key]);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [selected, select] = useState("");
@@ -92,6 +135,8 @@ function Records({ scope, d }: { scope: string; d: Dialog }) {
     const form = e.currentTarget;
     const r: Fields = {
       scope,
+      origin: d.location,
+      route: d.run,
       id: crypto.randomUUID(),
       at: new Date().toISOString(),
     };
@@ -119,8 +164,20 @@ function Records({ scope, d }: { scope: string; d: Dialog }) {
       );
       return;
     }
-    const next = [r, ...read(key)].slice(0, 20);
     try {
+      const existing = load();
+      const incoming = r.category && observation(market(r));
+      if (
+        incoming &&
+        existing.some((item) => {
+          const prior = item.category && observation(market(item));
+          return prior && observationKey(prior) === observationKey(incoming);
+        })
+      ) {
+        setError(t("এই দর আগেই রাখা হয়েছে।", "Already recorded."));
+        return;
+      }
+      const next = [r, ...existing].slice(0, 20);
       localStorage.setItem(key, JSON.stringify(next));
       setRows(next);
       setError("");
@@ -139,12 +196,24 @@ function Records({ scope, d }: { scope: string; d: Dialog }) {
   ) => (
     <label>
       {t(bn, en)}
-      <input name={name} type={type} required={required} maxLength={100} />
+      <input
+        name={name}
+        defaultValue={name === "expiry" ? v.date : undefined}
+        type={type}
+        required={required}
+        maxLength={100}
+      />
     </label>
   );
-  const prices = rows
-    .filter((r) => r.category && r.scope === scope)
-    .map(market);
+  const prices = [
+    ...new Map(
+      rows.flatMap((row) => {
+        const raw = market(row);
+        const price = row.category && observation(raw);
+        return price ? [[observationKey(price), raw] as const] : [];
+      })
+    ).values(),
+  ];
   const cargo = rows.filter((r) => r.provider && r.scope === scope);
   const money = (n: number) => "৳" + n.toLocaleString(t("bn-BD", "en-BD"));
   return (
@@ -158,8 +227,8 @@ function Records({ scope, d }: { scope: string; d: Dialog }) {
       </p>
       <p>
         {t(
-          "শুধু এই ডিভাইসে। বুকিং বা চুক্তি বদলাবে না।",
-          "Local preview only. No booking or change to the agreement."
+          "আনুমানিক হিসাব। বুকিং বা চুক্তি বদলাবে না।",
+          "Estimate only. No booking or change to the agreement."
         )}
       </p>
       {cargo.map((r) => {
@@ -175,6 +244,13 @@ function Records({ scope, d }: { scope: string; d: Dialog }) {
                   {" "}
                   · {t("সম্ভাব্য প্রাপ্তি", "Projected net")}{" "}
                   {money(result.net)}
+                  {r.partner && (
+                    <>
+                      {" "}
+                      · {t("ওজন অনুযায়ী আপনার ভাড়া", "Freight by weight")}{" "}
+                      {money(result.freight)}
+                    </>
+                  )}
                 </strong>
               ) : (
                 <button type="button" onClick={() => select(r.id)}>
@@ -187,18 +263,41 @@ function Records({ scope, d }: { scope: string; d: Dialog }) {
           </p>
         );
       })}
-      <form onSubmit={save}>
-        {field("provider", "পরিবহন সংস্থা", "Operator")}
-        {field("destination", "গন্তব্য", "Destination")}
-        {field("capacity", "ধারণক্ষমতা (কেজি)", "Vehicle capacity (kg)")}
-        {field(
-          "fare",
-          v.transport === "buyer" ? "ক্রেতার ভাড়া" : "আপনার ভাগের ভাড়া",
-          v.transport === "buyer" ? "Buyer freight" : "Your freight share"
-        )}
-        {field("expiry", "দরের মেয়াদ", "Valid through (Dhaka)", "date")}
-        <button>{t("ভাড়া রাখুন", "Record quote")}</button>
-      </form>
+      <p>
+        {v.transport === "buyer"
+          ? t(
+              "ক্রেতা ভাড়া দেবেন। আপনার ভাড়া ৳০।",
+              "Buyer pays freight. Your cost is ৳0."
+            )
+          : t("প্রস্তাবে আপনার ভাড়া", "Offered freight share") +
+            " " +
+            money(decimal(v.fee))}
+      </p>
+      <details>
+        <summary>
+          {t("অন্য গাড়ির দর যাচাই", "Check another vehicle quote")}
+        </summary>
+        <form onSubmit={save}>
+          {field("provider", "পরিবহন সংস্থা", "Operator")}
+          {field("destination", "গন্তব্য", "Destination")}
+          {field("capacity", "ধারণক্ষমতা (কেজি)", "Vehicle capacity (kg)")}
+          {field(
+            "fare",
+            v.transport === "buyer" ? "ক্রেতার ভাড়া" : "মোট গাড়িভাড়া",
+            v.transport === "buyer" ? "Buyer freight" : "Whole vehicle fare"
+          )}
+          {v.transport !== "buyer" &&
+            field(
+              "partner",
+              "একই পথে অন্যের আলু (কেজি, ঐচ্ছিক)",
+              "Other load on this trip (kg, optional)",
+              "text",
+              false
+            )}
+          {field("expiry", "দরের মেয়াদ", "Valid through (Dhaka)", "date")}
+          <button>{t("ভাড়া রাখুন", "Record quote")}</button>
+        </form>
+      </details>
       <a
         href="https://market.dam.gov.bd/market_daily_price_report"
         target="_blank"

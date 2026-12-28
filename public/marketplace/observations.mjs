@@ -61,6 +61,27 @@ export function observation(row, now = Date.now()) {
   return { ...row, minPricePerKg: min, maxPricePerKg: max, freshnessStatus };
 }
 
+export function observationKey(r) {
+  return JSON.stringify(
+    [
+      r.sourceName,
+      r.marketName,
+      r.district,
+      r.crop,
+      r.variety,
+      r.grade,
+      r.category,
+      r.quantityKg,
+      r.conditions,
+      r.observedAt,
+      r.minPricePerKg,
+      r.maxPricePerKg,
+    ].map((x) =>
+      String(x).normalize().trim().replace(/\s+/g, " ").toLowerCase()
+    )
+  );
+}
+
 export function evidence(rows, terms, now = Date.now()) {
   const matches = new Map();
   for (const raw of rows) {
@@ -81,10 +102,7 @@ export function evidence(rows, terms, now = Date.now()) {
       ].every((k) => terms[k] && terms[k] === r[k])
     )
       continue;
-    matches.set(
-      JSON.stringify([r.sourceId, r.id, r.minPricePerKg, r.maxPricePerKg]),
-      r
-    );
+    matches.set(observationKey(r), r);
   }
   const items = [...matches.values()];
   const conflict =

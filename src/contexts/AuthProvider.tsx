@@ -1,3 +1,4 @@
+import {clearPlannerSession} from "../../public/marketplace/planner-session.mjs";
 import { AuthContext } from "./AuthState";
 import { useEffect, useRef, useState, ReactNode } from 'react';
 import type { User } from '@supabase/supabase-js';
@@ -14,12 +15,7 @@ export function AuthProvider({ children }: {children: ReactNode}) {
   const refreshBusy = useRef(false);
   const sessionVersion = useRef(0);
   async function accept(data: {access_token?: string; user?: User}) {
-    try {
-      const key = "alusathi-planner-session";
-      const owner = data.user?.id || "guest";
-      if (sessionStorage.getItem(key) !== owner) sessionStorage.removeItem("alusathi-transport-session-v2");
-      sessionStorage.setItem(key, owner);
-    } catch { /* Storage is optional. */ }
+    clearPlannerSession(data.user?.id || "guest");
     setRecovering(nativeRecovery(data.user?.id));
     const changed = await bindAccount(data.user?.id || null, data.access_token || null);
     setAccessToken(data.access_token || null); setUser(data.user || null);

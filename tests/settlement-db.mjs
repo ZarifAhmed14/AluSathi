@@ -34,6 +34,7 @@ export async function setup() {
       "create function auth.jwt() returns jsonb language sql as $$select current_setting('request.jwt.claims',true)::jsonb$$"
   );
   for (const name of [
+    "202611230001_mobile_records",
     "20261021000000_marketplace",
     "20261110000000_marketplace_security",
     "20261218000100_buyer_requests",
@@ -46,6 +47,7 @@ export async function setup() {
     "20261228000100_farmer_inventory",
     "20261228000200_marketplace_grants",
     "20261228000300_income",
+    "20261228000400_comparison_basis",
   ]) {
     if (name === "20261228000200_marketplace_grants") {
       // Reproduce hosted default grants that a clean local PostgreSQL database lacks.
@@ -82,6 +84,7 @@ export async function query(role, sql, values = []) {
   }
 }
 const methods = {
+  mobile_record_put:["p_key","p_value","p_expected"],
   market_trade: ["p_key", "p_action", "p_data"],
   market_book: [],
   market_my_listings: [],

@@ -148,7 +148,8 @@ try {
   await panel.getByText(/১,২০০.*১০%/).waitFor();
   await panel.locator("summary").click();
   const evidence=f.locator(".offer-evidence").first();
-  await evidence.locator("summary").click();
+  await evidence.locator(":scope > summary").click();
+  await evidence.getByText("অন্য গাড়ির দর যাচাই").click();
   await fill(evidence,{provider:"Local truck",destination:"Dhaka",capacity:"1000",fare:"1000",expiry:date});
   await evidence.getByText("ভাড়া রাখুন",{exact:true}).click();
   await evidence.getByText("হিসাব দেখুন",{exact:true}).click();
@@ -157,20 +158,26 @@ try {
   await evidence.locator("input[type=checkbox]").check();
   await evidence.getByText("দর রাখুন",{exact:true}).click();
   await evidence.getByText(/Test market.*২০.*২২/).waitFor();
+  await fill(evidence,{source:"Test market",market:"Bogura",day:new Date(Date.now()+21600000).toISOString().slice(0,10),low:"20",high:"22"});
+  await evidence.locator("input[type=checkbox]").check();
+  await evidence.getByText("দর রাখুন",{exact:true}).click();
+  await evidence.getByText(/আগেই রাখা/).waitFor();
+  assert.equal(await evidence.getByText(/Test market.*২০.*২২/).count(),1);
   await screen(f,"04-evidence");
   for(const width of [320,390,1280,360]){
     await f.setViewportSize({width,height:820});
     assert.ok(await f.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
-  const repeat=await f.context().newPage();
+  await f.evaluate(async()=>{await (await import("/src/mobile/runtime.ts")).syncRecords(true)});
+  const repeat=await login("farmer",390);
   repeat.setDefaultTimeout(20000);
   await repeat.goto(f.url());
   const saved=repeat.locator(".offer-evidence").first();
-  await saved.locator("summary").click();
+  await saved.locator(":scope > summary").click();
   await saved.getByText(/Test market.*২০.*২২/).waitFor();
   await saved.getByText(/Local truck/).waitFor();
   await repeat.close();
-  await evidence.locator("summary").click();
+  await evidence.locator(":scope > summary").click();
   const before = await f.evaluate(() => counts.length);
   await click(f, "approve");
   await f.locator("[data-state=agreed]").waitFor();
@@ -324,6 +331,17 @@ try {
   await f.locator("summary").filter({hasText:/কেন এই প্রস্তাব/}).click();
   await f.getByText(/পার্থক্য.*৩,০০০/).first().waitFor();
   await screen(f, "09-ranking");
+  const shared=f.locator(".coord-card[data-state=ready]:visible").filter({hasText:"Buyer A"}).locator(".offer-evidence");
+  await shared.locator(":scope > summary").click();
+  await shared.getByText("অন্য গাড়ির দর যাচাই").click();
+  await fill(shared,{provider:"Test carrier",destination:"Dhaka",capacity:"১০০০০১",fare:"৬০০০",partner:"২০০০"});
+  await shared.getByText("ভাড়া রাখুন",{exact:true}).click();
+  await shared.locator('[role=alert]').waitFor();
+  await field(shared,"capacity").fill("৩০০০");
+  await shared.getByText("ভাড়া রাখুন",{exact:true}).click();
+  await shared.getByText("হিসাব দেখুন",{exact:true}).click();
+  await shared.getByText(/সম্ভাব্য প্রাপ্তি.*২২,০০০.*২,০০০/).waitFor();
+  assert.match(await best.innerText(),/Buyer B/);
   await click(best, "better");
   await people[1].locator("[data-state=better]").waitFor();
   await f

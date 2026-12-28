@@ -25,6 +25,7 @@ export type Claim = {
 export type Order = Parties & {
   buyer_id: string;
   lot_id: string;
+  approved_pickup?: string;
   dialog_id?: string;
   estimate?: Record<string,string> | null;
   seller_id: string;

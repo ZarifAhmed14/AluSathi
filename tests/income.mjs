@@ -167,3 +167,16 @@ check(
 check(reconcile({ ...order, corrected: 500 }, null, null).cash, null);
 check(reconcile({ ...order, corrected: 500 }, 400, 400).cash, 9100);
 check(sale(1000, 23, [1000], 16000).profit, 6000);
+
+const longList=[whole,partial,...Array.from({length:12},(_,i)=>bid("small-"+i,700,16,0)),rest];
+assert.equal(compare(longList,time).pair.net,21600,"Find complementary offers beyond the first twelve");
+
+const {splitComparison,comparisonBasis}=await import("../src/lib/income.mjs");
+const pair=compare([partial,rest,whole],time).pair;
+assert.equal(splitComparison(pair,whole).extra,600);
+assert.deepEqual(splitComparison(pair,partial),{quantity:1000,left:400,extra:null});
+assert.equal(splitComparison(pair,{...whole,terms:{...whole.terms,timing:"7days"}}).extra,null);
+const basis=(change={},cost=100)=>comparisonBasis("lot",whole.terms,{approved_pickup:"2027-01-02T15:00",variety:"Diamant",kg:1000,...change},cost);
+for(const change of [{proposed:"later"},{proposed:null,version:7},{paid:1500}]) assert.equal(basis(change),basis());
+for(const change of [{approved_pickup:"2027-01-03T15:00"},{settled_price:19},{kg:950},{corrected:20},{method:"bank"},{variety:"other"}])assert.notEqual(basis(change),basis());
+assert.notEqual(basis({},101),basis());

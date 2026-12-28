@@ -39,22 +39,58 @@ const last = new Map();
 async function read(url) {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const r = await fetch(url, {
-        signal: AbortSignal.timeout(5000),
-        redirect: "error",
+      const catalogue = url.startsWith("https://agorasuperstores.com/");
+      const signal = AbortSignal.timeout(catalogue ? 12500 : 5000);
+      let r = await fetch(url, {
+        signal,
+        redirect: url.startsWith("https://food.pathao.com/") ? "manual" : "error",
       });
+      // Accept only the public menu's own same-path guest redirect.
+      if (
+        url.startsWith("https://food.pathao.com/") &&
+        r.status === 302 &&
+        r.headers.get("location") ===
+          new URL(url).pathname + "?_guestTokenRedirected=true"
+      ) {
+        await r.body?.cancel();
+        r = await fetch(url + "?_guestTokenRedirected=true", {
+          signal,
+          redirect: "error",
+        });
+      }
       if (!r.ok) {
         await r.body?.cancel();
         if (r.status === 429 || r.status >= 500) continue;
         break;
       }
       const chunks = [];
+      const targets = catalogue
+        ? potatoProducts.filter((p) => p.url === url)
+        : [];
+      const found = new Map();
+      const decoder = new TextDecoder();
+      let tail = "";
       let size = 0;
       for await (const chunk of r.body) {
         size += chunk.length;
-        if (size > 3000000) return "";
+        if (size > (catalogue ? 12000000 : 3000000)) return "";
+        if (catalogue) {
+          tail += decoder.decode(chunk, { stream: true });
+          for (const product of targets) {
+            if (found.has(product.id)) continue;
+            const match = product.name.exec(tail);
+            if (!match) continue;
+            const section = tail.slice(match.index, match.index + 1500);
+            const price = readablePrice(section, product);
+            if (price) found.set(product.id, price);
+          }
+          if (found.size === targets.length) break;
+          tail = tail.slice(-1500);
+          continue;
+        }
         chunks.push(chunk);
       }
+      if (catalogue) return found;
       return Buffer.concat(chunks).toString("utf8");
     } catch {
       /* one transient retry */
@@ -71,7 +107,8 @@ async function collect() {
   const prices = {},
     observations = {};
   for (const p of potatoProducts) {
-    const price = readablePrice(pages.get(p.url), p);
+    const page = pages.get(p.url);
+    const price = page instanceof Map ? page.get(p.id) : readablePrice(page, p);
     const row = observation({
       id: p.id + "@" + checkedAt,
       sourceId: p.id,

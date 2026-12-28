@@ -125,6 +125,11 @@ export function monthlyCost(kg, months, fee) {
   return amount(round(q * duration * price, 100000n));
 }
 
+export function capacityGrams(value) {
+  const weight=grams(value);
+  return weight>=1000n && weight<=100000000n ? weight : null;
+}
+
 export function tripProjection(input) {
   const {
     quantityKg,
@@ -148,7 +153,7 @@ export function tripProjection(input) {
   const cap =
     capacityKg == null || capacityKg === ""
       ? null
-      : grams(capacityKg);
+      : capacityGrams(capacityKg);
 
   if (
     !q ||
@@ -161,8 +166,6 @@ export function tripProjection(input) {
     !pct ||
     pct < 100n ||
     pct > 10000n ||
-    (cap !== null &&
-      (cap < 1000n || cap > 100000000n)) ||
     !["farmer", "buyer"].includes(payer) ||
     (capacityKg != null &&
       capacityKg !== "" &&
@@ -258,7 +261,7 @@ export function tripProjection(input) {
 
 
 export function sharedFare(fare,capacity,shipments){
- if(!Array.isArray(shipments)||shipments.length<2||!grams(capacity))return null;
+ if(!Array.isArray(shipments)||shipments.length<2||!capacityGrams(capacity))return null;
  const seen=new Set();
  let weight=0n;
  for(const row of shipments){
