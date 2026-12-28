@@ -52,3 +52,30 @@ for(const k of ["alusathi-evidence-v2:"+owner+":22222222-2222-2222-2222-22222222
   assert.equal(secondDevice.mirror.getItem(k),JSON.stringify([{fare:"1000",scope:owner}]));
 }
 console.log("PASS financial keys across two isolated stores");
+
+const recovery = fixture(), restored = new DeviceStore(owner,recovery.driver,recovery.mirror);
+const ledger = "alusathi-income-v1-"+owner;
+const source = new DeviceStore(owner,fixture().driver,fixture().mirror);
+await source.open();
+source.write(ledger,JSON.stringify({sale:{values:{cost:"500"},ids:[]},pool:{values:{cost:"700"},ids:[]}}));
+source.write("alusathi-transport-account-v2:"+owner,JSON.stringify([{fare:"350"}]));
+const book = "alusathi-farm-ledger-v1-"+owner;
+source.write(book,JSON.stringify([500,700].map(amount=>({
+  type:"expense",id:String(amount),date:"2026-12-01",note:"",category:"seed",amount
+}))));
+const raw = source.backup();
+await restored.open();
+const start = performance.now();
+await restored.import(parseBackup(raw,owner));
+assert.equal(restored.records.size,3);
+assert.equal(JSON.parse(recovery.mirror.getItem(book)).reduce((n,x)=>n+x.amount,0),1200);
+assert.equal(Object.values(JSON.parse(recovery.mirror.getItem(ledger))).reduce((n,x)=>n+Number(x.values.cost),0),1200);
+assert.equal(JSON.parse(recovery.mirror.getItem("alusathi-transport-account-v2:"+owner))[0].fare,"350");
+console.log("Restored 3 keys, 1200 expenses and separate 350 fare in ms",performance.now()-start);
+assert.throws(()=>parseBackup(raw,"guest"));
+assert.throws(()=>parseBackup(raw.slice(0,-4),owner));
+assert.throws(()=>parseBackup(raw.replace("500","900"),owner));
+await assert.rejects(separate.import([{key:ledger,value:"broken"}]));
+await assert.rejects(store.import([{key:ledger,value:"{}"}]));
+await assert.rejects(store.import([{key:book,value:"[]"}]));
+await assert.rejects(restored.import([{key:book,value:'[{"amount":-2}]'}]));

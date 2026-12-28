@@ -1,3 +1,4 @@
+import { aiHeaders } from "../mobile/runtime";
 async function resized(url: string) {
   const img = new Image();
   img.src = url;
@@ -51,7 +52,7 @@ export async function reviewPhoto(url: string, signal: AbortSignal): Promise<Rev
     if (!capability.ok || (await capability.json()).photoAvailable !== true || signal.aborted) return null;
     const response = await fetch('/api/today-ai', {
       method: 'POST', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-      headers: { 'Content-Type': 'application/json', 'X-Photo-Review': '1' },
+      headers: { ...aiHeaders(), 'Content-Type': 'application/json', 'X-Photo-Review': '1' },
       body: JSON.stringify({ review: 'photo', data }),
     });
     if (!response.ok) return null;

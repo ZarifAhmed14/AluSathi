@@ -1,6 +1,6 @@
 # Task 6 · Local verification, 28 December 2026
 
-Baseline 15f0712 on codex/rejudge-discovery. No distinct Task 5.5 revision identified. Existing agreement, payment, return, dispute, agent and Khata records remain authoritative. No schema change. Confirm any separate settlement branch before merging.
+Baseline 15f0712 on codex/rejudge-discovery. No distinct Task 5.5 revision identified. Existing agreement, payment, return, dispute, agent and Khata records remain authoritative. The original batch had no schema change. The follow-up adds a seller-only pickup field via 20261228000400_comparison_basis.sql. See [governance evidence](governance.md). Confirm any separate settlement branch before merging.
 
 ## Evidence and confidence
 

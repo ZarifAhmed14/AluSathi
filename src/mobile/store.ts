@@ -1,3 +1,4 @@
+import { validLedgerRow } from "../lib/notebook.ts";
 export type SavedRecord = {
   key: string; value: string | null; revision: string; clock: number;
   serverVersion: number; dirty: boolean;
@@ -22,13 +23,44 @@ export function validRecord(row: SavedRecord) {
     && typeof row.revision === "string" && Number.isSafeInteger(row.clock) && row.clock >= 0
     && Number.isSafeInteger(row.serverVersion) && row.serverVersion >= 0 && typeof row.dirty === "boolean";
 }
-export function parseBackup(raw: string): { key: string; value: string }[] {
+// Accidental corruption check only. A file is never proof of account ownership.
+function checksum(records: unknown) {
+  let hash = 2166136261;
+  const text = JSON.stringify(records);
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return hash >>> 0;
+}
+
+function checkFinancial(key: string, value: string, workspace?: string) {
+  const ledger = /^alusathi-farm-ledger-v1(?:-(.+))?$/.exec(key);
+  if (ledger) {
+    if (workspace && ledger[1] && ledger[1] !== workspace) throw new Error("wrong_account");
+    const rows = JSON.parse(value);
+    if (!Array.isArray(rows) || !rows.every(validLedgerRow)) throw new Error("invalid_backup");
+    return;
+  }
+  const match = /^(alusathi-income-v1-|alusathi-evidence-v2:|alusathi-transport-account-v2:)([^:]+)/.exec(key);
+  if (!match) return;
+  if (workspace && match[2] !== workspace) throw new Error("wrong_account");
+  const data = JSON.parse(value);
+  const valid = match[1] === "alusathi-income-v1-"
+    ? data && typeof data === "object" && !Array.isArray(data) &&
+      Object.values<{values: unknown; ids: unknown[]}>(data).every((entry) => entry?.values && typeof entry.values === "object" &&
+        !Array.isArray(entry.values) && Array.isArray(entry.ids) && entry.ids.every((id: unknown) => typeof id === "string"))
+    : Array.isArray(data) && data.every(item => item && typeof item === "object" && !Array.isArray(item));
+  if (!valid) throw new Error("invalid_backup");
+}
+
+export function parseBackup(raw: string, workspace?: string): { key: string; value: string }[] {
   if (new TextEncoder().encode(raw).length > MAX_BACKUP_BYTES) throw new Error("backup_too_large");
   const doc = JSON.parse(raw);
-  if (doc.version !== 1 || !Array.isArray(doc.records) || doc.records.length > 128) throw new Error("invalid_backup");
+  if (![1,2].includes(doc.version) || !Array.isArray(doc.records) || doc.records.length > 128) throw new Error("invalid_backup");
+  if (doc.version === 2 && (typeof doc.workspace !== "string" || (workspace && workspace !== doc.workspace) ||
+      doc.checksum !== checksum(doc.records))) throw new Error("invalid_backup");
   const seen = new Set<string>();
   for (const row of doc.records) {
     if (!row || !savedKey(row.key) || typeof row.value !== "string" || row.value.length > 6 * 1024 * 1024 || seen.has(row.key)) throw new Error("invalid_backup");
+    checkFinancial(row.key, row.value, workspace ?? doc.workspace);
     seen.add(row.key);
   }
   return doc.records;
@@ -100,6 +132,7 @@ export class DeviceStore {
   }
 
   async import(records: { key: string; value: string }[]) {
+    for (const row of records) checkFinancial(row.key, row.value, this.workspace);
     const batch = records.map(({ key, value }) => ({ key, value, revision: crypto.randomUUID(), clock: this.clock = Math.max(Date.now(), this.clock + 1), serverVersion: this.records.get(key)?.serverVersion ?? 0, dirty: true }));
     if (batch.some(row => !validRecord(row))) throw new Error("invalid_backup");
     await this.flush();
@@ -109,7 +142,8 @@ export class DeviceStore {
   }
 
   backup() {
-    return JSON.stringify({ version: 1, createdAt: new Date().toISOString(), records: [...this.records.values()].filter(row => row.value !== null).map(({ key, value }) => ({ key, value })) });
+    const records = [...this.records.values()].filter(row => row.value !== null).map(({ key, value }) => ({ key, value }));
+    return JSON.stringify({ version: 2, workspace: this.workspace, createdAt: new Date().toISOString(), records, checksum: checksum(records) });
   }
 
   async applyRemote(row: CloudRecord) {

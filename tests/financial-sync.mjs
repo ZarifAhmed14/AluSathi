@@ -29,6 +29,18 @@ try {
     localStorage.setItem(k,JSON.stringify({lot:{ids:["expense"],values:{cost:c},signature:"test",at:new Date().toISOString()}}));
     await window.flush();
   },[key,cost]);
+  const transport = "alusathi-transport-account-v2:"+uid;
+  await a.route("**/rest/v1/rpc/mobile_record_put", r=>r.abort());
+  await a.evaluate(k=>localStorage.setItem(k,JSON.stringify([{fare:"350"}])),transport);
+  await assert.rejects(sync(a));
+  await a.unroute("**/rest/v1/rpc/mobile_record_put");
+  await sync(a);
+  await sync(b);
+  assert.equal(await b.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].fare,transport),"350");
+  await a.evaluate(k=>localStorage.removeItem(k),transport);
+  await sync(a);
+  await sync(b);
+  assert.equal(await b.evaluate(k=>localStorage.getItem(k),transport),null);
   await a.context().setOffline(true);
   await write(a,"500");
   const first = await read(a);
@@ -50,5 +62,9 @@ try {
   await a.reload();
   await a.locator(".tx-tools").waitFor();
   assert.equal(JSON.parse(await read(a)).lot.values.cost,"600");
+  await a.goto("http://127.0.0.1:5189/__test");
+  await a.getByText("buyer",{exact:true}).click();
+  await a.locator(".tx-tools").waitFor();
+  assert.equal(await read(a),null);
   console.log("PASS linked expenses, offline writes, second device, separate buyer, conflict and reload");
 } finally { await browser.close(); }

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { normalizeTodayInput, previewTaskIds, validateTaskIds } from '../src/lib/today-ai.mjs';
 
 import { groqURL, groqOptions, normalizeReview, photoAssessment, reviewMessages, validChoice } from '../server/groq.mjs';
@@ -57,9 +57,24 @@ export default async function handler(request, response, serverKey) {
   const key = createHash('sha256').update(JSON.stringify(input)).digest('hex');
   const now = Date.now();
   const ip = process.env.VERCEL ? request.headers['x-real-ip'] || request.socket?.remoteAddress : request.socket?.remoteAddress;
-  const client = createHash('sha256').update(String(ip || 'local')).digest('hex');
+  const network = createHash('sha256').update(String(ip || 'local')).digest('hex');
+  const authorization = request.headers.authorization;
+  let client = network;
+  if (authorization) {
+    const url = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+    const apikey = env.SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    if (!url || !apikey || !/^Bearer [^\s]{1,8192}$/.test(authorization)) return fallback('unavailable');
+    try {
+      const identity = await fetch(url + '/auth/v1/user', {
+        headers: { authorization, apikey }, redirect: 'error', signal: AbortSignal.timeout(2500),
+      });
+      const id = identity.ok && (await identity.json()).id;
+      if (!id || typeof id !== 'string') return fallback('unavailable');
+      client = createHash('sha256').update('account:' + id).digest('hex');
+    } catch { return fallback('unavailable'); }
+  }
   const scope = client + key;
-  const cacheKey = review ? scope : key;
+  const cacheKey = review || authorization ? scope : key;
   const saved = cache.get(cacheKey);
   if (saved?.expires > now) return send(200, saved.result);
   let work = pending.get(scope);
@@ -71,7 +86,14 @@ export default async function handler(request, response, serverKey) {
       if (clients.size >= 512) return fallback('limit');
     }
     clients.set(client, prior?.until > now ? { ...prior, count: prior.count + 1 } : { until: now + 60000, count: 1 });
-    work = prioritize(input, apiKey, groq);
+    const usage = {};
+    work = prioritize(input, apiKey, groq, usage).then(result => {
+      console.info(JSON.stringify({ eventId: randomUUID(), timestamp: new Date().toISOString(),
+        operation: 'ai.review', provider: groq ? 'groq' : 'openrouter', task: input.review || 'today',
+        actorScope: authorization ? 'account' : 'anonymous', durationMs: Date.now()-now,
+        status: result.reason || 'validated', ...usage }));
+      return result;
+    });
     pending.set(scope, work);
   }
   try {
@@ -85,7 +107,7 @@ export default async function handler(request, response, serverKey) {
   }
 }
 
-async function prioritize(input, apiKey, groq) {
+async function prioritize(input, apiKey, groq, usage) {
   const fallback = reason => ({ reason });
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(new Date());
   if (daily.date !== day) daily = { date: day, count: 0 };
@@ -117,6 +139,9 @@ async function prioritize(input, apiKey, groq) {
     });
     if (!result.ok) return fallback(result.status === 429 ? 'limit' : 'unavailable');
     const data = await result.json();
+    for (const field of ['prompt_tokens','completion_tokens']) {
+      if (Number.isSafeInteger(data.usage?.[field]) && data.usage[field] >= 0) usage[field] = data.usage[field];
+    }
     const text = data.choices?.[0]?.message?.content;
     if (typeof text !== 'string' || text.length > 2000) return fallback('unavailable');
     if (input.review === 'photo') {

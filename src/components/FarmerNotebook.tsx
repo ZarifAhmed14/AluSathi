@@ -62,7 +62,12 @@ export default function FarmerNotebook({ userId, photos, onDeletePhoto }: { user
  function openForm(kind:"expense"|"work", row?:Row) {
   setForm(kind);setEditing(row||null);setDate(shortDate(row?.date||today));setAmount(row?.amount?String(row.amount):"");setCategory(row?.expense?.category||"seed");setNote(row?.expense?.note||row?.action?.text||"");setError("");
   setWorkCategory(row?.action?.category==="fertilizer"?"fertilizer":row?.action?.category==="spray"?"spray":"field");
-  requestAnimationFrame(()=>{formRef.current?.scrollIntoView({block:"center"});formRef.current?.querySelector<HTMLInputElement>("input")?.focus();});
+  requestAnimationFrame(()=>{
+   const panel=formRef.current;
+   if(!panel || panel.contains(document.activeElement))return;
+   panel.scrollIntoView({block:"center"});
+   panel.querySelector<HTMLInputElement>("input")?.focus();
+  });
  }
  async function submit(event:React.FormEvent) {
   event.preventDefault(); if(busy.current)return;setError("");

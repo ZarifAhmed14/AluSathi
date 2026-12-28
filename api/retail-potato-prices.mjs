@@ -140,6 +140,8 @@ async function collect() {
         : { freshnessStatus: "unavailable" });
     prices[p.id] = row?.minPricePerKg ?? null;
   }
+  const missing = Object.keys(prices).filter(id => prices[id] == null);
+  if (missing.length) console.warn(JSON.stringify({ operation: "market.unavailable", timestamp: checkedAt, missing }));
   return { checkedAt, prices, observations };
 }
 

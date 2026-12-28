@@ -19,14 +19,15 @@ function rawLedger(key: string): unknown[] {
   if (!Array.isArray(value)) throw new Error("Unreadable notebook");
   return value;
 }
-export function readNotebookLedger(key: string): LedgerRow[] {
-  try { return rawLedger(key).filter((value): value is LedgerRow => {
+export function validLedgerRow(value: unknown): value is LedgerRow {
     if (!value || typeof value !== "object") return false;
     const row = value as LedgerRow;
     if (typeof row.id !== "string" || typeof row.date !== "string" || !validDay(row.date)) return false;
     if (row.type === "expense") return typeof row.category === "string" && typeof row.note === "string" && Number.isFinite(row.amount) && row.amount > 0 && row.amount <= 1e9;
     return row.type === "calculation" && typeof row.title === "string" && row.result && typeof row.result === "object" && !Array.isArray(row.result) && Object.values(row.result).every(v => typeof v === "string" || (typeof v === "number" && Number.isFinite(v)));
-  }); } catch { return []; }
+}
+export function readNotebookLedger(key: string): LedgerRow[] {
+  try { return rawLedger(key).filter(validLedgerRow); } catch { return []; }
 }
 export function writeNotebookExpense(key: string, entry: Expense) {
   if (!validDay(entry.date) || entry.date > notebookToday() || !Object.prototype.hasOwnProperty.call(categories,entry.category) || !Number.isFinite(entry.amount) || entry.amount <= 0 || entry.amount > 1e9 || entry.note.length > 120) throw new Error("Invalid expense");

@@ -16,7 +16,7 @@ import { createLocalAgents } from "./server/local-agents.mjs";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  const serverEnv = loadEnv(mode, process.cwd(), ["OPENROUTER_", "GROQ_"]);
+  const serverEnv = loadEnv(mode, process.cwd(), ["OPENROUTER_", "GROQ_", "VITE_SUPABASE_"]);
   const groqKey = serverEnv.GROQ_FREE_CONFIRMED === "true" ? serverEnv.GROQ_API_KEY : "";
   const publicEnv = loadEnv(mode, process.cwd(), "VITE_");
   const searchEnv = loadEnv(mode, process.cwd(), "BRAVE_");
