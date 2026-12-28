@@ -1,4 +1,283 @@
 {
+  "downside": {
+    "noInstitutions": [
+      {
+        "year": 2027,
+        "profit": -2783373.6039437605,
+        "institutionShare": 0,
+        "funding": 783373.6039437607,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -2251441.0922999135,
+        "institutionShare": 0,
+        "funding": 3034814.6962436745,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": -1677701.3912690734,
+        "institutionShare": 0,
+        "funding": 4712516.087512747,
+        "runway": 0
+      },
+      {
+        "year": 2030,
+        "profit": -954436.2869214243,
+        "institutionShare": 0,
+        "funding": 5666952.374434173,
+        "runway": 0
+      },
+      {
+        "year": 2031,
+        "profit": 46309.086686394,
+        "institutionShare": 0,
+        "funding": 5920678.385202544,
+        "runway": null
+      }
+    ],
+    "halfBuyers": [
+      {
+        "year": 2027,
+        "profit": -2651418.6844958956,
+        "institutionShare": 0.6198204694681806,
+        "funding": 651418.6844958956,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -1793356.322976334,
+        "institutionShare": 0.6383076200745533,
+        "funding": 2444775.00747223,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": -736650.4950041557,
+        "institutionShare": 0.6524839176319974,
+        "funding": 3181425.502476386,
+        "runway": 0
+      },
+      {
+        "year": 2030,
+        "profit": 686897.6150990718,
+        "institutionShare": 0.6618574861255483,
+        "funding": 3233796.5736023467,
+        "runway": null
+      },
+      {
+        "year": 2031,
+        "profit": 2502335.392445799,
+        "institutionShare": 0.6586910283469024,
+        "funding": 3233796.5736023467,
+        "runway": null
+      }
+    ],
+    "combined": [
+      {
+        "year": 2027,
+        "profit": -2971864.0799918803,
+        "institutionShare": 0,
+        "funding": 971864.0799918802,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -2823570.963179957,
+        "institutionShare": 0,
+        "funding": 3795435.043171838,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": -2713210.821179537,
+        "institutionShare": 0,
+        "funding": 6508645.864351375,
+        "runway": 0
+      },
+      {
+        "year": 2030,
+        "profit": -2616342.831778212,
+        "institutionShare": 0,
+        "funding": 9124988.696129587,
+        "runway": 0
+      },
+      {
+        "year": 2031,
+        "profit": -2513116.989133053,
+        "institutionShare": 0,
+        "funding": 11638105.685262641,
+        "runway": 0
+      }
+    ],
+    "delay3": [
+      {
+        "year": 2027,
+        "profit": -2599824.369715529,
+        "institutionShare": 0.31857685882589537,
+        "funding": 599824.3697155293,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -1414834.453702468,
+        "institutionShare": 0.4175016359010826,
+        "funding": 2014658.823417997,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": 35391.77034105209,
+        "institutionShare": 0.44864594621467413,
+        "funding": 2268191.3988130772,
+        "runway": null
+      },
+      {
+        "year": 2030,
+        "profit": 1974747.4779824943,
+        "institutionShare": 0.46463398630495695,
+        "funding": 2268191.3988130772,
+        "runway": null
+      },
+      {
+        "year": 2031,
+        "profit": 4683071.718094127,
+        "institutionShare": 0.4715306703406773,
+        "funding": 2268191.3988130772,
+        "runway": null
+      }
+    ],
+    "delay6": [
+      {
+        "year": 2027,
+        "profit": -2700412.6225195653,
+        "institutionShare": 0.1748352231959239,
+        "funding": 700412.6225195655,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -1598108.8019638949,
+        "institutionShare": 0.3589483312533269,
+        "funding": 2298521.4244834604,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": -210891.33421072148,
+        "institutionShare": 0.41065748558046333,
+        "funding": 2670441.9197625,
+        "runway": 0
+      },
+      {
+        "year": 2030,
+        "profit": 1627788.0194082381,
+        "institutionShare": 0.433465762162163,
+        "funding": 2670441.9197625,
+        "runway": null
+      },
+      {
+        "year": 2031,
+        "profit": 4219414.570318137,
+        "institutionShare": 0.4454285323061906,
+        "funding": 2670441.9197625,
+        "runway": null
+      }
+    ],
+    "lostContracts": [
+      {
+        "year": 2027,
+        "profit": -2503103.8144786926,
+        "institutionShare": 0.41637316858822543,
+        "funding": 503103.814478692,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -1476500.9461651528,
+        "institutionShare": 0.39911076286420255,
+        "funding": 1979604.760643845,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": -346560.5434089827,
+        "institutionShare": 0.3875296449642359,
+        "funding": 2391208.276002952,
+        "runway": 0
+      },
+      {
+        "year": 2030,
+        "profit": 1122577.3187784096,
+        "institutionShare": 0.38114721959410996,
+        "funding": 2391208.276002952,
+        "runway": null
+      },
+      {
+        "year": 2031,
+        "profit": 3200047.0072707674,
+        "institutionShare": 0.3779196465110581,
+        "funding": 2391208.276002952,
+        "runway": null
+      }
+    ],
+    "lowerRetention": [
+      {
+        "year": 2027,
+        "profit": -2528620.445916888,
+        "institutionShare": 0.46449041419495013,
+        "funding": 528620.4459168876,
+        "runway": 0
+      },
+      {
+        "year": 2028,
+        "profit": -1629709.348555747,
+        "institutionShare": 0.49832879359659654,
+        "funding": 2158329.794472635,
+        "runway": 0
+      },
+      {
+        "year": 2029,
+        "profit": -690887.9739070006,
+        "institutionShare": 0.5197411890844778,
+        "funding": 2849217.768379635,
+        "runway": 0
+      },
+      {
+        "year": 2030,
+        "profit": 524959.9069340056,
+        "institutionShare": 0.5306328266472066,
+        "funding": 2920735.4776505046,
+        "runway": null
+      },
+      {
+        "year": 2031,
+        "profit": 2252382.2694572136,
+        "institutionShare": 0.5357104665039863,
+        "funding": 2920735.4776505046,
+        "runway": null
+      }
+    ]
+  },
+  "affordability": [
+    {
+      "orders": 1,
+      "percent": 6
+    },
+    {
+      "orders": 1.5,
+      "percent": 4
+    },
+    {
+      "orders": 5,
+      "percent": 1.2
+    },
+    {
+      "orders": 10,
+      "percent": 0.6
+    }
+  ],
   "version": 1,
   "currency": "BDT",
   "fx": 122.77,

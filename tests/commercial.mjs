@@ -1,5 +1,6 @@
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
-import {model, cohort, required, config, flows, generate, report} from "../scripts/commercial.mjs";
+import {savings, model, cohort, required, config, flows, generate, report} from "../scripts/commercial.mjs";
 assert.deepEqual(cohort(10, .2, 4),{opening:10,churned:2,retained:8,added:4,closing:12,average:11});
 assert.equal(cohort(10,1,0).closing,0);
 assert.equal(cohort(0,0,4).average*100,200);
@@ -70,3 +71,25 @@ near(mixed.receipts,mixed.revenue/2);
 assert.equal(data.scenarios.base.years[4].breakEvenPaid,111);
 assert.equal(data.scenarios.base.years[4].breakEvenOrders,278);
 console.log("Commercial fixtures and 180 months reconciled");
+
+for(const [file,content] of Object.entries(generate()))
+  assert.equal(readFileSync(new URL("../docs/business/"+file,import.meta.url),"utf8").replaceAll("\r\n","\n"),content);
+assert.deepEqual([1,1.5,5,10,0,undefined].map(n=>savings(1500,n,25000)),[6,4,1.2,.6,null,null]);
+const base=data.scenarios.base;
+assert.equal(base.years[4].profit.toFixed(2),"5061761.47");
+assert.equal(data.downside.noInstitutions[4].profit.toFixed(2),"46309.09");
+assert.equal(data.downside.combined[4].profit.toFixed(2),"-2513116.99");
+for(const [key,years] of Object.entries(data.downside)){
+  assert.equal(years.length,5);
+  assert.ok(years[0].profit<base.years[0].profit);
+  const delay=config.downside[key].delay;
+  const rows=model("base",config,key).months;
+  if(delay){
+    assert.ok(rows.slice(0,delay).every(r=>!r.institutionRevenue));
+    near(rows[delay].i.added,.32);
+    near(rows[delay].institutionRevenue,2400);
+    near(rows[0].acquisition,base.months[0].acquisition);
+    near(rows[delay+1].i.churned,.0064);
+  }
+}
+assert.throws(()=>report({...config,bdtPerUSD:1e-20}));

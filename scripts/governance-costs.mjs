@@ -16,7 +16,7 @@ export function project(changes,volume={}) {
   const fixed = x.hosting+x.operations;
   const contribution = paid ? (revenue-variable)/paid : null;
   const rps = daily*x.requests/86400;
-  return {paid,orders,gmv,revenue,annual:12*revenue,aiCalls,inputTokens,outputTokens,ai,
+  return {cases,paid,orders,gmv,revenue,annual:12*revenue,aiCalls,inputTokens,outputTokens,ai,
     variable,total:fixed+variable,contribution,margin:revenue ? 100*(revenue-variable)/revenue : null,
     breakEven:contribution>0 ? Math.ceil(fixed/contribution) : null,
     daily,rps,peakRps:rps*x.peak,storageGB:x.active*x.records*x.recordKB/1e6,
