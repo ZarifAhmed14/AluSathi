@@ -124,3 +124,158 @@ export function monthlyCost(kg, months, fee) {
   if (!q || !duration || price === null) return null;
   return amount(round(q * duration * price, 100000n));
 }
+
+export function tripProjection(input) {
+  const {
+    quantityKg,
+    priceKg,
+    acceptedPercent,
+    payer,
+    fare,
+    handling,
+    other,
+    partnerKg,
+    capacityKg,
+    production,
+    buyerOther
+  } = input;
+
+  const q = grams(quantityKg);
+  const partner = grams(partnerKg);
+  const pct = units(acceptedPercent);
+  const price = units(priceKg);
+
+  const cap =
+    capacityKg == null || capacityKg === ""
+      ? null
+      : grams(capacityKg);
+
+  if (
+    !q ||
+    q < 1000n ||
+    q > 100000000n ||
+    partner === null ||
+    partner > 100000000n ||
+    price === null ||
+    price > 1000000n ||
+    !pct ||
+    pct < 100n ||
+    pct > 10000n ||
+    (cap !== null &&
+      (cap < 1000n || cap > 100000000n)) ||
+    !["farmer", "buyer"].includes(payer) ||
+    (capacityKg != null &&
+      capacityKg !== "" &&
+      !cap)
+  ) return null;
+
+  const load = q + partner;
+  const quantity = Number(q) / 1000;
+  const totalLoad = Number(load) / 1000;
+
+  const acceptedKg = acceptedWeight(
+    quantity,
+    acceptedPercent
+  );
+
+  const quoted = decimal(fare);
+
+  const split = quoted === null
+    ? null
+    : allocate(quoted, totalLoad, [
+        { id: "lot", kg: quantity },
+        { id: "rest", kg: Number(partner) / 1000 }
+      ]);
+
+  const share = split?.shares.lot ?? null;
+
+  const freight =
+    payer === "buyer" ? 0 : share;
+
+  const buyerFreight =
+    payer === "buyer" ? share : 0;
+
+  const costs = sum([
+    freight,
+    handling,
+    other
+  ]);
+
+  const value = sale(
+    acceptedKg,
+    priceKg,
+    [costs],
+    production
+  );
+
+  if (acceptedKg !== 0 && !value) return null;
+
+  const gross =
+    acceptedKg === 0 ? 0 : value.gross;
+
+  const net =
+    acceptedKg === 0
+      ? difference(0, costs)?.delta ?? null
+      : value.net;
+
+  return {
+    quantity,
+    acceptedKg,
+    rejectedKg:
+      Number(q - grams(acceptedKg)) / 1000,
+    totalLoad,
+    overloaded:
+      cap !== null && load > cap,
+    capacityKnown:
+      cap !== null,
+    gross,
+    freight,
+    buyerFreight,
+    handling:
+      decimal(handling),
+    other:
+      decimal(other),
+    costs,
+    net,
+    unit:
+      value?.unit ?? null,
+    profit:
+      value?.profit ?? null,
+    perKg:
+      costs === null
+        ? null
+        : amount(
+            round(units(costs) * 1000n, q)
+          ),
+    savings:
+      payer === "buyer"
+        ? 0
+        : split?.shares.rest ?? null,
+    buyerDelivered:
+      sum([gross, buyerFreight, buyerOther])
+  };
+}
+
+
+export function sharedFare(fare,capacity,shipments){
+ if(!Array.isArray(shipments)||shipments.length<2||!grams(capacity))return null;
+ const seen=new Set();
+ let weight=0n;
+ for(const row of shipments){
+   const q=grams(row?.quantityKg);
+   if(!q||typeof row.id!=="string"||!row.id.trim()||seen.has(row.id)||
+    !["from","to","pickup","route"].every(k=>typeof row[k]==="string"&&row[k].trim()&&row[k]===shipments[0][k]))return null;
+   seen.add(row.id);
+   weight+=q;
+ }
+ if(weight>grams(capacity)||weight>100000000n)return null;
+ const result=allocate(fare,Number(weight)/1000,shipments.map(s=>({id:s.id,kg:s.quantityKg})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0));
+ return result?.left===0&&result.remaining===0?result:null;
+}
+
+export function normalizeRate(price,kg){
+ const p=units(price),q=grams(kg);
+ if(!p||!q||q>100000000n)return null;
+ const rate=round(p*1000n,q);
+ return rate>0n&&rate<=1000000n?amount(rate):null;
+}

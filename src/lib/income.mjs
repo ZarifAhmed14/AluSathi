@@ -35,7 +35,8 @@ export function compare(dialogs, now = Date.now(), preference = "net", rules = {
       !v.quality?.trim() ||
       !v.method ||
       !["pickup", "7days"].includes(v.timing) ||
-      !v.transport ||
+      !["buyer","farmer","shared"].includes(v.transport) ||
+      (v.transport==="buyer"&&decimal(v.fee)!==0) ||
       !result?.net ||
       result.net <= 0 ||
       decimal(v.net) !== result.net ||
@@ -81,4 +82,22 @@ export function compare(dialogs, now = Date.now(), preference = "net", rules = {
       if (net !== null && (!pair || net > pair.net)) pair = { a, b, net };
     }
   return { rows, best, pair };
+}
+
+export function linkedCost(ids, expenses) {
+  if(!ids.length) return null;
+  return sum([...new Set(ids)].map(id=>{
+    const matches=expenses.filter(r=>r.id===id);
+    return matches.length===1?matches[0].amount:null;
+  }));
+}
+
+export function freightPreview(record,scope,v,now=Date.now()){
+  if(!record || record.scope!==scope || !record.provider?.trim() || !record.destination?.trim() ||
+    !(Date.parse(record.at)<=now && Date.parse(record.until)>now) ||
+    !v.date || record.until.slice(0,10)<v.date || !["buyer","farmer","shared"].includes(v.transport)) return null;
+  const fee=decimal(record.fare);
+  const load=allocate(0,record.capacity,[{id:"shipment",kg:v.quantity}]);
+  if(!load || Number(record.capacity)>100000 || fee===null || !Number(v.quantity))return null;
+  return quote({...v,fee:v.transport==="buyer"?0:fee});
 }

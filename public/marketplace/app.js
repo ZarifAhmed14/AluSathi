@@ -1,6 +1,6 @@
 import {sale,sum,difference} from "./income.mjs";
 import { readSharedLots } from "./shared-listings.mjs";
-import { ready, flushDeviceStorage } from "/mobile-runtime.js";
+import { ready, flushDeviceStorage, recordOwnerId } from "/mobile-runtime.js";
 import { mountRetailPrices } from "./retail-prices.mjs";
 import { projectFooter } from "../project-footer.mjs";
 import { parsePotatoRequest, startPotatoVoice } from "./buyer-search.mjs";
@@ -1231,10 +1231,10 @@ function render() {
     if (role === "buyer") {
       const params = new URL(location.href).searchParams;
       const requestedLot = params.get("transportLot");
-      const linkedLot = requestedLot ? data.listings.find(item => item.id === requestedLot) : null;
+      const linkedLot = requestedLot ? visibleListings().find(item => item.id === requestedLot && availableKg(item,data.deals)>0) : null;
       const requestedKg = Number(params.get("transportKg"));
-      mountBuyerTransport(document.querySelector("#transport-root"), { language, lot: linkedLot, quantityKg: requestedKg > 0 ? requestedKg : linkedLot ? availableKg(linkedLot, data.deals) : 0 });
-    } else mountTransport(document.querySelector("#transport-root"), { language, lot, lots: visibleListings(), remaining: lot ? availableKg(lot, data.deals) : 0, offers: { selectedId: transportOfferId, items: visibleOffers().filter(offer => offer.lotId === lot?.id) }, prepareDemo });
+      mountBuyerTransport(document.querySelector("#transport-root"), { language, lot: linkedLot, quantityKg: linkedLot ? Math.min(requestedKg>0?requestedKg:Infinity,availableKg(linkedLot,data.deals)) : 0 });
+    } else mountTransport(document.querySelector("#transport-root"), { owner: recordOwnerId(true), language, lot, lots: visibleListings(), remaining: lot ? availableKg(lot, data.deals) : 0, offers: { selectedId: transportOfferId, items: visibleOffers().filter(offer => offer.lotId === lot?.id) }, prepareDemo });
   }
   if (role === "farmer" && view === "home") document.querySelector(".choice-strip")?.insertAdjacentHTML("beforeend", `<button class="choice-card transport-home-link" data-view="transport"><span class="choice-icon green">${icon("truck", 26)}</span><strong>${t("গাড়ির হিসাব", "Plan transport")}</strong><small>${t("পথ, গাড়ির দর ও ভাগের খরচ", "Route, quotes and shared costs")}</small>${icon("arrow", 18)}</button>`);
   if (role === "farmer" && view === "offers") document.querySelectorAll(".offer-card").forEach((card, index) => {
@@ -1434,7 +1434,7 @@ document.addEventListener("click", event => {
   if (action === "view-passport") { selectedLotId = button.dataset.id; setView("passport"); return; }
   if (["download-passport", "share-passport", "print-passport"].includes(action)) { exportPassport(action); return; }
   if (action === "language") { const formState = captureFormState(); language = language === "bn" ? "en" : "bn"; setNumberFormat(); localStorage.setItem(langKey, language); localStorage.setItem("alusathi-lang", language); render(); restoreFormState(formState); }
-  if (action === "logout") { try { sessionStorage.removeItem(sessionKey); sessionStorage.removeItem("alusathi-role"); sessionStorage.setItem("alusathi-demo", "false"); } catch { /* Session can still end by leaving this page. */ } location.assign("/"); }
+  if (action === "logout") { try { sessionStorage.removeItem(sessionKey); sessionStorage.removeItem("alusathi-transport-session-v2"); sessionStorage.removeItem("alusathi-role"); sessionStorage.setItem("alusathi-demo", "false"); } catch { /* Session can still end by leaving this page. */ } location.assign("/"); }
   if (action === "dismiss") { notice = ""; render(); }
   if (action === "reset" && confirm(t("এই ব্রাউজারের রাখা তথ্য মুছে আবার শুরু করবেন?", "Clear saved data in this browser and start over?"))) { data = initialData(); buyerProfile = {}; try { localStorage.removeItem(buyerProfileKey); } catch { /* Data remains editable in memory. */ } selectedLotId = data.listings[0].id; storageInputs = null; quoteOpen = false; save(); setView("home"); }
   if (action === "select-lot") { selectedLotId = button.dataset.id; setView("offers"); }

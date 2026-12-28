@@ -37,7 +37,17 @@ export function mountRetailPrices(root, { group, t, h }) {
   const shortDate = date => new Date(date + "T12:00:00+06:00").toLocaleDateString(t("bn-BD","en-GB"), {timeZone:"Asia/Dhaka", day:"numeric",month:"short"});
   let history = readHistory();
   let date = dayKey(Date.now());
-  let current = history[date] || {};
+  let current = {}, retained = {};
+  const cacheKey=historyKey+"-last";
+  function previous() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(cacheKey));
+      return Object.fromEntries(products.flatMap(({id})=>{
+        const row=saved?.[id];
+        return validPrice(row?.minPricePerKg) && Date.parse(row.observedAt)<=Date.now()?[[id,row]]:[];
+      }));
+    } catch { return {}; }
+  }
   let pending = false;
 
   function checkedLabel(checkedAt) {
@@ -84,7 +94,7 @@ export function mountRetailPrices(root, { group, t, h }) {
             const value = low + (high-low)*i/4;
             return `<path d="M90 ${y(value)}H915" stroke="#dce8e2"/><text x="78" y="${y(value)+5}" text-anchor="end">${priceLabel(value)}</text>`;
           }).join("")}
-          ${chartSeries.map(({name,color,points}) => `<polyline fill="none" stroke="${color}" stroke-width="3" points="${points.map(([day,value]) => x(day)+","+y(value)).join(" ")}"/>${points.map(([day,value]) => `<circle cx="${x(day)}" cy="${y(value)}" r="4" fill="${color}"><title>${name} · ${shortDate(day)} · ${priceLabel(value)}</title></circle>`).join("")}`).join("")}
+          ${chartSeries.map(({name,color,points}) => `<polyline visibility="${demoChart?"visible":"hidden"}" fill="none" stroke="${color}" stroke-width="3" points="${points.map(([day,value]) => x(day)+","+y(value)).join(" ")}"/>${points.map(([day,value]) => `<circle cx="${x(day)}" cy="${y(value)}" r="4" fill="${color}"><title>${name} · ${shortDate(day)} · ${priceLabel(value)}</title></circle>`).join("")}`).join("")}
           <text x="90" y="216">${shortDate(first)}</text><text x="915" y="216" text-anchor="end">${shortDate(date)}</text>
         </svg>`;
     }
@@ -94,8 +104,8 @@ export function mountRetailPrices(root, { group, t, h }) {
     readout.innerHTML = `
       <table class="retail-shop-table"><thead><tr><th scope="col">${t("দোকান","Shop")}</th><th scope="col">${t("আলুর ধরন","Potato type")}</th><th scope="col">${t("টাকা/কেজি","taka/kg")}</th></tr></thead><tbody>
         ${rows.map(product => {
-          const missing = !validPrice(current[product.id]);
-          return `<tr><th scope="row">${shopLink(product)}</th><td>${series.find(item => item.key === product.type).name}</td><td class="retail-price-cell"><strong>${number.format(missing ? demoPrices[product.type] : current[product.id])}</strong><span>${missing ? t("নমুনা দর · টাকা/কেজি","Demo estimate · taka/kg") : t("টাকা/কেজি","taka/kg")}</span></td></tr>`;
+          const old=retained[product.id], missing=!validPrice(current[product.id]) && !old;
+          return `<tr><th scope="row">${shopLink(product)}</th><td>${series.find(item => item.key === product.type).name}</td><td class="retail-price-cell"><strong>${number.format(missing ? demoPrices[product.type] : old?.minPricePerKg ?? current[product.id])}</strong><span>${old ? t("পুরনো দর · ","Stale · ")+new Date(old.observedAt).toLocaleString(t("bn-BD","en-GB"),{timeZone:"Asia/Dhaka"}) : missing ? t("নমুনা দর · টাকা/কেজি","Demo estimate · taka/kg") : t("টাকা/কেজি","taka/kg")}</span></td></tr>`;
         }).join("")}</tbody></table>
       ${chart ? `<div class="retail-history-chart">${chart}</div>` : ""}`;
   }
@@ -114,21 +124,30 @@ export function mountRetailPrices(root, { group, t, h }) {
       const feed = await response.json();
       date = dayKey(Date.now());
       const checkedTime = Date.parse(feed.checkedAt);
-      const fresh = Number.isFinite(checkedTime) && checkedTime <= Date.now() + 60000 && dayKey(checkedTime) === date;
+      const fresh = Number.isFinite(checkedTime) && checkedTime <= Date.now() && Date.now()-checkedTime<=600000 && dayKey(checkedTime) === date;
       current = fresh ? Object.fromEntries(products.flatMap(({id}) => {
         const price = feed.prices?.[id];
         return validPrice(price) ? [[id,price]] : [];
       })) : {};
       history = readHistory();
       refreshed = Object.keys(current).length > 0;
-      current = {...history[date], ...current};
-      history[date] = current;
+      const last=previous();
+      retained = Object.fromEntries(products.flatMap(({id})=>{
+        const candidate=feed.observations?.[id];
+        if(current[id]) last[id]={minPricePerKg:current[id],observedAt:feed.checkedAt};
+        else if(validPrice(candidate?.minPricePerKg) && Date.parse(candidate.observedAt)<=Date.now() &&
+          (!last[id] || Date.parse(candidate.observedAt)>Date.parse(last[id].observedAt))) last[id]=candidate;
+        const old=last[id];
+        return !current[id] && validPrice(old?.minPricePerKg) && Number.isFinite(Date.parse(old.observedAt)) ? [[id,old]] : [];
+      }));
+      try {localStorage.setItem(cacheKey,JSON.stringify(last));}catch { /* Private browsing. */ }
+      history[date] = {...history[date], ...current};
       try { localStorage.setItem(historyKey, JSON.stringify(Object.fromEntries(Object.entries(history).sort(([a],[b]) => a.localeCompare(b)).slice(-366)))); } catch {}
-      status.textContent = refreshed ? checkedLabel(checkedTime) : t("স্থির নমুনা দর দেখানো হচ্ছে · দোকানের বর্তমান দর নয়।","Showing fixed demo estimates, not current shop prices.");
+      status.textContent = Object.keys(retained).length ? t("পুরনো দর চিহ্নিত আছে।","Stale prices marked.") : refreshed ? checkedLabel(checkedTime) : t("স্থির নমুনা দর দেখানো হচ্ছে · দোকানের বর্তমান দর নয়।","Showing fixed demo estimates, not current shop prices.");
     } catch {
       date = dayKey(Date.now());
-      current = readHistory()[date] || {};
-      status.textContent = Object.keys(current).length ? t("সংরক্ষিত দর ও নমুনা দর দেখানো হচ্ছে।","Showing saved prices and demo estimates.") : t("স্থির নমুনা দর দেখানো হচ্ছে · দোকানের বর্তমান দর নয়।","Showing fixed demo estimates, not current shop prices.");
+      current = {}; retained = previous();
+      status.textContent = Object.keys(retained).length ? t("পুরনো দর চিহ্নিত আছে।","Stale prices marked.") : t("স্থির নমুনা দর দেখানো হচ্ছে · দোকানের বর্তমান দর নয়।","Showing fixed demo estimates, not current shop prices.");
     } finally {
       pending = false;
       refreshButton.disabled = false;

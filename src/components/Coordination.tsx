@@ -1,3 +1,4 @@
+import { OfferEvidence } from "./OfferEvidence";
 import {compare,quote,difference,allocate} from "@/lib/income.mjs";
 import { Income } from "./Income";
 import { useEffect, useState, useRef, useCallback, type FormEvent } from "react";
@@ -13,7 +14,7 @@ type Entry = {
   at: string;
   detail?: { text?: string; result?: string; terms?: Terms; pickup?: string };
 };
-type Dialog = {
+export type Dialog = {
   id: string;
   revision: number;
   run: string;
@@ -304,6 +305,8 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
       ledger = orders?.find((o) => o.id === d.purchase),
       p = ledger && ledger.version >= (d.receipt?.version || 0) ? ledger : d.receipt;
     const totals=quote(v);
+    const lot=data?.sales.find(s=>s.id===d.run)?.lot||"";
+    const preview=d.seller && d.state==="ready";
     const report = p?.reports.find((r) => !r.refund && r.status === "reported");
     const active = ["invite", "clarify", "counter", "better", "quantity", "ready"].includes(d.state);
     const confirmed = d.state === "ready" || !!d.purchase;
@@ -316,7 +319,7 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
           {d.seller ? d.name + " · " : ""}
           {d.variety} · {d.location}
         </h3>
-        {confirmed && (
+        {confirmed && !preview && (
           <>
             <p>
               {n(v.quantity)} {t("কেজি", "kg")} × ৳{n(v.price)} = ৳{n(v.gross)}
@@ -332,16 +335,17 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
         )}
         {d.state === "ready" && (
           <>
+            {preview && <p>{n(v.quantity)} kg · {label(v.transport)} · {d.pickup?.replace("T"," ").slice(0,16)} · {label(v.timing)}</p>}
             <dl>
               <div>
                 <dt>{t("খরচ বাদে সম্ভাব্য প্রাপ্তি", "Estimated proceeds")}</dt>
                 <dd>{totals?.net==null?"—":"৳"+n(totals.net)}</dd>
               </div>
-              <div>
-                <dt>{t("প্রতি কেজি", "Per kg")}</dt>
-                <dd>{totals?.unit==null?"—":"৳"+n(totals.unit)}</dd>
-              </div>
             </dl>
+            <details className="income-breakdown" open={!preview || undefined}>
+              <summary>{t("হিসাব ও শর্ত","Calculation and terms")}</summary>
+              <p>{n(v.quantity)} kg × ৳{n(v.price)} = ৳{n(v.gross)} · {v.quality} · {label(v.method)}</p>
+              <p>{t("প্রতি কেজি","Per kg")} {totals?.unit==null?"—":"৳"+n(totals.unit)}</p>
             <small>
               {t("বিক্রির খরচ","Selling costs")} {totals?.cost==null?"—":"৳"+n(totals.cost)} · {t("ভাড়া, ওঠানো-নামানো ও অন্য কাটতি", "Transport, handling and other deductions")} · ৳{n(v.fee)}{" "}
               + ৳{n(v.loading)} + ৳{n(v.other)}
@@ -353,7 +357,9 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
               )}{" "}
               · {n(d.trust.completed)}
             </small>
-            {d.seller && <Income id={d.id} lot={data?.sales.find(s=>s.id===d.run)?.lot||""} terms={v} orders={orders}/>}
+            </details>
+            {d.seller && <Income id={d.id} lot={lot} terms={v} orders={orders}/>}
+            {preview && lot && <OfferEvidence key={JSON.stringify([lot,d.id,d.revision])} d={d} lot={lot}/>}
             {d.seller && (
               <div>
                 {Date.parse(d.expires)>Date.now() && Number(v.quantity)<=d.limit && button("approve", t("রাজি আছি", "Approve"), d, {}, undefined, true)}

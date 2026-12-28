@@ -13,7 +13,8 @@ async function screen(p, name) {
   await p.screenshot({ path: dir + name + ".png", fullPage: true });
 }
 async function login(role, width) {
-  const p = await browser.newPage({ viewport: { width, height: 820 }, hasTouch: width < 500 });
+  const context = await browser.newContext({ viewport: { width, height: 820 }, hasTouch: width < 500 });
+  const p = await context.newPage();
   p.on("response", (r) => {
     if (r.status() >= 400 && /market_|public-listings/.test(r.url())) console.log(r.status(), r.url());
   });
@@ -146,6 +147,30 @@ try {
   await panel.getByText("মিলিয়ে রাখুন").click();
   await panel.getByText(/১,২০০.*১০%/).waitFor();
   await panel.locator("summary").click();
+  const evidence=f.locator(".offer-evidence").first();
+  await evidence.locator("summary").click();
+  await fill(evidence,{provider:"Local truck",destination:"Dhaka",capacity:"1000",fare:"1000",expiry:date});
+  await evidence.getByText("ভাড়া রাখুন",{exact:true}).click();
+  await evidence.getByText("হিসাব দেখুন",{exact:true}).click();
+  await evidence.getByText(/সম্ভাব্য প্রাপ্তি.*১৩,২০০/).waitFor();
+  await fill(evidence,{source:"Test market",market:"Bogura",day:new Date(Date.now()+21600000).toISOString().slice(0,10),low:"২০",high:"২২"});
+  await evidence.locator("input[type=checkbox]").check();
+  await evidence.getByText("দর রাখুন",{exact:true}).click();
+  await evidence.getByText(/Test market.*২০.*২২/).waitFor();
+  await screen(f,"04-evidence");
+  for(const width of [320,390,1280,360]){
+    await f.setViewportSize({width,height:820});
+    assert.ok(await f.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  const repeat=await f.context().newPage();
+  repeat.setDefaultTimeout(20000);
+  await repeat.goto(f.url());
+  const saved=repeat.locator(".offer-evidence").first();
+  await saved.locator("summary").click();
+  await saved.getByText(/Test market.*২০.*২২/).waitFor();
+  await saved.getByText(/Local truck/).waitFor();
+  await repeat.close();
+  await evidence.locator("summary").click();
   const before = await f.evaluate(() => counts.length);
   await click(f, "approve");
   await f.locator("[data-state=agreed]").waitFor();

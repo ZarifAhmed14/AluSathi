@@ -32,7 +32,10 @@ let syncBusy = false, switching = false, startupError = false;
 let activeSync: Promise<number> | null = null;
 let accountChanges: Promise<unknown> = Promise.resolve();
 // The local notebook owner is not proof of an authenticated session.
-export function recordOwnerId() { return store?.workspace !== "guest" ? store?.workspace : undefined; }
+export function recordOwnerId(requireSession = false) {
+  if (requireSession && (!token || tokenOwner !== store?.workspace)) return undefined;
+  return store?.workspace !== "guest" ? store?.workspace : undefined;
+}
 function connectedCloud() {
   if (!token || tokenOwner !== store.workspace) throw new Error("account_mismatch");
   const jwt = token;

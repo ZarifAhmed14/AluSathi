@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { categories, ledgerKey, ledgerEvent, notebookToday, readNotebookLedger } from "@/lib/notebook";
-import { decimal, allocate, sale, quote, reconcile, sum, difference, storage } from "@/lib/income.mjs";
+import { linkedCost, decimal, allocate, sale, quote, reconcile, sum, difference, storage } from "@/lib/income.mjs";
 import { rpc, type Book, type Order } from "@/pages/settlement";
 import "./income.css";
 
@@ -160,7 +160,7 @@ function Review({ lot, id, terms, orders, order, uid }: Props & { uid: string })
     if (!link) return null;
     if (!link.ids.length) return link.values.zero === "yes" ? 0 : null;
     if (link.ids.some((x) => !available(link === pool ? poolKey : costKey, x, links))) return null;
-    return sum([...new Set(link.ids)].map((x) => expenses.find((r) => r.id === x)?.amount));
+    return linkedCost(link.ids, expenses);
   }
   const sales = (orders ?? book)
     ?.filter((p) => p.seller_id === uid && p.lot_id === lot && p.kg != null)

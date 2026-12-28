@@ -1,3 +1,4 @@
+import { tripProjection } from "./income.mjs";
 import { districtPlaces } from "./districts.mjs";
 
 const esc = value => String(value ?? "").replace(/[&<>\"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -7,7 +8,7 @@ export function mountBuyerTransport(root, { language, lot, quantityKg }) {
   const format = new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD");
   const placeName = key => language === "bn" ? districtPlaces[key]?.bn || "" : key || "";
   const query = new URL(location.href).searchParams;
-  const linkedLot = query.get("transportLot") ? lot : null;
+  const linkedLot = query.get("transportLot") === lot?.id ? lot : null;
   const pickup = linkedLot && districtPlaces[linkedLot.district] ? linkedLot.district : "";
   const amount = linkedLot && Number(quantityKg) > 0 ? `${format.format(quantityKg)} ${t("কেজি", "kg")}` : "";
   const choices = selected => `<option value="">${t("জেলা বাছুন", "Choose a district")}</option>${Object.keys(districtPlaces).map(key => `<option value="${key}" ${selected === key ? "selected" : ""}>${esc(placeName(key))}</option>`).join("")}`;
@@ -20,6 +21,22 @@ export function mountBuyerTransport(root, { language, lot, quantityKg }) {
   </section>`;
 
   const form = root.querySelector("#buyer-transport-form");
+  if(linkedLot && amount){
+    const delivery=document.createElement("details");
+    delivery.className="panel";
+    delivery.id="buyer-delivery";
+    delivery.innerHTML=`<summary>${t("আনুমানিক মোট খরচ","Estimated delivered cost")}</summary>
+      <p>${amount} × ৳${format.format(linkedLot.askingPriceKg)} · ${t("তালিকার দর","Asking price")}</p>
+      <label>${t("আপনার ভাড়া","Your freight")} <input inputmode="decimal" name="fare"></label>
+      <label>${t("অন্য খরচ","Other costs")} <input inputmode="decimal" name="other"></label>
+      <output aria-live="polite">—</output>`;
+    form.after(delivery);
+    delivery.oninput=()=>{
+      const result=tripProjection({quantityKg,priceKg:linkedLot.askingPriceKg,payer:"buyer",acceptedPercent:100,partnerKg:0,
+        fare:delivery.querySelector("[name=fare]").value,buyerOther:delivery.querySelector("[name=other]").value});
+      delivery.querySelector("output").textContent=result?.buyerDelivered==null?"—":"৳"+format.format(result.buyerDelivered);
+    };
+  }
   const textarea = root.querySelector("#buyer-trip-text");
   const update = () => {
     const from = form.elements.from.value;

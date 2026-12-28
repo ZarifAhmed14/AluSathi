@@ -2,28 +2,47 @@
 import { districtPlaces } from "./districts.mjs";
 export const transportPlaces = districtPlaces;
 const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const storageKey = "alusathi-transport-quotes-v1";
+// Never import legacy ownerless records into a signed-in workspace.
 export const localToday = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 const number = (value, min, max) => value !== "" && value != null && Number.isFinite(Number(value)) && Number(value) >= min && Number(value) <= max ? Number(value) : null;
 export const inBangladesh = point => point && number(point.lat, 20.5, 26.7) !== null && number(point.lon, 88, 92.7) !== null;
 
+import {
+  tripProjection,
+  decimal
+} from "./income.mjs";
+
 export function transportCost(input) {
-  const quantity = number(input.quantityKg, 1, 100000);
-  const price = number(input.priceKg, 0, 10000);
-  const accepted = number(input.acceptedPercent, 1, 100);
-  const fare = input.payer === "buyer" ? 0 : number(input.fare, 0, 1000000);
-  const handling = number(input.handling, 0, 1000000);
-  const other = number(input.other, 0, 1000000);
-  const partner = number(input.partnerKg, 0, 100000);
-  if ([quantity, price, accepted, fare, handling, other, partner].includes(null) || !["farmer", "buyer"].includes(input.payer)) return null;
-  const capacity = input.capacityKg === "" ? null : number(input.capacityKg, 1, 100000);
-  if (input.capacityKg !== "" && capacity === null) return null;
-  const totalLoad = quantity + partner;
-  const freight = fare * quantity / totalLoad;
-  const acceptedKg = Math.floor(quantity * accepted / 100);
-  const gross = acceptedKg * price;
-  const costs = freight + handling + other;
-  return { quantity, acceptedKg, gross, freight, handling, other, costs, net: gross - costs, perKg: costs / quantity, savings: fare - freight, totalLoad, overloaded: capacity !== null && totalLoad > capacity };
+  const {
+    fare,
+    handling,
+    other,
+    payer,
+    buyerOther
+  } = input;
+
+  const missing = v =>
+    v == null || v === "";
+
+  const validCost = v => {
+    const value = decimal(v);
+    return value !== null &&
+      value <= 1000000;
+  };
+
+  if (
+    !(payer === "buyer" && missing(fare)) &&
+    !validCost(fare)
+  ) return null;
+
+  if (
+    !validCost(handling) ||
+    !validCost(other) ||
+    (!missing(buyerOther) &&
+      !validCost(buyerOther))
+  ) return null;
+
+  return tripProjection(input);
 }
 
 export function osmDirections(from, to) {
@@ -35,11 +54,11 @@ let draft, contextKey = "", map, pinTarget = "", route = null, routeError = "", 
 let lastRequest = 0, leafletPromise;
 const routeCache = new Map();
 let quotes = [];
-function loadQuotes() {
+function loadQuotes(owner, storageKey) {
   quotes = [];
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
-    if (Array.isArray(saved)) quotes = saved.filter(q => q && typeof q.id === "string" && typeof q.lotId === "string" && q.input && transportCost(q.input) && transportPlaces[q.input.from] && transportPlaces[q.input.to] && ["operator", "phone", "notes", "pickupDate"].every(key => typeof q.input[key] === "string") && ["fromPoint", "toPoint"].every(key => q.input[key] == null || inBangladesh(q.input[key]))).slice(0, 50);
+    const saved = JSON.parse((owner ? localStorage : sessionStorage).getItem(storageKey));
+    if (Array.isArray(saved)) quotes = saved.filter(q => q && q.owner===owner && typeof q.id === "string" && typeof q.lotId === "string" && q.input && transportCost(q.input) && transportPlaces[q.input.from] && transportPlaces[q.input.to] && ["operator", "phone", "notes", "pickupDate"].every(key => typeof q.input[key] === "string") && ["fromPoint", "toPoint"].every(key => q.input[key] == null || inBangladesh(q.input[key]))).slice(0, 50);
   } catch { /* A broken local record cannot block transport planning. */ }
 }
 
@@ -66,19 +85,20 @@ export function disposeTransport() {
   map?.remove(); map = null; pinTarget = "";
 }
 
-export function mountTransport(root, { language, lot, lots, offers, remaining, prepareDemo }) {
+export function mountTransport(root, { owner=null, language, lot, lots, offers, remaining, prepareDemo }) {
   disposeTransport();
-  loadQuotes();
+  const storageKey=owner ? "alusathi-transport-account-v2:"+owner : "alusathi-transport-session-v2";
+  loadQuotes(owner,storageKey);
   const t = (bn, en) => language === "bn" ? bn : en;
   const fmt = value => new Intl.NumberFormat(language === "bn" ? "bn-BD" : "en-BD", { maximumFractionDigits: 2 }).format(value);
   const money = value => `৳${fmt(value)}`;
   const placeName = key => language === "bn" ? transportPlaces[key]?.bn || key : key;
-  const currentKey = `${lot?.id || "none"}:${offers.selectedId || ""}`;
+  const currentKey = `${storageKey}:${lot?.id || "none"}:${offers.selectedId || ""}`;
   const offer = offers.items.find(item => item.id === offers.selectedId);
   const maxQuantity = lot ? Math.min(remaining, offer?.quantityKg || remaining) : 100000;
   if (!draft || contextKey !== currentKey) {
     contextKey = currentKey;
-    draft = { from: transportPlaces[lot?.district] ? lot.district : "Rangpur", to: transportPlaces[offer?.district] ? offer.district : "Dhaka", quantityKg: lot ? Math.min(remaining, offer?.quantityKg || remaining) : "", priceKg: offer?.priceKg ?? "", acceptedPercent: offer?.acceptedPercent ?? 100, fare: "", handling: "0", other: "0", partnerKg: "0", capacityKg: "", payer: offer?.pickup === "buyer" ? "buyer" : "farmer", pickupDate: lot?.readyDate || localToday(), fromPoint: null, toPoint: null, operator: "", phone: "", checked: false, notes: "" };
+    draft = { from: transportPlaces[lot?.district] ? lot.district : "Rangpur", to: transportPlaces[offer?.district] ? offer.district : "Dhaka", quantityKg: lot ? Math.min(remaining, offer?.quantityKg || remaining) : "", priceKg: offer?.priceKg ?? "", acceptedPercent: offer?.acceptedPercent ?? 100, fare: "", handling: offer ? offer.handling ?? "" : "0", other: offer ? offer.fee ?? "" : "0", partnerKg: "0", capacityKg: "", payer: offer?.pickup === "buyer" ? "buyer" : "farmer", pickupDate: lot?.readyDate || localToday(), fromPoint: null, toPoint: null, operator: "", phone: "", checked: false, notes: "" };
     route = null; routeError = "";
   }
   if (lot && Number(draft.quantityKg) > maxQuantity) draft.quantityKg = maxQuantity;
@@ -118,7 +138,7 @@ export function mountTransport(root, { language, lot, lots, offers, remaining, p
     target.innerHTML = `<span class="small-label">${t("খরচ বাদে হাতে আসতে পারে", "Estimated money after costs")}</span><strong class="transport-net ${result.net < 0 ? "transport-loss" : ""}">${money(result.net)}</strong><p>${t("এটি লাভ নয়—চাষের খরচ বাদ দেওয়া হয়নি।", "This is not profit. Growing costs have not been deducted.")}</p><dl class="transport-breakdown"><div><dt>${t("আলু বিক্রির টাকা", "Sale value")}</dt><dd>${money(result.gross)}</dd></div><div><dt>${t("আপনার গাড়িভাড়া", "Your transport cost share")}</dt><dd>− ${money(result.freight)}</dd></div><div><dt>${t("ওঠানো / বস্তা", "Handling / sacks")}</dt><dd>− ${money(result.handling)}</dd></div><div><dt>${t("অন্য খরচ", "Other costs")}</dt><dd>− ${money(result.other)}</dd></div><div><dt>${t("আপনার মোট খরচ", "Your total costs")}</dt><dd>${money(result.costs)}</dd></div></dl><p>${t("প্রতি কেজিতে খরচ", "Cost per shipped kg")}: <b>${money(result.perKg)}</b> · ${fmt(result.acceptedKg)} ${t("কেজি নেওয়ার অনুমান", "kg estimated accepted")}</p>${draft.payer === "buyer" ? `<p class="transport-caution">${t("ক্রেতা গাড়িভাড়া দেবেন ধরা হয়েছে। পরে আপনার টাকা থেকে কাটবেন কি না, আগে নিশ্চিত করুন।", "This assumes the Buyer pays for transport. Check first if they will deduct it from your payment.")}</p>` : ""}${result.savings > 0 ? `<p class="transport-saving">${t("একই গাড়ি ভাগ করলে আপনার ভাড়া কমতে পারে", "Possible freight saving from sharing")}: <b>${money(result.savings)}</b></p>` : ""}${result.overloaded ? `<p class="transport-caution" role="alert">${t("মোট আলু গাড়ির বলা ধারণক্ষমতার বেশি। আলু কমান বা বড় গাড়ি নিন।", "The total load is above the vehicle's stated limit. Reduce the load or choose a larger vehicle.")}</p>` : ""}${result.net < 0 ? `<p class="transport-caution">${t("এই হিসাবে বিক্রির টাকার চেয়ে খরচ বেশি। শর্ত আবার দেখুন।", "These costs are higher than the sale value. Check the terms again.")}</p>` : ""}`;
   }
   function renderQuotes() {
-    const filtered = quotes.filter(q => q.lotId === (lot?.id || "none") && q.input.from === draft.from && q.input.to === draft.to && Number(q.input.quantityKg) === Number(draft.quantityKg) && pointKey(q.input.fromPoint || transportPlaces[q.input.from]) === pointKey(point("from")) && pointKey(q.input.toPoint || transportPlaces[q.input.to]) === pointKey(point("to"))).sort((a, b) => transportCost(a.input).costs - transportCost(b.input).costs);
+    const filtered = quotes.filter(q => q.offerId === (offer?.id??null) && q.lotId === (lot?.id || "none") && q.input.from === draft.from && q.input.to === draft.to && Number(q.input.quantityKg) === Number(draft.quantityKg) && pointKey(q.input.fromPoint || transportPlaces[q.input.from]) === pointKey(point("from")) && pointKey(q.input.toPoint || transportPlaces[q.input.to]) === pointKey(point("to"))).sort((a, b) => transportCost(a.input).costs - transportCost(b.input).costs);
     root.querySelector("#transport-quotes").innerHTML = filtered.length ? filtered.map(q => {
       const result = transportCost(q.input);
       const phone = /^\+?\d[\d ()-]{7,23}$/.test(q.input.phone || "") ? q.input.phone.replace(/[^\d+]/g, "") : "";
@@ -203,7 +223,7 @@ export function mountTransport(root, { language, lot, lots, offers, remaining, p
     const button = event.target.closest("button"); if (!button) return;
     capture();
     if (button.dataset.pin) { await showMap(); pinTarget = button.dataset.pin; root.querySelector("#pin-status").textContent = t(pinTarget === "from" ? "মানচিত্রে তোলার জায়গায় চাপ দিন।" : "মানচিত্রে নামানোর জায়গায় চাপ দিন।", pinTarget === "from" ? "Tap the pickup point on the map." : "Tap the drop-off point on the map."); return; }
-    if (button.dataset.deleteQuote) { const next = quotes.filter(q => q.id !== button.dataset.deleteQuote); try { localStorage.setItem(storageKey, JSON.stringify(next)); quotes = next; renderQuotes(); } catch { say(t("মুছে রাখা যায়নি। আবার চেষ্টা করুন।", "Could not save the removal. Try again.")); } return; }
+    if (button.dataset.deleteQuote) { const next = quotes.filter(q => q.id !== button.dataset.deleteQuote); try { (owner ? localStorage : sessionStorage).setItem(storageKey, JSON.stringify(next)); quotes = next; renderQuotes(); } catch { say(t("মুছে রাখা যায়নি। আবার চেষ্টা করুন।", "Could not save the removal. Try again.")); } return; }
     if (button.dataset.loadQuote) { const q = quotes.find(q => q.id === button.dataset.loadQuote); if (q) { draft = { ...draft, ...q.input, checked: q.checked }; invalidateRoute(); draw(); } return; }
     const action = button.dataset.transport;
     if (action === "map") showMap();
@@ -221,15 +241,15 @@ export function mountTransport(root, { language, lot, lots, offers, remaining, p
     }
     if (action === "save" || action === "share") {
       const form = root.querySelector("#transport-plan"), result = transportCost(draft);
-      if (draft.capacityKg !== "" && Number(draft.quantityKg) + Number(draft.partnerKg) > Number(draft.capacityKg)) { say(t("মোট আলু গাড়ির ধারণক্ষমতার বেশি। আলু কমান বা বড় গাড়ি নিন।", "The total load is above the vehicle's limit. Reduce the load or choose a larger vehicle.")); return; }
+      if (result?.overloaded || (!result && draft.capacityKg !== "" && Number(draft.quantityKg) + Number(draft.partnerKg) > Number(draft.capacityKg))) { say(t("মোট আলু গাড়ির ধারণক্ষমতার বেশি। আলু কমান বা বড় গাড়ি নিন।", "The total load is above the vehicle's limit. Reduce the load or choose a larger vehicle.")); return; }
       if (action === "save" && (!form.reportValidity() || !result || result.overloaded)) { say(t("আলু, দর ও খরচের ঘরগুলো ঠিক করে দিন।", "Check the load, price and cost fields.")); return; }
       if (number(draft.quantityKg, 1, maxQuantity) === null || result?.overloaded || [...form.elements].some(element => element.value && typeof element.checkValidity === "function" && !element.checkValidity())) { say(t("আলুর পরিমাণ, দর ও গাড়ির জায়গা মিলিয়ে দিন।", "Check the load quantity, costs and capacity.")); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.pickupDate) || !Number.isFinite(new Date(draft.pickupDate).getTime()) || new Date(draft.pickupDate).toISOString().slice(0, 10) !== draft.pickupDate || draft.pickupDate < today()) { say(t("আজ বা পরের দিনের সঠিক তারিখ দিন।", "Choose today or a later valid date.")); return; }
       if (action === "save") {
         if (draft.operator.trim().length < 2) { say(t("আগে গাড়ির মালিক বা প্রতিষ্ঠানের নাম লিখুন।", "Enter the operator or business name first.")); form.elements.operator.focus(); return; }
-        const record = { id: crypto.randomUUID(), lotId: lot?.id || "none", sample: form.dataset.demoFilled === 'true', input: { ...draft }, checked: draft.checked, recordedAt: new Date().toISOString() };
+        const record = { owner, id: crypto.randomUUID(), offerId:offer?.id??null, lotId: lot?.id || "none", sample: form.dataset.demoFilled === 'true', input: { ...draft }, checked: draft.checked, recordedAt: new Date().toISOString() };
         const next = [record, ...quotes].slice(0, 50);
-        try { localStorage.setItem(storageKey, JSON.stringify(next)); const {flushDeviceStorage}=await import("/mobile-runtime.js"); await flushDeviceStorage(); quotes = next; renderQuotes(); say(t("দর এই ফোনে রাখা হয়েছে। কোনো গাড়ি বুক হয়নি। যাওয়ার আগে আবার ফোন করুন।", "Quote saved on this device. No vehicle is booked. Call again before sending the potatoes.")); } catch { say(t("এই ফোনে রাখা যায়নি। জায়গা খালি করে আবার চেষ্টা করুন।", "Could not save on this device. Free some storage and try again.")); }
+        try { (owner ? localStorage : sessionStorage).setItem(storageKey, JSON.stringify(next));  quotes = next; renderQuotes(); say(t("দর এই ফোনে রাখা হয়েছে। কোনো গাড়ি বুক হয়নি। যাওয়ার আগে আবার ফোন করুন।", "Quote saved on this device. No vehicle is booked. Call again before sending the potatoes.")); } catch { say(t("এই ফোনে রাখা যায়নি। জায়গা খালি করে আবার চেষ্টা করুন।", "Could not save on this device. Free some storage and try again.")); }
       } else {
         const message = requestText();
         if (navigator.share) { try { await navigator.share({ title: t("আলু পাঠানোর কথা", "Potato transport request"), text: message }); return; } catch (error) { if (error.name === "AbortError") return; } }
