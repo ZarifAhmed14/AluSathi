@@ -1,3 +1,4 @@
+import {sale} from '@/lib/income.mjs';
 import { getAccessToken } from '@/integrations/supabase/client';
 import {useEffect,useState,useRef} from 'react';
 import {useAuth} from '@/contexts/AuthContext';
@@ -19,7 +20,7 @@ function OfferComparison({offers,bn=true}: {offers: Offer[];bn?:boolean}) {
      const price = o.terms.pricePerKg, kg = o.terms.quantityKg;
      const text = (costs[o.offer_id+':'+o.created_at] || '').trim().replace(/[০-৯]/g, d => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
      const valid = typeof price === 'number' && price > 0 && typeof kg === 'number' && kg > 0 && Number.isFinite(price * kg);
-     const net = valid && /^\d{1,9}(?:\.\d{1,2})?$/.test(text) ? (price * kg - Number(text)) / kg : null;
+     const net = valid && /^\d{1,9}(?:\.\d{1,2})?$/.test(text) ? sale(kg,price,[text])?.unit ?? null : null;
      return {o,price,kg,net};
    });
    const best = rows.every(r => r.net !== null) ? Math.max(...rows.map(r => r.net!)) : null;
@@ -27,11 +28,11 @@ function OfferComparison({offers,bn=true}: {offers: Offer[];bn?:boolean}) {
      <p>{t("প্রতিটি প্রস্তাবের পরিবহন ও অন্যান্য খরচ দিন। খরচ না থাকলে ০ লিখুন। সংগ্রহ ও পেমেন্টের শর্ত মিলিয়ে নিন।","Enter transport and other costs for each offer, including 0 if none. Check collection and payment terms.")}</p>
      {rows.map(({o, price, kg, net}, i) => <p key={o.offer_id}>{t("প্রস্তাব","Offer")} {i+1} · {
        typeof price === 'number' && price > 0 && typeof kg === 'number' && kg > 0 && Number.isFinite(price * kg)
-       ? "৳" + price + " × " + kg + t(" কেজি = ৳"," kg = ৳") + (price * kg).toLocaleString(bn?'bn-BD':'en-BD', {maximumFractionDigits: 2})
+       ? "৳" + price + " × " + kg + t(" কেজি = ৳"," kg = ৳") + sale(kg,price,[])?.gross.toLocaleString(bn?'bn-BD':'en-BD', {maximumFractionDigits: 2})
        : t("দাম বা পরিমাণ যাচাই করুন","Check price and quantity")
      } · {o.terms.buyerConfirmed === true ? t("নিশ্চিত","Confirmed") : t("যাচাই বাকি","Unconfirmed")}
        <label className="block">{t("আপনার মোট বিক্রির খরচ (৳)","Total selling costs (৳)")} <input className="max-w-full border rounded p-2" inputMode="decimal" maxLength={12} value={costs[o.offer_id+':'+o.created_at] || ''} onChange={e => setCosts({...costs,[o.offer_id+':'+o.created_at]:e.target.value})}/></label>
-       {net !== null && <span>{t("খরচ বাদে প্রতি কেজি ৳","Net per kg ৳")}{net.toLocaleString(bn?'bn-BD':'en-BD',{maximumFractionDigits:2})}{net === best ? t(" · সর্বোচ্চ নিট দর"," · Highest net price") : ''}</span>}
+       {net !== null && <span>{t("খরচ বাদে প্রতি কেজি ৳","Net per kg ৳")}{net.toLocaleString(bn?'bn-BD':'en-BD',{maximumFractionDigits:2})}{net === best ? t(" · সর্বোচ্চ নিট দর (শুধু আপনার হিসাব, সুপারিশ নয়)"," · Highest net price (your scenario only, no recommendation)") : ''}</span>}
      </p>)}
    </details>;
  })}</>;

@@ -138,6 +138,14 @@ try {
   await f.locator("[data-do=approve]").waitFor();
   assert.ok((await f.locator(".coord").innerText()).includes("১৩,২০০"));
   await screen(f, "04-approval");
+  const panel=f.locator(".coord-card .income").first();
+  await panel.locator("summary").click();
+  await panel.getByText("স্থানীয় ক্রেতার দর",{exact:true}).click();
+  await fill(panel,{source:"Synthetic local quote",price:"20",cost:"0"});
+  await panel.locator("input[type=checkbox]").check();
+  await panel.getByText("মিলিয়ে রাখুন").click();
+  await panel.getByText(/১,২০০.*১০%/).waitFor();
+  await panel.locator("summary").click();
   const before = await f.evaluate(() => counts.length);
   await click(f, "approve");
   await f.locator("[data-state=agreed]").waitFor();
@@ -288,6 +296,8 @@ try {
     .filter({ hasText: /অন্য প্রস্তাব/ })
     .click();
   assert.equal(await f.locator(".coord-card[data-state=ready]:visible").count(), 3);
+  await f.locator("summary").filter({hasText:/কেন এই প্রস্তাব/}).click();
+  await f.getByText(/পার্থক্য.*৩,০০০/).first().waitFor();
   await screen(f, "09-ranking");
   await click(best, "better");
   await people[1].locator("[data-state=better]").waitFor();

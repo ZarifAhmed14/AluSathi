@@ -113,6 +113,44 @@ try {
   await send(b, "agree");
   await check(b, "২,৭৬০");
   await screen(b, "buyer-resolution-390");
+  await refresh(f);
+  const income=f.locator(".tx-receipt .income").first();
+  await f.evaluate(async()=>{
+    const {ledgerKey,writeNotebookExpense,notebookToday}=await import("/src/lib/notebook.ts");
+    const {rpc}=await import("/src/pages/settlement.ts");
+    const book=await rpc("book");
+    for(const [id,amount] of [["Transport",400],["Seed",16000]]){
+      writeNotebookExpense(ledgerKey(book.orders[0].seller_id),{id,type:"expense",date:notebookToday(),category:id.toLowerCase(),note:id,amount});
+    }
+  });
+  await income.locator(":scope > summary").click();
+  await income.getByText("বিক্রির খরচ মিলান").click();
+  await income.locator("label").filter({hasText:"Transport"}).locator("input").check();
+  await income.locator("label").filter({hasText:"সব খরচ"}).locator("input").check();
+  await income.getByText("মিলিয়ে রাখুন").click();
+  await income.getByText(/৯,৬০০/).waitFor();
+  assert.match(await income.innerText(),/১২,৩৬০.*২,৭৬০/);
+  await income.getByText("এই লটের চাষের খরচ মিলান").click();
+  assert.equal(await income.locator("label").filter({hasText:"Transport"}).count(),0);
+  await income.locator("[name=field]").fill("North");
+  await income.locator("[name=cycle]").fill(variety);
+  await income.locator("[name=harvest]").fill("1000");
+  await income.locator("label").filter({hasText:"Seed"}).locator("input").check();
+  await income.getByText("মিলিয়ে রাখুন").click();
+  await income.getByText(/৩,০৮০/).waitFor();
+  await screen(f,"income-360");
+  await f.reload();
+  await income.locator(":scope > summary").click();
+  await income.getByText(/৩,০৮০/).waitFor();
+  await f.evaluate(async()=>{
+    const {ledgerKey,writeNotebookExpense,notebookToday}=await import("/src/lib/notebook.ts");
+    const {rpc}=await import("/src/pages/settlement.ts");
+    const book=await rpc("book");
+    writeNotebookExpense(ledgerKey(book.orders[0].seller_id),{type:"expense",date:notebookToday(),id:"Seed",note:"Seed",category:"seed",amount:15000});
+  });
+  await income.getByText(/৩,৬৬০/).waitFor();
+  assert.equal(await b.locator(".tx-receipt .income").count(),0);
+  await income.locator(":scope > summary").click();
   await send(b, "pay", { amount: "2760" });
   await refresh(f);
   await send(f, "confirm");

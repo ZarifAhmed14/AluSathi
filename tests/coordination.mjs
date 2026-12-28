@@ -150,6 +150,11 @@ try {
   assert.deepEqual(await rpc("buyer","market_my_listings"),[]);
   const deal = await find("buyer", run);
   assert.equal((await order(deal)).agreed_value, 13200);
+  const income=(await rpc("farmer","market_book")).orders.find(x=>x.id===deal.purchase);
+  assert.equal(income.dialog_id,deal.id);
+  assert.equal(Number(income.estimate.gross),13200);
+  assert.equal((await order(deal)).estimate,null);
+  assert.ok(!(await rpc("other","market_book")).orders.some(x=>x.id===deal.purchase));
   console.log(
     "PASS scoped consent, negotiation, missing costs, confidential minimum, concurrent duplicate approval"
   );

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { calculateBudget } from "../public/marketplace/buyer-budget.mjs";
-import { estimateOffer, initialData } from "../public/marketplace/market.mjs";
+import { storageBreakEven, estimateOffer, initialData } from "../public/marketplace/market.mjs";
 import { offerSummary } from "../public/marketplace/lot-tools.mjs";
 
 // Use the agreed/accepted quantity, as entered in the current buyer calculator.
@@ -24,3 +24,6 @@ assert.deepEqual(estimateOffer(partial, 200), {
   offeredKg: 200, acceptedKg: 190, rejectedKg: 10, gross: 4750, costs: 3500, net: 1250,
 });
 console.log("marketplace money rules passed");
+
+assert.equal(estimateOffer({...partial,fee:""},500).net,null);
+assert.equal(storageBreakEven({quantityKg:1000,priceKg:19.5,months:1,feeKgMonth:1.5,oneTimeCost:500,lossPercent:5}).futurePriceKg,22.64);

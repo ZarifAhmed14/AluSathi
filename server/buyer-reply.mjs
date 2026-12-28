@@ -1,3 +1,4 @@
+import {sum} from "../public/marketplace/income.mjs";
 import { amounts, day, numbers } from '../src/lib/sale-text.mjs';
 import { summarize } from './offer-summary.mjs';
 
@@ -6,7 +7,6 @@ export const unsafe = s => /ignore (?:all |the )?(?:previous|prior|instructions)
 const conditional = /\b(or|maybe|unless|if|not|except|instead|but|approximately|about|up to|between|subject to|provided|depending|reject|deduct)\b|অথবা| বা |যদি|শর্ত|হলে|বাদ দেব|নয়|নয়|বাতিল|ফেরত|প্রায়|প্রায়|\d\s*[-–]\s*\d+(?!\d*[-\d])/i;
 const unique = list => list.length===1 ? list[0] : null;
 const fee = (s,label) => unique(Array.from(s.matchAll(new RegExp('(?:'+label+')\\s*(?:cost|খরচ|ভাড়া|ভাড়া)?\\s*(?:of|is|:)?\\s*(\\d+(?:\\.\\d{1,2})?)\\s*(?:taka|tk|bdt|টাকা|৳)(?!\\s*(?:per|/|কেজি))','gi')),m=>Number(m[1])));
-const round = n => Math.round(n*100)/100;
 
 export function interpret(reply, lot, terms={}, previous=null) {
   const s=numbers(reply).toLowerCase();
@@ -44,7 +44,7 @@ export function interpret(reply, lot, terms={}, previous=null) {
   const total=fee(s,'total selling|মোট বিক্রির');
   const deductions=/loading|packaging|লোডিং|বস্তা|প্যাকেজিং|other fees|কমিশন/.test(s);
   const complete=farmerTransport!==null && loading!==null && packaging!==null;
-  const subtotal=complete?round(farmerTransport+loading+packaging):null;
+  const subtotal=complete?sum([farmerTransport,loading,packaging]):null;
   const conflict=total!==null && (subtotal!==null && subtotal!==total || total<(farmerTransport??0));
   const finalCost=conflict || shared || /commission|other fees|কমিশন|paid by buyer.*(?:loading|packaging)|(?:loading|packaging).*paid by buyer/.test(s)?null:total??subtotal;
   // Retain legacy transport-only estimates for comparisons, never present them as final.

@@ -1,3 +1,4 @@
+import {Income} from "@/components/Income";
 import Coordination from "@/components/Coordination";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -570,6 +571,7 @@ function Ledger({ uid }: { uid: string }) {
               {money(p.agreed_value)} · {t("গৃহীত", "Accepted")} {n(p.kg)} {kg}{" "}
               {p.settled_price != null && <> × {money(p.settled_price)}</>}
             </p>
+            {seller && p.stage!=="cancelled" && <Income lot={p.lot_id} id={p.dialog_id||p.id} order={p} terms={p.estimate} orders={book.orders}/>}
             {delivery && (
               <p>
                 {delivery.collected_on} · {t("সংগ্রহ", "Delivered")} {n(delivery.received_kg)} {kg} ·{" "}

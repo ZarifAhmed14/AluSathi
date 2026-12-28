@@ -1,3 +1,4 @@
+export const categories = {seed:["বীজ","Seed"],manure:["সার / গোবর","Fertiliser / manure"],labour:["শ্রমিক","Labour"],irrigation:["সেচ","Irrigation"],pesticide:["বালাইনাশক","Pesticide"],preparation:["জমি তৈরি","Land preparation"],harvest:["ফসল তোলা","Harvesting"],rent:["জমির ভাড়া","Land rental"],transport:["পরিবহন","Transport"],other:["অন্য খরচ","Other"]};
 export type Expense = { type: "expense"; id: string; date: string; category: string; amount: number; note: string };
 export type Calculation = { type: "calculation"; id: string; date: string; category: string; title: string; result: Record<string, string | number> };
 export type LedgerRow = Expense | Calculation;
@@ -28,7 +29,7 @@ export function readNotebookLedger(key: string): LedgerRow[] {
   }); } catch { return []; }
 }
 export function writeNotebookExpense(key: string, entry: Expense) {
-  if (!validDay(entry.date) || entry.date > notebookToday() || !["seed","manure","labour","irrigation","transport","other"].includes(entry.category) || !Number.isFinite(entry.amount) || entry.amount <= 0 || entry.amount > 1e9 || entry.note.length > 120) throw new Error("Invalid expense");
+  if (!validDay(entry.date) || entry.date > notebookToday() || !Object.prototype.hasOwnProperty.call(categories,entry.category) || !Number.isFinite(entry.amount) || entry.amount <= 0 || entry.amount > 1e9 || entry.note.length > 120) throw new Error("Invalid expense");
   const rows=rawLedger(key).filter(item => !(item && typeof item === "object" && "id" in item && item.id === entry.id));
   localStorage.setItem(key, JSON.stringify([entry,...rows])); window.dispatchEvent(new Event(ledgerEvent));
 }
@@ -44,7 +45,7 @@ export function writeNotebookCalculation(key: string, entry: Calculation) {
 }
 export function readableCalculation(result: Record<string,string|number>, bn: boolean): string[] {
   const names: Record<string,[string,string,string]> = {
-    areaM2:["জমি","Field","m²"], area:["জমি","Field",""], manure:["পচা গোবর","Rotted cow dung","kg"], manureKg:["পচা গোবর","Rotted cow dung","kg"], urea:["ইউরিয়া","Urea","kg"], ureaKg:["ইউরিয়া","Urea","kg"], tsp:["টিএসপি","TSP","kg"], tspKg:["টিএসপি","TSP","kg"], mop:["পটাশ","Potash","kg"], mopKg:["পটাশ","Potash","kg"], potash:["পটাশ","Potash","kg"], gypsum:["জিপসাম","Gypsum","kg"], gypsumKg:["জিপসাম","Gypsum","kg"], lowKg:["কম ফলনের হিসাব","Low yield estimate","kg"], estimateKg:["মাঝারি হিসাব","Estimated yield","kg"], highKg:["বেশি ফলনের হিসাব","High yield estimate","kg"], amount:["পরিমাণ","Amount",""], unit:["একক","Unit",""], gross:["মোট বিক্রির হিসাব","Estimated sale value","৳"], sellingCosts:["বিক্রির খরচ","Selling costs","৳"], takeHome:["হাতে থাকার হিসাব","Estimated money after costs","৳"], estimatedProfit:["সম্ভাব্য লাভ","Estimated profit","৳"], amountPerTank:["প্রতি ট্যাংকে","Per tank",""], amountPerLitre:["প্রতি লিটারে","Per litre",""], totalProduct:["মোট পণ্য","Total product",""], tanks:["ট্যাংক","Tanks",""]
+    net:["হাতে","Net proceeds","৳"], production:["চাষের অংশ","Growing share","৳"], areaM2:["জমি","Field","m²"], area:["জমি","Field",""], manure:["পচা গোবর","Rotted cow dung","kg"], manureKg:["পচা গোবর","Rotted cow dung","kg"], urea:["ইউরিয়া","Urea","kg"], ureaKg:["ইউরিয়া","Urea","kg"], tsp:["টিএসপি","TSP","kg"], tspKg:["টিএসপি","TSP","kg"], mop:["পটাশ","Potash","kg"], mopKg:["পটাশ","Potash","kg"], potash:["পটাশ","Potash","kg"], gypsum:["জিপসাম","Gypsum","kg"], gypsumKg:["জিপসাম","Gypsum","kg"], lowKg:["কম ফলনের হিসাব","Low yield estimate","kg"], estimateKg:["মাঝারি হিসাব","Estimated yield","kg"], highKg:["বেশি ফলনের হিসাব","High yield estimate","kg"], amount:["পরিমাণ","Amount",""], unit:["একক","Unit",""], gross:["মোট বিক্রির হিসাব","Estimated sale value","৳"], sellingCosts:["বিক্রির খরচ","Selling costs","৳"], takeHome:["হাতে থাকার হিসাব","Estimated money after costs","৳"], estimatedProfit:["সম্ভাব্য লাভ","Estimated profit","৳"], amountPerTank:["প্রতি ট্যাংকে","Per tank",""], amountPerLitre:["প্রতি লিটারে","Per litre",""], totalProduct:["মোট পণ্য","Total product",""], tanks:["ট্যাংক","Tanks",""]
   };
   Object.assign(names, { quantityKg:["আলুর পরিমাণ","Potato quantity","kg"], pricePerKg:["প্রতি কেজির দাম","Price per kg","৳"], recordedCost:["খাতায় লেখা খরচ","Recorded expenses","৳"], assumption:["হিসাবে যা ধরা হয়েছে","Calculation basis",""] });
   return Object.entries(result).map(([key,value])=>{

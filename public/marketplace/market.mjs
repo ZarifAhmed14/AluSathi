@@ -1,3 +1,4 @@
+import {acceptedWeight,monthlyCost,sale,storage,sum} from "./income.mjs";
 export const todayPlus = days => {
   const date = new Date();
   date.setDate(date.getDate() + days);
@@ -84,11 +85,11 @@ export const initialData = () => ({
 
 export function estimateOffer(offer, quantityKg = offer.quantityKg) {
   const offeredKg = Math.max(0, Number(quantityKg) || 0);
-  const acceptedPercent = Math.min(100, Math.max(0, Number(offer.acceptedPercent) || 0));
-  const acceptedKg = Math.floor(offeredKg * acceptedPercent / 100);
-  const gross = acceptedKg * Math.max(0, Number(offer.priceKg) || 0);
-  const costs = [offer.transport, offer.handling, offer.fee].reduce((sum, value) => sum + Math.max(0, Number(value) || 0), 0);
-  return { offeredKg, acceptedKg, rejectedKg: offeredKg - acceptedKg, gross, costs, net: gross - costs };
+  const acceptedKg = acceptedWeight(offeredKg,offer.acceptedPercent);
+  const costs = sum([offer.transport,offer.handling,offer.fee]);
+  const value = sale(acceptedKg,offer.priceKg,[costs]);
+  return {offeredKg,acceptedKg,rejectedKg:acceptedKg===null?null:offeredKg-acceptedKg,
+    gross:acceptedKg===0?0:value?.gross??null, costs, net:acceptedKg===0&&costs!=null?-costs:value?.net??null};
 }
 
 export function availableKg(listing, deals) {
@@ -98,10 +99,8 @@ export function availableKg(listing, deals) {
 }
 
 export function storageBreakEven({ quantityKg, priceKg, months, feeKgMonth, oneTimeCost, lossPercent }) {
-  const kg = Math.max(0, Number(quantityKg) || 0);
-  const saleableKg = kg * (1 - Math.min(99, Math.max(0, Number(lossPercent) || 0)) / 100);
-  if (!saleableKg) return null;
-  const todayValue = kg * Math.max(0, Number(priceKg) || 0);
-  const storageCost = kg * Math.max(0, Number(months) || 0) * Math.max(0, Number(feeKgMonth) || 0) + Math.max(0, Number(oneTimeCost) || 0);
-  return { todayValue, storageCost, saleableKg, futurePriceKg: (todayValue + storageCost) / saleableKg };
+  const todayValue=sale(quantityKg,priceKg,[])?.gross;
+  const storageCost=sum([monthlyCost(quantityKg,months,feeKgMonth),oneTimeCost]);
+  const result=storage(todayValue,quantityKg,priceKg,lossPercent,[storageCost]);
+  return result?{todayValue,storageCost,saleableKg:result.kg,futurePriceKg:result.floor}:null;
 }

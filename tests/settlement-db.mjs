@@ -45,6 +45,7 @@ export async function setup() {
     "20261227000300_coordination",
     "20261228000100_farmer_inventory",
     "20261228000200_marketplace_grants",
+    "20261228000300_income",
   ]) {
     if (name === "20261228000200_marketplace_grants") {
       // Reproduce hosted default grants that a clean local PostgreSQL database lacks.

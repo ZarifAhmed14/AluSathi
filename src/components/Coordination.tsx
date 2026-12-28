@@ -1,3 +1,5 @@
+import {compare,quote,difference,allocate} from "@/lib/income.mjs";
+import { Income } from "./Income";
 import { useEffect, useState, useRef, useCallback, type FormEvent } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getAccessToken } from "@/integrations/supabase/client";
@@ -126,6 +128,7 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
   const [data, set] = useState<Inbox>(),
     [notice, say] = useState(""),
     [busy, wait] = useState(false);
+  const [preference,prefer]=useState("net");
   const [offline, setOffline] = useState(false);
   const reading = useRef(false);
   const seq = useRef(0),
@@ -300,6 +303,7 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
     const v = d.terms,
       ledger = orders?.find((o) => o.id === d.purchase),
       p = ledger && ledger.version >= (d.receipt?.version || 0) ? ledger : d.receipt;
+    const totals=quote(v);
     const report = p?.reports.find((r) => !r.refund && r.status === "reported");
     const active = ["invite", "clarify", "counter", "better", "quantity", "ready"].includes(d.state);
     const confirmed = d.state === "ready" || !!d.purchase;
@@ -331,15 +335,15 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
             <dl>
               <div>
                 <dt>{t("খরচ বাদে সম্ভাব্য প্রাপ্তি", "Estimated proceeds")}</dt>
-                <dd>৳{n(v.net)}</dd>
+                <dd>{totals?.net==null?"—":"৳"+n(totals.net)}</dd>
               </div>
               <div>
                 <dt>{t("প্রতি কেজি", "Per kg")}</dt>
-                <dd>৳{n(Number(v.net) / Number(v.quantity))}</dd>
+                <dd>{totals?.unit==null?"—":"৳"+n(totals.unit)}</dd>
               </div>
             </dl>
             <small>
-              {t("ভাড়া, ওঠানো-নামানো ও অন্য কাটতি", "Transport, handling and other deductions")} · ৳{n(v.fee)}{" "}
+              {t("বিক্রির খরচ","Selling costs")} {totals?.cost==null?"—":"৳"+n(totals.cost)} · {t("ভাড়া, ওঠানো-নামানো ও অন্য কাটতি", "Transport, handling and other deductions")} · ৳{n(v.fee)}{" "}
               + ৳{n(v.loading)} + ৳{n(v.other)}
             </small>
             <small>
@@ -349,9 +353,10 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
               )}{" "}
               · {n(d.trust.completed)}
             </small>
+            {d.seller && <Income id={d.id} lot={data?.sales.find(s=>s.id===d.run)?.lot||""} terms={v} orders={orders}/>}
             {d.seller && (
               <div>
-                {button("approve", t("রাজি আছি", "Approve"), d, {}, undefined, true)}
+                {Date.parse(d.expires)>Date.now() && Number(v.quantity)<=d.limit && button("approve", t("রাজি আছি", "Approve"), d, {}, undefined, true)}
                 {d.rounds < 3 && button("better", t("আরও ভালো দাম চাই", "Ask for more"), d)}
                 {button("reject", t("এখন নয়", "Decline"), d)}
               </div>
@@ -627,13 +632,19 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
     );
   }
   const list = data?.dialogs.filter((d) => !farmer || d.seller) || [];
-  const best = list.find((d) => d.seller && d.state === "ready");
+  const ready=list.filter(d=>d.seller&&d.state==="ready");
+  const lead=ready.find(d=>Date.parse(d.expires)>Date.now()&&Number(d.terms.quantity)<=d.limit)??ready[0];
+  const group=ready.filter(d=>d.run===lead?.run);
+  const rules=data?.sales.find(s=>s.id===group[0]?.run)?.rules;
+  const ranking=compare(offline?[]:group,Date.now(),preference,rules);
+  const best:Dialog|undefined=ranking.best??ranking.rows[0]??lead;
+  const pair=ranking.pair;
   const alt = list.filter((d) => d !== best && d.seller && d.state === "ready" && d.run === best?.run);
   const otherLots = list.filter((d) => d.seller && d.state === "ready" && d.run !== best?.run);
   const lower =
-    best &&
+    ranking.best && best &&
     best.terms.transport === "buyer" &&
-    alt.some(
+    alt.filter(d=>ranking.rows.includes(d)).some(
       (d) =>
         d.run === best.run &&
         Number(d.terms.price) > Number(best.terms.price) &&
@@ -701,7 +712,29 @@ export default function Coordination({ compact, farmer, admin, refresh, orders }
         ))}
         {best && (
           <>
-            <h3>{t("ভালো একটি প্রস্তাব পাওয়া গেছে", "Recommended offer")}</h3>
+            <h3>{ranking.best?t("ভালো একটি প্রস্তাব পাওয়া গেছে", "Recommended offer"):t("শর্ত ও সময় মিলিয়ে নিন","Check terms and validity")}</h3>
+            {group.length>1&&<details className="income">
+              <summary>{t("কেন এই প্রস্তাব?","Why this offer?")}</summary>
+              <label>{t("আগে দেখান","Show first")}<select value={preference} onChange={e=>prefer(e.target.value)}>
+                <option value="net">{t("মোট হাতে বেশি","Highest total proceeds")}</option>
+                <option value="pickup">{t("সংগ্রহের সময় টাকা","Pay at pickup")}</option>
+                <option value="full">{t("সব আলু","All stock")}</option>
+                <option value="buyer">{t("ক্রেতার পরিবহন","Buyer transport")}</option>
+              </select></label>
+              {ranking.best?<>
+              <p>{t("পছন্দের মধ্যে মোট প্রাপ্তি বেশি আগে। সমান হলে দ্রুত টাকা আগে। বাকি আলুর বিক্রি ধরা হয়নি।","Within preference, highest proceeds first, then faster payment. No assumed resale.")}</p>
+              {ranking.rows.map((d:Dialog)=>{
+                const gap=difference(best.terms.net,d.terms.net);
+                const left=allocate(0,d.available,[{id:d.id,kg:d.terms.quantity}]);
+                return <p key={d.id}>{d.name} · {n(d.terms.quantity)} kg · ৳{n(d.terms.net)} · ৳{n(quote(d.terms).unit)}/kg · {label(d.terms.timing)} · {t("বাকি","Left")} {n(left.remaining)} kg
+                {d!==best&&Number(best.terms.quantity)===Number(d.terms.quantity)&&<strong> · {best.name} {t("পার্থক্য","difference")} ৳{n(gap.delta)} ({n(gap.percent)}%)</strong>}</p>
+              })}
+              {ranking.rows.some((d:Dialog)=>Number(d.terms.quantity)!==Number(best.terms.quantity)&&quote(d.terms).unit>quote(best.terms).unit)&&<p>{t("কম পরিমাণের প্রস্তাবে কেজিপ্রতি বেশি পাওয়া যায়, তবে সব আলু বিক্রি হয় না।","A smaller bid pays more per kg but leaves stock unsold.")}</p>}
+              {best.terms.timing==="7days"&&<p>{t("এই দরে টাকা পেতে ৭ দিন অপেক্ষা করতে হবে।","Payment comes seven days after pickup.")}</p>}
+              {pair&&<p>{pair.a.name} + {pair.b.name} · ৳{n(pair.net)} · {t("দুইবার ভাড়া ও আলাদা অনুমতি। প্রথম ১২টির মধ্যে একই সময়ে নয় এমন জোড়া।","Separate freight and approvals. Different pickup slots among first 12.")} {Number(best.terms.quantity)===best.available&&<strong>{t("পার্থক্য","Difference")} ৳{n(difference(pair.net,best.terms.net).delta)}</strong>}</p>}
+              </>:t("তথ্য অসম্পূর্ণ বা শর্ত ভিন্ন। তুলনা হয়নি।","Missing or incompatible terms. No ranking.")}
+            </details>}
+            {ranking.best && ranking.rows.length>1 && <p>{best.name} · {t("খরচ বাদে হাতে থাকবে","Estimated after costs")} ৳{n(best.terms.net)} · {t("বাকি","Unsold")} {n(allocate(0,best.available,[{id:best.id,kg:best.terms.quantity}]).remaining)} kg</p>}
             {lower && (
               <p>
                 {t(
