@@ -14,6 +14,7 @@ export function interpret(reply, lot, terms={}, previous=null) {
   const conditions=evidence.filter(line=>conditional.test(numbers(line).replace(/\d{4}-\d\d-\d\d/g,'')));
   const interest=/^(?:yes[,! ]+)?(?:we are interested|i am interested|আমরা আগ্রহী|আমি আগ্রহী)[.!।\s]*$/.test(s.trim());
   const unclear = {review:true,interest, evidence, conditions, issues:['Clarify quantity, BDT per kg and conditions with the buyer.']};
+  if (/[?？]|\b(?:tbd|soon|undecided|ignore (?:the )?earlier|(?:pickup|collection) (?:on )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/.test(s)) return unclear;
   const withoutDates=s.replace(/\d{4}-\d\d-\d\d/g,'');
   if (/\d\s*[/|]\s*\d|(?:\d+)\s*(?:taka|tk|bdt|টাকা)\s*(?:and|ও|,)\s*\d/i.test(withoutDates)) return unclear;
   if (conditional.test(withoutDates) || withdrawn(s) || unsafe(s) || conditions.length || /[$€₹]|\busd\b|(?:\d+)\s*(?:to|থেকে)\s*\d+/i.test(withoutDates)) return unclear;
@@ -37,6 +38,8 @@ export function interpret(reply, lot, terms={}, previous=null) {
   const shared=/shared|split|ভাগ|অর্ধেক/.test(transport);
   if (buyer && farmer && !shared) return unclear;
   const payer=shared?'shared':buyer===farmer?null:buyer?'buyer':'farmer';
+  if ((!payer && /ভা[ড়ড়]+া\s*\d/.test(s)) ||
+      (s.match(/(?:transport|delivery|পরিবহন)\s*(?:cost|খরচ)?\s*\d/g) || []).length > 1) return unclear;
   const transportCost=fee(s,'transport|delivery|পরিবহন');
   const farmerTransport=payer==='buyer'?0:payer==='farmer'?transportCost:null;
   const loading=fee(s,'loading|লোডিং');
@@ -54,6 +57,7 @@ export function interpret(reply, lot, terms={}, previous=null) {
   const pickup=/(?:pickup|collection|সংগ্রহ|নেব)\s*(?:on|from|তারিখ|করব)?\s*:?\s*\d{4}-\d\d-\d\d/.test(s);
   const collectionDate=pickup?unique(dates):null;
   const window=pickup && dates.length===2 && dates.every(Boolean) && dates[0]<dates[1] && /\bto\b|থেকে/.test(s)?dates:null;
+  if (dates.some(d=>!d) || (dates.length>1 && !window)) return unclear;
   const immediate=/on (?:collection|pickup)|সংগ্রহের (?:সময়|সময়)|নেওয়ার সময়|নেওয়ার সময়/.test(s);
   const delayed=Array.from(s.matchAll(/(\d+)\s*(?:days?\b|দিন)/g),m=>Number(m[1]));
   const delayedPayment=/(?:pay(?:ment)?|পেমেন্ট|পরিশোধ)[^।;,.!\n]{0,30}\d+\s*(?:days?\b|দিন)|\d+\s*দিন[^।;,.!\n]{0,20}(?:দেব|পরিশোধ)/.test(s);
