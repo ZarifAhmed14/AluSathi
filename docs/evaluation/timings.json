@@ -1,0 +1,62 @@
+{
+  "match": {
+    "n": 50,
+    "p50": 0.0367999999999995,
+    "p95": 0.26259999999999195,
+    "unit": "ms",
+    "qualityFailures": 0,
+    "retries": 0,
+    "cost": null,
+    "cache": "single pass, warm process"
+  },
+  "bn": {
+    "n": 30,
+    "p50": 0.07739999999999725,
+    "p95": 0.948599999999999,
+    "unit": "ms",
+    "qualityFailures": 6,
+    "retries": 0,
+    "cost": null,
+    "cache": "single pass, warm process"
+  },
+  "en": {
+    "n": 30,
+    "p50": 0.06199999999999761,
+    "p95": 0.14300000000000068,
+    "unit": "ms",
+    "qualityFailures": 6,
+    "retries": 0,
+    "cost": null,
+    "cache": "single pass, warm process"
+  },
+  "amb": {
+    "n": 20,
+    "p50": 0.02049999999999841,
+    "p95": 0.10030000000000427,
+    "unit": "ms",
+    "qualityFailures": 11,
+    "retries": 0,
+    "cost": null,
+    "cache": "single pass, warm process"
+  },
+  "conflict": {
+    "n": 10,
+    "p50": 0.04550000000000409,
+    "p95": 0.2073999999999927,
+    "unit": "ms",
+    "qualityFailures": 4,
+    "retries": 0,
+    "cost": null,
+    "cache": "single pass, warm process"
+  },
+  "web": {
+    "n": 20,
+    "p50": 0.04250000000000398,
+    "p95": 1.6110999999999933,
+    "unit": "ms",
+    "qualityFailures": 9,
+    "retries": 0,
+    "cost": null,
+    "cache": "single pass, warm process"
+  }
+}
