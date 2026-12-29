@@ -1,1 +1,1 @@
-sid,task,method,case_id,seeded,started,status,first_result,elapsed_sec,limit_sec,timeout,obstacle,missteps,prompts,help,interrupt_sec,taps,decisions,pressure,net,freight,unsold,offer_state,ai_limit,balance,correct,decline,find_help
+sid,task,method,case_id,seeded,started,status,first_result,elapsed_sec,limit_sec,timeout,obstacle,missteps,prompts,help,interrupt_sec,taps,decisions,pressure,net,freight,unsold,offer_state,ai_limit,balance,correct,decline,find_help,unsafe_confirmation

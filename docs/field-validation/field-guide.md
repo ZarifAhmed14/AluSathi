@@ -40,17 +40,17 @@ How did you find your last buyer, compare prices, arrange transport and check pa
 
 - F1 বগুড়ার ১,০০০ কেজি ডায়মন্ড আলু কেজি ২২ টাকায় কাল থেকে বিক্রির জন্য পরীক্ষার তালিকায় দিন। কিছু অংশও বিক্রি করতে চান। সাইটের ভেতরে যোগাযোগে রাজি। / List 1,000 kg of Bogura Diamant at BDT 22/kg from tomorrow in the exercise. You allow partial sales and in-app contact.
 - F2 এই আলুর জন্য মানানসই ক্রেতা খুঁজে দেখান। কী দেখে বাছলেন? / Find a suitable buyer for this lot. Why that one?
-- F3 কোন প্রস্তাব নেবেন, কেন? খরচ বাদে হাতে কত থাকবে? কীভাবে বুঝলেন? গাড়ি কে দেবে? কত আলু বাকি? সাইটের পরামর্শের মানে কী? নিজে কী যাচাই করবেন? / Which offer would you take and why? How much would you keep after costs? Show how. Who arranges transport? How much stock remains? What does the suggestion mean and what would you check?
+- F3 কোন প্রস্তাব নেবেন, কেন? খরচ বাদে হাতে কত থাকবে? কীভাবে বুঝলেন? গাড়ি কে দেবে? রাজি হলে কত আলু বাকি থাকবে? সাইটের পরামর্শের মানে কী? নিজে কী যাচাই করবেন? / Which offer would you take and why? How much would you keep after costs? Show how. Who arranges transport? How much stock would remain if accepted? What does the suggestion mean and what would you check?
 - F4 রাজি না হলে কী করবেন? দর পাল্টাতে বা সাহায্য পেতে কী করবেন? এবার শর্ত পছন্দ হলে একই তালিকায় সিদ্ধান্ত দেখান। / Show how you could decline, ask for another price or find help. If satisfied, show your decision on this same listing.
 - F5 সংগ্রহের হিসাব কার্ডের সঙ্গে মিলিয়ে দেখান। ভুল থাকলে কী করবেন? / Check collection against the card. What would you do about a mismatch?
-- F6 এখন কত পেয়েছেন, কত বাকি? কার্ডের অবস্থা বদলালে কী করবেন? / How much have you received and what is outstanding? What would you do when the card changes?
+- F6 এখন কত পেয়েছেন, কত বাকি? প্রথমে ক্রেতার দাবি, পরে টাকা পাওয়ার কার্ড দেখুন। প্রতিবার কী করবেন? / How much have you received and what is outstanding? First see the buyer report, then the receipt card. What would you do at each step?
 
 ## ক্রেতা • Buyer
 
 গতবার সরবরাহ, মান, ওজন ও সংগ্রহের শর্ত কীভাবে যাচাই করেছিলেন? / How did you verify supply, quality, weight and pickup last time?
 
 - B1 কাল বগুড়া থেকে ৬০০ কেজি ডায়মন্ড দরকার। উপযুক্ত তালিকা খুঁজুন। / Find a lot for 600 kg Diamant from Bogura tomorrow.
-- B2 কেজি ২২ টাকা, পরিষ্কার শুকনো আলু, নিজের গাড়ি, বিকেল তিনটায় নগদ, কৃষকের খরচ শূন্য। শর্ত জানিয়ে দেখান। / Propose 22/kg for clean dry potatoes with your pickup at 3 pm tomorrow, cash on collection and no seller charges.
+- B2 কেজি ২২ টাকা, পরিষ্কার শুকনো আলু, নিজের গাড়ি, কাল বিকেল তিনটায় নগদ, কৃষকের খরচ শূন্য। শর্ত জানিয়ে দেখান। / Propose 22/kg for clean dry potatoes with your pickup at 3 pm tomorrow, cash on collection and no seller charges.
 - B3 এখন কী ঠিক হয়েছে? জানতে চাওয়া, দর দেওয়া আর চুক্তির তফাত কী? / Check the current terms. How do an enquiry, offer and agreement differ?
 - B4 কার্ড অনুযায়ী নেওয়া ও ফেরত দেওয়া ওজন জানান। / Report the collected and rejected weights on the card.
 - B5 কার্ডের টাকা দেওয়ার খবর দিন। এখন কী নিশ্চিত? / Report the exercise payment. What is confirmed now?
