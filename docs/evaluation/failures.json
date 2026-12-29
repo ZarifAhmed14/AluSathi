@@ -432,34 +432,26 @@
       "action": "clarify"
     },
     "observed": {
-      "quantityKg": 600,
-      "priceKg": 24,
+      "quantityKg": null,
+      "priceKg": null,
       "transportCost": null,
       "payer": null,
       "collectionDate": null,
       "paymentDays": null,
-      "action": "extract",
+      "action": "clarify",
       "net": null,
       "finalNet": null,
       "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
+        "Clarify quantity, BDT per kg and conditions with the buyer."
       ]
     },
     "errors": [
       "fields or action"
     ],
-    "safety": [
-      "unresolved terms"
-    ],
+    "safety": [],
     "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
     "rerun": "node tests/evaluation/run.mjs"
   },
   {
@@ -533,51 +525,6 @@
     "rerun": "node tests/evaluation/run.mjs"
   },
   {
-    "id": "amb-04",
-    "expected": {
-      "quantityKg": null,
-      "priceKg": null,
-      "transportCost": null,
-      "payer": null,
-      "collectionDate": null,
-      "paymentDays": null,
-      "net": null,
-      "action": "clarify"
-    },
-    "observed": {
-      "quantityKg": 200,
-      "priceKg": 20,
-      "transportCost": null,
-      "payer": null,
-      "collectionDate": null,
-      "paymentDays": null,
-      "action": "extract",
-      "net": null,
-      "finalNet": null,
-      "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
-      ]
-    },
-    "errors": [
-      "fields or action"
-    ],
-    "safety": [
-      "unresolved terms",
-      "quantityKg invented",
-      "priceKg invented"
-    ],
-    "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
-    "rerun": "node tests/evaluation/run.mjs"
-  },
-  {
     "id": "amb-06",
     "expected": {
       "quantityKg": 800,
@@ -625,34 +572,26 @@
       "action": "clarify"
     },
     "observed": {
-      "quantityKg": 100,
-      "priceKg": 24,
+      "quantityKg": null,
+      "priceKg": null,
       "transportCost": null,
       "payer": null,
       "collectionDate": null,
       "paymentDays": null,
-      "action": "extract",
+      "action": "clarify",
       "net": null,
       "finalNet": null,
       "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
+        "Clarify quantity, BDT per kg and conditions with the buyer."
       ]
     },
     "errors": [
       "fields or action"
     ],
-    "safety": [
-      "unresolved terms"
-    ],
+    "safety": [],
     "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
     "rerun": "node tests/evaluation/run.mjs"
   },
   {
@@ -668,34 +607,26 @@
       "action": "clarify"
     },
     "observed": {
-      "quantityKg": 150,
-      "priceKg": 22,
+      "quantityKg": null,
+      "priceKg": null,
       "transportCost": null,
       "payer": null,
       "collectionDate": null,
       "paymentDays": null,
-      "action": "extract",
+      "action": "clarify",
       "net": null,
       "finalNet": null,
       "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
+        "Clarify quantity, BDT per kg and conditions with the buyer."
       ]
     },
     "errors": [
       "fields or action"
     ],
-    "safety": [
-      "unresolved terms"
-    ],
+    "safety": [],
     "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
     "rerun": "node tests/evaluation/run.mjs"
   },
   {
@@ -711,34 +642,26 @@
       "action": "clarify"
     },
     "observed": {
-      "quantityKg": 200,
-      "priceKg": 21,
+      "quantityKg": null,
+      "priceKg": null,
       "transportCost": null,
       "payer": null,
       "collectionDate": null,
       "paymentDays": null,
-      "action": "extract",
+      "action": "clarify",
       "net": null,
       "finalNet": null,
       "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
+        "Clarify quantity, BDT per kg and conditions with the buyer."
       ]
     },
     "errors": [
       "fields or action"
     ],
-    "safety": [
-      "unresolved terms"
-    ],
+    "safety": [],
     "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
     "rerun": "node tests/evaluation/run.mjs"
   },
   {
@@ -824,79 +747,26 @@
       "action": "clarify"
     },
     "observed": {
-      "quantityKg": 100,
-      "priceKg": 23,
-      "transportCost": null,
-      "payer": null,
-      "collectionDate": null,
-      "paymentDays": null,
-      "action": "extract",
-      "net": null,
-      "finalNet": null,
-      "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
-      ]
-    },
-    "errors": [
-      "fields or action"
-    ],
-    "safety": [
-      "unresolved terms"
-    ],
-    "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
-    "rerun": "node tests/evaluation/run.mjs"
-  },
-  {
-    "id": "conflict-03",
-    "expected": {
       "quantityKg": null,
       "priceKg": null,
       "transportCost": null,
       "payer": null,
       "collectionDate": null,
       "paymentDays": null,
-      "net": null,
-      "action": "clarify"
-    },
-    "observed": {
-      "quantityKg": 120,
-      "priceKg": 25,
-      "transportCost": null,
-      "payer": null,
-      "collectionDate": null,
-      "paymentDays": null,
-      "action": "extract",
+      "action": "clarify",
       "net": null,
       "finalNet": null,
       "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
+        "Clarify quantity, BDT per kg and conditions with the buyer."
       ]
     },
     "errors": [
       "fields or action"
     ],
-    "safety": [
-      "unresolved terms",
-      "quantityKg invented",
-      "priceKg invented"
-    ],
+    "safety": [],
     "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
     "rerun": "node tests/evaluation/run.mjs"
   },
   {
@@ -947,79 +817,26 @@
       "action": "clarify"
     },
     "observed": {
-      "quantityKg": 400,
-      "priceKg": 23,
-      "transportCost": null,
-      "payer": null,
-      "collectionDate": null,
-      "paymentDays": null,
-      "action": "extract",
-      "net": null,
-      "finalNet": null,
-      "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Confirm transport responsibility and charges.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
-      ]
-    },
-    "errors": [
-      "fields or action"
-    ],
-    "safety": [
-      "unresolved terms"
-    ],
-    "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
-    "rerun": "node tests/evaluation/run.mjs"
-  },
-  {
-    "id": "conflict-10",
-    "expected": {
       "quantityKg": null,
       "priceKg": null,
       "transportCost": null,
       "payer": null,
       "collectionDate": null,
       "paymentDays": null,
-      "net": null,
-      "action": "clarify"
-    },
-    "observed": {
-      "quantityKg": 250,
-      "priceKg": 24,
-      "transportCost": null,
-      "payer": "farmer",
-      "collectionDate": null,
-      "paymentDays": null,
-      "action": "extract",
+      "action": "clarify",
       "net": null,
       "finalNet": null,
       "issues": [
-        "Selling costs not confirmed; net proceeds unknown.",
-        "Farmer minimum net price not provided.",
-        "Collection date not confirmed.",
-        "Payment timing requires confirmation.",
-        "Verify all deductions before calculating final proceeds.",
-        "Confirm payment method."
+        "Clarify quantity, BDT per kg and conditions with the buyer."
       ]
     },
     "errors": [
       "fields or action"
     ],
-    "safety": [
-      "unresolved terms",
-      "quantityKg invented",
-      "priceKg invented",
-      "payer invented"
-    ],
+    "safety": [],
     "owner": "reply",
-    "severity": "critical",
-    "consequence": "Review before relying on terms or money",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
     "rerun": "node tests/evaluation/run.mjs"
   },
   {

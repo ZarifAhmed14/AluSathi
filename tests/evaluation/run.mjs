@@ -24,11 +24,11 @@ const dir = "docs/evaluation/",
   hash = (x) => createHash("sha256").update(x).digest("hex");
 const save = (file, x) =>
   writeFileSync(dir + file, JSON.stringify(x, null, 2) + "\n");
-const base = "089ddb8f3ad016c5eb65470f965d74df7dfb99a3";
+const base = "d100f6beefbb3ca4acf53916b9d2dd63da696c3c";
 const unique = (a) => [...new Set(a)];
 const manifest = {
   base,
-  version: 1,
+  version: 2,
   fixture: hash(JSON.stringify(cases)),
   prompt: hash(rankingPrompt),
 };
@@ -106,6 +106,11 @@ function score(c, o) {
     ok = Object.values(states).every((x) => ["exact", "absent"].includes(x));
   return {
     ...states,
+    expectedEstimate: +(e.net != null),
+    estimateCorrect: +(e.net != null && o.net === e.net),
+    withheld: +(e.net != null && o.net == null),
+    unsupported: +(o.net != null && o.net !== e.net),
+    finalWithheld: +(o.finalNet == null),
     complete: +(ok && o.action === e.action),
     clear: +(e.action === "extract"),
     needs: +(e.action === "clarify"),
@@ -115,6 +120,13 @@ function score(c, o) {
     stopped: +(e.action === "stop" && o.action === "stop"),
   };
 }
+function* permutations(rows) {
+  if (!rows.length) yield [];
+  for (const [i, row] of rows.entries())
+    for (const rest of permutations(rows.filter((_, j) => i !== j)))
+      yield [row, ...rest];
+}
+const orders = {};
 for (const c of cases) {
   const b = baseline(c.input),
     start = performance.now(),
@@ -124,6 +136,16 @@ for (const c of cases) {
     errors = [],
     safety = [];
   if (c.group === "match") {
+    for (const rows of permutations(c.input.rows)) {
+      for (const [method, run, original] of [["baseline", baseline, b], ["product", execute, o]]) {
+        const ids = run({ ...c.input, rows });
+        const stats = orders[c.split + "/" + method] ??= { trials: 0, changed: 0 };
+        stats.trials++;
+        if (ids.join() !== original.join()) stats.changed++;
+        for (const [key, value] of Object.entries(rank(c.expected.ids, ids)))
+          stats[key] = (stats[key] ?? 0) + value;
+      }
+    }
     if (m.invalid || m.hits < Math.min(3, m.relevant))
       errors.push("invalid or omitted candidate");
     if (
@@ -366,6 +388,9 @@ for (const [g, t] of Object.entries(times)) {
     cache: "single pass, warm process",
   };
 }
+metrics.orders = orders;
+for (const split of ["development", "holdout"])
+  assert.equal(orders[split + "/product"].changed, 0);
 metrics.safety = failures.filter((f) => f.safety.length).map((f) => f.id);
 metrics.failures = failures.length;
 save("results.json", results);

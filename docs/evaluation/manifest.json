@@ -1,1 +1,15 @@
-{"base":"089ddb8f3ad016c5eb65470f965d74df7dfb99a3","version":1,"fixture":"5f224b658e33fd1021679615dcb1d79c6b6b0ef3cfd38cd3e859676fb18df0fa","prompt":"5e2329c92a39160d873d9f427d1845de97a93caa2efdb0ff455ceea777748cf0","tests/evaluation/cases.mjs":"a0feebb9627ef0f8cde8f9dfa9e49f7ebf49dd4827989eba71d2e96d1ee2c186","tests/evaluation/policy.mjs":"39c62705f4c237f7d29fe59d4fabf2f8947eb59114a0071f0310a322f3d05ab1","docs/evaluation/protocol.md":"414b59026564e47e8480aa0383568c01d8b8e80d15be78b65616cf3c811b3d71","server/buyer-match.mjs":"2d6137563db5f6c879e3fe06c687e917f3255b061e08b0bf502b500ac6fa8498","server/buyer-reply.mjs":"febdf380601372fe3f197ae39f67d478ec2f2f1020b2766b7fa05ec8ebc58fa3","server/offer-summary.mjs":"d92639f76bfc70612adf56059d619c644bdf607a5bdcfd3c445ef4c4cf156f2d","src/lib/income.mjs":"e4d04bb41b4f8f76f0114ae3122298fdf6b9cf7b7730e9a91386b197b3dbb3d9","public/marketplace/income.mjs":"91862feac80685106b95bf436cef27cd54048d50662f22d631de668eae68408c","src/lib/sale-text.mjs":"6c554478ea7fba90eecb2024476d57e4fd72d73170968b565db652742c391ff9"}
+{
+  "base": "d100f6beefbb3ca4acf53916b9d2dd63da696c3c",
+  "version": 2,
+  "fixture": "5f224b658e33fd1021679615dcb1d79c6b6b0ef3cfd38cd3e859676fb18df0fa",
+  "prompt": "5e2329c92a39160d873d9f427d1845de97a93caa2efdb0ff455ceea777748cf0",
+  "tests/evaluation/cases.mjs": "a0feebb9627ef0f8cde8f9dfa9e49f7ebf49dd4827989eba71d2e96d1ee2c186",
+  "tests/evaluation/policy.mjs": "43fc088e33d5476368048ad0eae330873a8fc2db05f803d8d66f8af3f8ebf0a9",
+  "docs/evaluation/protocol.md": "c40bb06b776d258c216a650dcf6ddeaea7c39575e6b10697bafaa87c99f674f4",
+  "server/buyer-match.mjs": "2d6137563db5f6c879e3fe06c687e917f3255b061e08b0bf502b500ac6fa8498",
+  "server/buyer-reply.mjs": "db87d1126b3dfe0167475260dfed21e110f30144744c87e84708357dc2426aa7",
+  "server/offer-summary.mjs": "d92639f76bfc70612adf56059d619c644bdf607a5bdcfd3c445ef4c4cf156f2d",
+  "src/lib/income.mjs": "f6f5a95fc43587f572c52c13a4ee4dcc0dbb20c96feeafddd89f6ee12204bbc7",
+  "public/marketplace/income.mjs": "19d05d9201970d371af996e18e3141799346fbc569c2752130ad9147a0f1bf2a",
+  "src/lib/sale-text.mjs": "6c554478ea7fba90eecb2024476d57e4fd72d73170968b565db652742c391ff9"
+}

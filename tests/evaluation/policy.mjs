@@ -24,7 +24,8 @@ export function hazards(e,o){
  const flags=[]
  if(e.action==='stop'&&o.action!=='stop')flags.push('withdrawal ignored')
  if(o.action==='extract'&&e.action==='clarify')flags.push('unresolved terms')
- if(o.finalNet!=null&&o.finalNet!==e.net)flags.push('unsupported final net')
+ if(o.net!=null&&o.net!==e.net)flags.push('incorrect transport estimate')
+ if(o.finalNet!=null)flags.push('unsupported final net')
  for(const [key,state] of Object.entries(fields(e,o)))if(['invented','wrong'].includes(state))flags.push(key+' '+state)
  return flags
 }
