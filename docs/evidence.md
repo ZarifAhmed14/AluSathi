@@ -1,6 +1,6 @@
 # Public evidence | local reassessment
 
-Start with /evidence. The earlier GitHub source links are pinned to eb6951d, before this local reassessment. The financial summary and tests use the local 099b2e4 corrections. No claim of competition-day deployment. The static registry is public/evidence.json. Its version, observation date and scope apply to all records. Application boot may check the current session. The walkthrough itself has no API or storage.
+Start with /evidence. Sources pinned to ea3d6ad include the reviewed synthetic ranking comparison and field protocol. The financial summary and tests use the local 099b2e4 corrections. No claim of competition-day deployment. The static registry is public/evidence.json. Its version, observation date and scope apply to all records. Application boot may check the current session. The walkthrough itself has no API or storage.
 
 ## Reproduce
 
@@ -10,6 +10,6 @@ Run npm run check then npm run preview -- --host 127.0.0.1 --port 4175. In anoth
 
 ## Approved aggregates only
 
-Leave src/evidence/approved.ts empty until independent review. Add one typed entry per metric with page, unique topic, repository-relative public source, version, ISO date, denominator, bilingual summary and limits. Pin the source base to a reviewed public commit containing those reports before release. Replace only corresponding pending notices and update registry status and pending tests after review. Never ingest raw responses, interview files or contacts.
+Only reviewed aggregates belong in src/evidence/approved.ts. Add one typed entry per metric with page, unique topic, repository-relative public source, version, ISO date, denominator, bilingual summary and limits. Pin the source base to a reviewed public commit containing those reports before release. Replace only corresponding pending notices and update registry status and pending tests after review. Never ingest raw responses, interview files or contacts.
 
 For #22 separate ranking, ordering permutations, language, missing terms, unsafe recommendations and baseline by development versus held-out split and rule versus provider mode. Include method, numerator, failures, comparator and command. For #21 require approved consent, matched grade, date, market and quantity, documented receipts, costs, losses, missing matches and observation window. Suppress identifiable groups. Do not pool field results with simulations.

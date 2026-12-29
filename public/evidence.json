@@ -57,11 +57,11 @@
       "bn": "পরীক্ষার ফল",
       "status": "Locally verified",
       "claim": "Local suites check synthetic inputs",
-      "source": "tests/discovery.mjs",
-      "limitations": "Holdout evidence pending",
+      "source": "docs/evaluation/README.md",
+      "limitations": "Synthetic regression set only. Live provider evaluation pending",
       "category": "evaluation",
       "type": "test",
-      "reproduce": "node tests/discovery.mjs"
+      "reproduce": "node tests/discovery.mjs && node tests/evaluation/run.mjs"
     },
     {
       "id": "impact",

@@ -24,7 +24,7 @@ const statuses = {
   "Pending verification": "যাচাই বাকি",
 };
 const root =
-  "https://github.com/ZarifAhmed14/AluSathi/blob/eb6951d459ed551d441b9cde86dd3d9661eec475/";
+  "https://github.com/ZarifAhmed14/AluSathi/blob/ea3d6ad84725a478f324923009364b4b89932649/";
 type Translate = (en: string, bn: string) => string;
 function Comparison({ t }: { t: Translate }) {
   const [cost, set] = useState(["0", "5000", "1000"]);

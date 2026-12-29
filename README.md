@@ -260,7 +260,7 @@ Local checks below refer to **993b29f**, 29 December 2026. Browser tests used Pl
 | Can records recover? | [Storage tests](tests/mobile-store.mjs) and [offline scan after reload](tests/offline-pack.cjs) passed. | Prepared Chromium cache only |
 | Are access and AI responses constrained? | [Admin checks](tests/admin-api.mjs) and [mocked review](tests/groq-review.mjs) passed. | No penetration test or field accuracy estimate |
 | Is evidence usable on small screens? | [Evidence checks](tests/evidence.mjs) passed in Bangla and English at 320, 360, 390, 768 and 1440 px with keyboard interaction and overflow checks. | No accessibility certification or physical phone speed measurement |
-| Are outcomes independently validated? | [Field protocol #21](https://github.com/ZarifAhmed14/AluSathi/pull/21) and [AI evaluation #22](https://github.com/ZarifAhmed14/AluSathi/pull/22) remain draft proposals. | No approved field or holdout results |
+| Are outcomes independently validated? | [Field protocol](docs/field-validation/README.md) and [synthetic regression results](docs/evaluation/README.md) | Field results and live provider evaluation pending |
 
 <details>
 <summary>Reproduce checks from the repository root</summary>

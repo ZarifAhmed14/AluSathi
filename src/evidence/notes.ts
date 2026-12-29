@@ -169,10 +169,10 @@ export const notes: Record<string, string[][]> = {
       "tests/" + name + ".mjs",
     ]),
     [
-      "Benchmarks pending · #22",
-      "মান যাচাই বাকি · #২২",
-      "No approved development or holdout comparison. Ranking vs baseline, ordering stability, bilingual extraction, clarification, unsupported advice and deterministic versus model results await review.",
-      "র‍্যাঙ্কিং, ভিত্তি, ক্রম পরিবর্তন, দুই ভাষা, প্রশ্ন, অসমর্থিত পরামর্শ, নিয়ম ও মডেলের ফল আলাদাভাবে যাচাই বাকি।",
+      "Provider evaluation pending",
+      "অনলাইন সেবার যাচাই বাকি",
+      "Offline checks do not measure live buyer demand or language model accuracy.",
+      "অফলাইন পরীক্ষা দিয়ে বাস্তব চাহিদা বা ভাষা মডেলের নির্ভুলতা মাপা হয়নি।",
     ],
   ],
   security: [
