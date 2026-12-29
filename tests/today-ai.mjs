@@ -18,7 +18,7 @@ const input = {
 async function call(body = input, options = {}) {
   const req = Readable.from([typeof body === 'string' ? body : JSON.stringify(body)]);
   req.method = options.method || 'POST';
-  req.headers = { host: 'localhost:4176', origin: options.origin === null ? undefined : options.origin || 'http://localhost:4176', 'content-type': 'application/json', ...(options.site ? { 'sec-fetch-site': options.site } : {}) };
+  req.headers = { ...options.headers, host: 'localhost:4176', origin: options.origin === null ? undefined : options.origin || 'http://localhost:4176', 'content-type': 'application/json', ...(options.site ? { 'sec-fetch-site': options.site } : {}) };
   req.socket = { remoteAddress: options.ip || `test-${++counter}` };
   const res = { headers: {}, setHeader(key, value) { this.headers[key] = value; }, end(value) { this.body = JSON.parse(value); } };
   await handler(req, res);
@@ -72,6 +72,17 @@ try {
   assert.equal((await call({ ...input, cropDay: 33 })).body.mode, 'tasks');
   for (let n = 0; n < 3; n++) await call({ ...input, cropDay: 40 + n }, { ip: 'rate-check' });
   assert.equal((await call({ ...input, cropDay: 44 }, { ip: 'rate-check' })).body.reason, 'limit');
+  process.env.VITE_SUPABASE_URL = "https://fixture.invalid";
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = "fixture";
+  let attempts = 0;
+  globalThis.fetch = async url => {
+    if (url.endsWith("/auth/v1/user")) return {ok:true,json:async()=>({id:"fixture-account"})};
+    attempts++;
+    throw Error("sensitive");
+  };
+  const headers = {authorization:"Bearer synthetic"};
+  for (let i=0;i<5;i++) await call({...input,cropDay:80+i},{headers,ip:"network"+i});
+  assert.equal(attempts,3);
   console.log('Today AI: free-only routing, preview, validation, private-data stripping, cache, quota and failure fallback passed.');
 } finally {
   globalThis.fetch = savedFetch;

@@ -27,6 +27,14 @@ try {
   let response = await publish(); assert.equal(response.status, 200);
   agents = createLocalAgents(file, { pollMs:60000, request:async () => { network++; throw new Error('Unexpected network'); } });
   const cookie = response.headers.get('set-cookie').split(';')[0];
+  // A concurrent listing write must leave the job queued for the next poll.
+  const writer = new DatabaseSync(file);
+  try {
+    writer.exec('BEGIN IMMEDIATE');
+    await agents.tick();
+    assert.equal(agents.snapshot().runs[0].status, 'queued');
+    writer.exec('ROLLBACK');
+  } finally { writer.close(); }
   await settled();
   let snapshot = agents.snapshot();
   const audit = new DatabaseSync(file);
@@ -54,6 +62,8 @@ try {
   assert.equal(run.stage, 'followup'); assert.equal(run.offer.gross, 12600); assert.equal(run.offer.remainingKg, 400); assert.equal(run.offer.net, null);
   assert(run.offer.issues.some(issue => issue.includes('costs not confirmed')));
   assert.equal(agents.snapshot().events.filter(row => row.run_id === testId && row.kind === 'sent').length, 1);
+  assert.equal((await action({action:'reply',runId:testId,text:'600 kg at 21 taka'})).status,200);
+  assert.equal(agents.snapshot().events.filter(row=>row.run_id===testId && row.kind==='received').length,1);
   assert.equal(network, 0, 'No provider calls during local test');
   assert.equal((await fetch(`${base}/api/local-agents`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 403);
   await agents.close();
@@ -88,6 +98,18 @@ try {
   assert.equal(agents.snapshot().runs.length, beforeRevert + 1, 'Reverting edited values creates a fresh revision, not a stopped old job');
   assert.equal((await publish(cookie)).status, 200); await settled();
   assert.equal(agents.snapshot().runs.length, beforeRevert + 1, 'Retry of reverted revision remains idempotent');
+  const observer=new DatabaseSync(file);
+  try {
+    const latest=agents.snapshot().runs[0].id;
+    observer.prepare("UPDATE local_agent_runs SET status='running',updated_at=? WHERE id=?").run(new Date().toISOString(),latest);
+    const second=createLocalAgents(file,{pollMs:60000});
+    assert.equal(second.snapshot().runs.find(r=>r.id===latest).status,'running');
+    await second.close();
+    observer.prepare("UPDATE local_agent_runs SET updated_at='2000-01-01' WHERE id=?").run(latest);
+    const restart=createLocalAgents(file,{pollMs:60000});
+    assert.equal(restart.snapshot().runs.find(r=>r.id===latest).status,'queued');
+    await restart.close();
+  } finally {observer.close();}
   console.log('PASS: automatic trigger, no-key blocking, private terms, idempotent publish/send, local mailbox/reply, offer checks, restart recovery, CSRF, provider adapters, changed lots and invalid AI output.');
 } finally {
   server.closeAllConnections(); await new Promise(resolve => server.close(resolve));

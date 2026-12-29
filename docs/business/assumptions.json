@@ -1,0 +1,76 @@
+{
+  "version": 1, "currency": "BDT", "fxDate": "2025-06-30", "bdtPerUSD": 122.77,
+  "startYear": 2027, "targetUSD": 100000000, "cash": 2000000,
+  "season": [0.8,1.4,1.8,1.6,1.1,0.9,0.8,0.7,0.7,0.7,0.7,0.8],
+  "buyerPrice": 1500, "institutionPrice": 15000,
+  "ordersPerBuyer": 1.5, "listingRate": 0.6, "completion": 0.5, "orderBDT": 25000,
+  "eligible": 0, "take": 0.01, "referralShare": 0, "netReferral": 200,
+  "premiumShare": 0, "premiumFee": 500, "collectionRate": 1,
+  "supportStepBDT": 30000, "leadCost": 350, "institutionLeadCost": 3000,
+  "fixedBDT": {"engineering": 110000, "field": 40000, "admin": 30000, "licensing": 5000, "backup": 3000},
+  "serviceUSD": {"hosting": 50, "onboarding": 3, "processing": 0, "handling": 0.25},
+  "scenarios": {
+    "conservative": {"farmers": 300, "buyers": 40, "growth": 0.25, "conversion": 0.05, "institutionConversion": 0.03, "churn": 0.07, "institutionChurn": 0.04, "leads": 15, "institutionLeads": 2, "hubs": 50, "firms": 15, "institutions": 25, "reach": 0.2},
+    "base": {"farmers": 800, "buyers": 100, "growth": 0.5, "conversion": 0.12, "institutionConversion": 0.08, "churn": 0.04, "institutionChurn": 0.02, "leads": 35, "institutionLeads": 4, "hubs": 150, "firms": 25, "institutions": 100, "reach": 0.3},
+    "upside": {"farmers": 1800, "buyers": 240, "growth": 0.7, "conversion": 0.2, "institutionConversion": 0.15, "churn": 0.025, "institutionChurn": 0.01, "leads": 65, "institutionLeads": 6, "hubs": 300, "firms": 40, "institutions": 250, "reach": 0.4}
+  },
+  "downside": {
+  "noInstitutions": {
+    "institutionConversion": 0,
+    "conversion": 1,
+    "delay": 0,
+    "institutionChurn": 1,
+    "completion": 1,
+    "churn": 1
+  },
+  "halfBuyers": {
+    "institutionConversion": 1,
+    "conversion": 0.5,
+    "delay": 0,
+    "institutionChurn": 1,
+    "completion": 1,
+    "churn": 1
+  },
+  "combined": {
+    "institutionConversion": 0,
+    "conversion": 0.5,
+    "delay": 0,
+    "institutionChurn": 1,
+    "completion": 1,
+    "churn": 1
+  },
+  "delay3": {
+    "institutionConversion": 1,
+    "conversion": 1,
+    "delay": 3,
+    "institutionChurn": 1,
+    "completion": 1,
+    "churn": 1
+  },
+  "delay6": {
+    "institutionConversion": 1,
+    "conversion": 1,
+    "delay": 6,
+    "institutionChurn": 1,
+    "completion": 1,
+    "churn": 1
+  },
+  "lostContracts": {
+    "institutionConversion": 1,
+    "conversion": 1,
+    "delay": 0,
+    "institutionChurn": 3,
+    "completion": 1,
+    "churn": 1
+  },
+  "lowerRetention": {
+    "institutionConversion": 1,
+    "conversion": 1,
+    "delay": 0,
+    "institutionChurn": 2,
+    "completion": 0.5,
+    "churn": 2
+  }
+},
+  "stress": {"calls":2,"inputRate":2,"outputRate":2,"conversion":0.5,"churn":2,"ordersPerBuyer":0.5,"leadCost":2,"tickets":2,"season":0.65}
+}

@@ -1,3 +1,4 @@
+import { farmerProgress } from './buyer-match.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
@@ -36,6 +37,14 @@ export function createPublicListings(file, { onPublish = () => {}, siteOrigin } 
         if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) return send(400,{error:'invalid'});
         return send(200, recent.all(offset).map(row => publicLot(row.payload)));
       }
+      if (parts.length===1 && url.searchParams.has('progress')) {
+        const token=request.headers.cookie?.match(/(?:^|;\s*)alusathi_market_owner=([a-f0-9]{64})(?:;|$)/)?.[1];
+        const owner=token && createHash('sha256').update(token).digest('hex');
+        if (!owner || !db.prepare('SELECT 1 FROM public_listings WHERE id=? AND owner_hash=?').get(id,owner)) return send(404,{error:'not_found'});
+        const run=db.prepare("SELECT * FROM local_agent_runs WHERE lot_id=? AND mode='live' ORDER BY rowid DESC LIMIT 1").get(id);
+        if (!run || db.prepare('SELECT 1 FROM pending_publications WHERE id=?').get(id)) return send(200,{status:'queued',stage:'discovery',leads:[]});
+        return send(200,farmerProgress({...run,leads:JSON.parse(run.leads),offer:JSON.parse(run.offer)},JSON.parse(run.lot)));
+      }
       const row = read.get(id); if (!row) return send(404,{error:'not_found'});
       if (parts.length === 1) return send(200, publicLot(row.payload));
       if (parts.length !== 3 || parts[1] !== 'photos' || !/^[012]$/.test(parts[2])) return send(404,{error:'not_found'});
@@ -59,19 +68,32 @@ export function createPublicListings(file, { onPublish = () => {}, siteOrigin } 
       response.setHeader('Set-Cookie',`alusathi_market_owner=${token}; HttpOnly; SameSite=Strict; Path=/api/public-listings; Max-Age=31536000${siteOrigin ? "; Secure" : ""}`);
     }
     const owner = createHash('sha256').update(token).digest('hex');
-    if (request.method === 'DELETE') return remove.run(id, owner).changes ? send(200,{id}) : send(404,{error:'not_found'});
+    if (request.method === 'DELETE') {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const removed=remove.run(id,owner).changes;
+        if (removed) {
+          db.prepare('DELETE FROM pending_publications WHERE id=?').run(id);
+          if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='local_agent_runs'").get())
+            db.prepare("UPDATE local_agent_runs SET status='stopped',reason='Listing removed.' WHERE lot_id=?").run(id);
+        }
+        db.exec('COMMIT');
+        return removed?send(200,{id}):send(404,{error:'not_found'});
+      } catch (error) { db.exec('ROLLBACK'); throw error; }
+    }
     if (request.headers['content-type']?.split(';')[0] !== 'application/json') return send(415,{error:'json_required'});
     try {
       const chunks=[]; let bytes=0;
       for await (const chunk of request) { bytes+=chunk.length; if (bytes>4_300_000) return send(413,{error:'too_large'}); chunks.push(chunk); }
       const input = JSON.parse(Buffer.concat(chunks).toString());
+      if(input?.agentPreferences?.coordination) return send(503,{error:"shared_database_not_configured"});
       const lot = validate(input, id, FARMER_LOCATIONS);
       const previous = read.get(id);
       lot.createdAt = previous ? JSON.parse(previous.payload).createdAt || JSON.parse(previous.payload).updatedAt : lot.updatedAt;
       if (!previous && (count.get(owner).total >= 100 || db.prepare("SELECT count(*) AS total FROM public_listings").get().total >= 2000)) return send(429,{error:'limit'});
       const revision = randomBytes(16).toString('hex');
-      const { minimumNetPrice, paymentTiming } = input.agentPreferences ?? {};
-      const preferences = { minimumNetPrice, paymentTiming };
+      const { minimumNetPrice, paymentTiming, original } = input.agentPreferences ?? {};
+      const preferences = { minimumNetPrice, paymentTiming, original:typeof original==="string"?original.slice(0,500):undefined };
       db.exec('BEGIN IMMEDIATE');
       try {
         const result = write.run(id, owner, JSON.stringify(lot), lot.updatedAt);

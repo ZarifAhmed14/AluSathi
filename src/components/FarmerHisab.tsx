@@ -1,3 +1,4 @@
+import {allocate, sale, sum} from "@/lib/income.mjs";
 import { useEffect, useState } from "react";
 import { Calculator, TrendingDown, TrendingUp } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -52,14 +53,12 @@ export default function FarmerHisab({ userId }: { userId?: string }) {
   const average = days && expenses.length ? dailySpent / days : null;
   const projected = average === null ? null : Math.round(Math.max(spent, average * 90) * 100) / 100;
   const quantity = amount(inputs.quantity), harvest = amount(inputs.harvest), price = amount(inputs.price);
-  const remaining = amount(inputs.remaining, true);
-  const cropCost = inputs.source === "manual" ? amount(inputs.growing) : remaining === null ? null : spent + remaining;
-  const growing = cropCost !== null && quantity !== null && harvest !== null && harvest > 0 ? cropCost * quantity / harvest : null;
-  const freight = amount(inputs.freight, true), other = amount(inputs.other, true);
-  const ready = quantity !== null && quantity > 0 && harvest !== null && harvest >= quantity && price !== null && growing !== null && freight !== null && other !== null;
-  const sales = ready ? quantity * price : 0;
-  const costs = ready ? growing + freight + other : 0;
-  const profit = Math.round((sales - costs) * 100) / 100;
+  const [verified,verify]=useState(false);
+  const cropCost = inputs.source === "manual" ? amount(inputs.growing) : verified ? sum([spent, inputs.remaining]) : null;
+  const growing = allocate(cropCost,harvest,[{id:"trial",kg:quantity}])?.shares.trial??null;
+  const result=sale(quantity,price,[inputs.freight,inputs.other],growing);
+  const ready=result?.profit!=null;
+  const sales=result?.gross, costs=sum([growing,result?.cost]), profit=result?.profit;
   const fields: [keyof Inputs, string, string, string][] = [
     ["harvest", t("এই চাষে মোট কত কেজি আলু হবে?", "Total expected harvest from this crop?"), t("কেজি", "kg"), "1000"],
     ["quantity", t("এর মধ্যে কত কেজি বিক্রি করবেন?", "How many of those kg will you sell?"), t("কেজি", "kg"), "200"],
@@ -91,9 +90,9 @@ export default function FarmerHisab({ userId }: { userId?: string }) {
       <div className="hisab-forecast">
         <div><span>{t("খাতায় লেখা খরচ", "Recorded spending")}</span><strong>{money(spent)}</strong></div>
         {field("remaining", t("সামনে আনুমানিক খরচ", "Estimated remaining growing cost"), t("টাকা", "taka"), "3000", true)}
-        <div><span>{t("মোট আনুমানিক খরচ", "Estimated total growing cost")}</span><strong data-result="estimated-total">{remaining === null ? "—" : money(spent + remaining)}</strong></div>
+        <div><span>{t("মোট আনুমানিক খরচ", "Estimated total growing cost")}</span><strong data-result="estimated-total">{verified && sum([spent,inputs.remaining])!=null ? money(sum([spent,inputs.remaining])) : "—"}</strong></div>
       </div>
-      <p>{t("খাতার সব খরচ এই চাষের ধরা হয়েছে। সামনে বীজ, সার, সেচ বা শ্রমিকের বাকি খরচ লিখুন। খালি রাখলে বাকি খরচ ০।", "All Khata expenses are counted for this crop. Enter future costs for seed, fertiliser, watering or labour. A blank future cost counts as zero.")}</p>
+      <p>{t("খাতার সব খরচ এই চাষের ধরা হয়েছে। সামনে বীজ, সার, সেচ বা শ্রমিকের বাকি খরচ লিখুন। বাকি খরচ না হলে ০ লিখুন।", "All Khata expenses are counted for this crop. Enter future costs for seed, fertiliser, watering or labour. Enter 0 if none.")}</p>
       <details className="hisab-extras"><summary>{t("দিনের গড় দিয়ে অনুমান দেখুন", "Optional daily-average estimate")}</summary>
       <div className="hisab-forecast"><label>{t("আলু লাগানোর তারিখ", "Planting date")}<input type="date" max={today} value={inputs.planting} aria-invalid={Boolean(inputs.planting) && !planted} onChange={event => { setInputs({...inputs,planting:event.target.value});setMessage(""); }} /></label><div><span>{t("দিনে গড় খরচ", "Average cost per day")}</span><strong data-result="daily">{average === null ? "—" : money(average)}</strong></div><div><span>{t("৯০ দিনের সম্ভাব্য মোট খরচ", "Estimated total for 90 days")}</span><strong data-result="projected">{projected === null ? "—" : money(projected)}</strong></div></div>
       <p className="hisab-forecast-note">{days ? t(`চাষের ${number(days)} দিন চলছে। লাগানোর তারিখ থেকে খাতার খরচ ধরা হয়েছে। আগে কেনা বীজের খরচ থাকলে ‘নিজে দিন’ ব্যবহার করুন।`, `Day ${days} of growing. Includes Khata costs since planting. Use ‘Enter myself’ for earlier costs, such as seed.`) : t("গড় হিসাব পেতে লাগানোর তারিখ দিন।", "Add the planting date to calculate an average.")} {t("এখনকার দৈনিক গড় ধরে ৯০ দিনের অনুমান—এটি নিশ্চিত খরচ বা আলু তোলার দিন নয়। প্রথম দিকে বেশি খরচ হলে অনুমানও বেশি হবে।", "This uses your average daily spending so far for 90 days. It does not guarantee costs or a harvest date. High early spending can make the estimate too high.")}</p>
@@ -102,6 +101,7 @@ export default function FarmerHisab({ userId }: { userId?: string }) {
     <div className="hisab-layout">
       <div className="hisab-entry"><h2>{t("বিক্রির হিসাব মিলিয়ে দেখুন", "Try your selling figures")}</h2><fieldset className="hisab-source"><legend>{t("চাষের খরচ ধরবেন", "Growing costs to use")}</legend><label><input type="radio" name="costSource" value="notebook" checked={inputs.source === "notebook"} onChange={() => {setInputs({...inputs,source:"notebook"});setMessage("");}} />{t("খাতার খরচ + সামনে খরচ", "Recorded + future costs")}</label><label><input type="radio" name="costSource" value="manual" checked={inputs.source === "manual"} onChange={() => {setInputs({...inputs,source:"manual"});setMessage("");}} />{t("নিজে দিন", "Enter myself")}</label></fieldset>
         {inputs.source === "manual" ? field("growing", t("পুরো চাষের মোট খরচ নিজে দিন", "Enter the whole crop's total growing cost"), t("টাকা", "taka"), "4000") : <p className="hisab-selected-cost">{cropCost === null ? t("সামনের খরচে সঠিক টাকা লিখুন।", "Enter a valid remaining cost.") : t(`পুরো চাষের আনুমানিক খরচ ${money(cropCost)}।`, `Estimated whole-crop cost: ${money(cropCost)}.`)} <Link to="/farmer#diary">{t("খাতা দেখুন", "View Khata")}</Link></p>}
+        {inputs.source==="notebook"&&<label><input type="checkbox" checked={verified} onChange={e=>verify(e.target.checked)}/>{t("খাতার সব খরচ এই চাষের, বিক্রির নয়। খরচ না হলে ০ লিখুন।","All ledger costs belong to this crop, excluding selling costs. Enter zero for none.")}</label>}
         {fields.map(([id, label, unit, example]) => field(id, label, unit, example))}
         {quantity !== null && harvest !== null && quantity > harvest && <p role="alert" className="hisab-error">{t("বিক্রির পরিমাণ মোট ফলনের বেশি হতে পারে না।", "Sale quantity cannot exceed the total harvest.")}</p>}
         <p className="hisab-note">{t("সব আলুর প্রতি কেজিতে সমান চাষের খরচ ধরে, শুধু বিক্রির অংশের খরচ নেওয়া হচ্ছে।", "Growing costs are shared equally across every kg harvested. Only the costs for potatoes being sold are counted here.")}</p>
@@ -110,10 +110,10 @@ export default function FarmerHisab({ userId }: { userId?: string }) {
       </div>
       <div className="hisab-result" aria-live="polite" aria-atomic="true">
         {!ready ? <div className="hisab-empty"><Calculator size={38} /><h2>{t("খরচ, পরিমাণ ও দাম ঠিক করুন", "Set costs, quantity and price")}</h2><p>{t("এখানে বিক্রির টাকা, মোট খরচ ও লাভ–লোকসান দেখাবে।", "Your sale value, total costs and profit or loss appear here.")}</p></div> : <>
-          <div className={`hisab-outcome ${profit < 0 ? "is-loss" : ""}`}>{profit < 0 ? <TrendingDown size={30} /> : <TrendingUp size={30} />}<p>{profit > 0 ? t("এই দামে আনুমানিক লাভ", "Estimated profit at this price") : profit < 0 ? t("এই দামে আনুমানিক লোকসান", "Estimated loss at this price") : t("লাভও নয়, লোকসানও নয়", "No profit or loss")}</p><strong data-result="profit">{money(Math.abs(profit))}</strong><span>{profit === 0 ? t("বিক্রির টাকা ও খরচ সমান।", "Sales cover your costs exactly.") : t(`প্রতি কেজিতে ${money(Math.abs(profit / quantity))} ${profit > 0 ? "লাভ" : "লোকসান"}।`, `${money(Math.abs(profit / quantity))} ${profit > 0 ? "profit" : "loss"} per kg.`)}</span></div>
+          <div className={`hisab-outcome ${profit < 0 ? "is-loss" : ""}`}>{profit < 0 ? <TrendingDown size={30} /> : <TrendingUp size={30} />}<p>{profit > 0 ? t("এই দামে আনুমানিক লাভ", "Estimated profit at this price") : profit < 0 ? t("এই দামে আনুমানিক লোকসান", "Estimated loss at this price") : t("লাভও নয়, লোকসানও নয়", "No profit or loss")}</p><strong data-result="profit">{money(Math.abs(profit))}</strong><span>{profit === 0 ? t("বিক্রির টাকা ও খরচ সমান।", "Sales cover your costs exactly.") : t(`প্রতি কেজিতে ${money(Math.abs(result.perKg))} ${profit > 0 ? "লাভ" : "লোকসান"}।`, `${money(Math.abs(result.perKg))} ${profit > 0 ? "profit" : "loss"} per kg.`)}</span></div>
           <p className="hisab-note" data-result="allocation">{t(`মোট ${number(harvest)} কেজির মধ্যে ${number(quantity)} কেজি বিক্রির হিসাব।`, `Selling ${number(quantity)} kg out of a ${number(harvest)} kg harvest.`)}</p>
-          <dl className="hisab-breakdown"><div><dt>{t("বিক্রির টাকা", "Sale value")}</dt><dd data-result="sales">{money(sales)}</dd></div><div><dt>{t("বিক্রির অংশের চাষের খরচ", "Growing cost for the sold portion")}</dt><dd>{money(growing)}</dd></div><div><dt>{t("গাড়িভাড়া ও অন্য খরচ", "Transport and other costs")}</dt><dd>{money(freight + other)}</dd></div><div className="hisab-total"><dt>{t("বিক্রির অংশের মোট আনুমানিক খরচ", "Estimated total cost for the sold portion")}</dt><dd data-result="costs">{money(costs)}</dd></div></dl>
-          <div className="hisab-price-floor"><strong>{t("খরচ তুলতে প্রতি কেজির দাম", "Price per kg to cover costs")}</strong><b data-result="breakeven">{money(Math.ceil(costs / quantity * 100) / 100)}</b><p>{t("এর কম দামে বিক্রি করলে লোকসান হবে।", "Selling below this price means a loss.")}</p></div>
+          <dl className="hisab-breakdown"><div><dt>{t("বিক্রির টাকা", "Sale value")}</dt><dd data-result="sales">{money(sales)}</dd></div><div><dt>{t("বিক্রির অংশের চাষের খরচ", "Growing cost for the sold portion")}</dt><dd>{money(growing)}</dd></div><div><dt>{t("গাড়িভাড়া ও অন্য খরচ", "Transport and other costs")}</dt><dd>{money(result.cost)}</dd></div><div className="hisab-total"><dt>{t("বিক্রির অংশের মোট আনুমানিক খরচ", "Estimated total cost for the sold portion")}</dt><dd data-result="costs">{money(costs)}</dd></div></dl>
+          <div className="hisab-price-floor"><strong>{t("খরচ তুলতে প্রতি কেজির দাম", "Price per kg to cover costs")}</strong><b data-result="breakeven">{money(result.floor)}</b><p>{t("এর কম দামে বিক্রি করলে লোকসান হবে।", "Selling below this price means a loss.")}</p></div>
           <p className="hisab-margin" data-result="margin">{t("বিক্রির টাকার মধ্যে লাভের হার", "Profit as a percentage of sales")}: <strong>{sales > 0 ? `${number(profit / sales * 100)}%` : "—"}</strong></p>
         </>}
         <p className="hisab-note">{t("আপনার দেওয়া খরচ ধরে সম্ভাব্য হিসাব। এটি বিক্রি বা টাকা পাওয়ার রেকর্ড নয়।", "An estimate using your entered costs, not a sale or payment record.")}</p>

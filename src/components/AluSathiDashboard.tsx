@@ -1,3 +1,4 @@
+const Coordination = lazy(()=>import("./Coordination"));
 import FarmerUpdates from "./FarmerUpdates";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -582,6 +583,7 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         </section>
       </div>}
 
+      {farmerHome && user && ["market","today","my-listings"].includes(farmerView) && <Suspense fallback={null}><Coordination farmer compact={farmerView==="today"} key={user.id}/></Suspense>}
       {farmerHome && <div hidden={farmerView !== "today"}><FarmerToday active={farmerView === "today"} weather={weather} loading={weatherLoading} district={district} districts={districtOptions} plantingDate={plantingDate} onPhoto={() => startScan("quick")} lastCheckin={diary[0] ? { createdAt: diary[0].createdAt, thumbnails: (diary[0].thumbnails || []).filter(src => /^data:image\/jpeg;base64,/.test(src)) } : undefined} /></div>}
       {farmerHome && farmerView === "season" && <>
         <picture className="farmer-season-banner" aria-hidden="true">
@@ -591,9 +593,9 @@ export default function AluSathiDashboard({ farmerHome = false }: { farmerHome?:
         <SeasonProgress district={district} bn={language === "bn"} weather={weather} />
       </>}
 
-      {farmerHome && <div hidden={farmerView !== "profile"}><FarmerProfile /></div>}
+      {farmerHome && <div hidden={farmerView !== "profile"}><FarmerProfile key={user?.id}/></div>}
       {farmerHome && farmerView === "market" && <img className="farmer-market-banner" src="/alusathi-market-indoor-lot-prep.webp" width="2172" height="304" alt="" />}
-      {farmerHome && (farmerView === "market" || farmerView === "interest" || farmerView === "my-listings") && <FarmerMarketPages key={farmerView} view={farmerView} district={district} />}
+      {farmerHome && (farmerView === "market" || farmerView === "interest" || farmerView === "my-listings") && <FarmerMarketPages key={farmerView+user?.id} view={farmerView} district={district} />}
 
       {farmerHome && <section hidden={farmerView !== "settings"} className="app-shell farmer-settings"><p className="section-kicker">{language === "bn" ? "সেটিংস" : "Settings"}</p><h1>{language === "bn" ? "জেলা ও চাষের সময়" : "District and planting time"}</h1><p>{language === "bn" ? "এগুলো একবার ঠিক করলে আজকের কাজ ও আবহাওয়া সেই অনুযায়ী দেখাবে।" : "Set these once for tasks and weather that match your field."}</p><div><label>{language === "bn" ? "জেলা" : "District"}<select value={district} onChange={event => setDistrict(event.target.value)}>{Object.entries(districtOptions).map(([id, name]) => <option key={id} value={id}>{language === "bn" ? name : id}</option>)}</select></label><label>{language === "bn" ? "লাগানোর সঠিক তারিখ (ঐচ্ছিক)" : "Exact planting date (optional)"}<input type="date" value={plantingDate} max={localToday()} onChange={event => { setPlantingDate(event.target.value); localStorage.setItem("alusathi-planting-date", event.target.value); }} /></label></div></section>}
 

@@ -26,7 +26,7 @@ export default function AgentMailbox() {
         const data = await response.json();
         const run = data.runs.find((row: { id: string }) => row.id === id);
         if (!run) throw new Error('Run not found.');
-        if (active) { setStatus(run.status); setMode(run.mode); setEvents(data.events.filter((row: MailEvent) => row.run_id === id && ['sent','received'].includes(row.kind)).reverse()); setError(''); }
+        if (active) { setStatus(run.channel==='email' || run.emailReplyEnabled?'external':run.stage==='followup' && run.status==='needs_approval' && run.mode!=='local_test'?'waiting_reply':run.status); setMode(run.mode); setEvents(data.events.filter((row: MailEvent) => row.run_id === id && ['sent','received'].includes(row.kind)).reverse()); setError(''); }
       } catch (reason) { if (active) { setEvents([]); setStatus(''); setError(reason instanceof Error ? reason.message : 'Mailbox unavailable.'); } }
     }
     void load(); const timer = setInterval(() => { if (!document.hidden) void load(); }, 3000);

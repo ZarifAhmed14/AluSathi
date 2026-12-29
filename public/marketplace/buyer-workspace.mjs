@@ -39,7 +39,11 @@ export function workspace(view, c) {
         <label>${t('কোন জেলা থেকে?','Which district?')}<select name="district" required><option value="">${t('জেলা বাছুন','Choose a district')}</option>${districtOptions('')}</select></label>
         <label>${t('কবে লাগবে?','Needed by')}<input name="readyDate" type="date" min="${today}" required></label>
       </div>
-      <details class="need-options"><summary>${t('বাজেট ও নোট (চাইলে)','Budget and note (optional)')}</summary><label>${t('আলুর বাজেট (৳)','Potato budget (৳)')}<input name="budget" inputmode="decimal" maxlength="12"></label><label>${t('আর কিছু জানাতে চান?','Anything else?')}<textarea name="note" maxlength="240" rows="2"></textarea></label></details>
+      <details class="need-options"><summary>${t('বাজেট ও নোট (চাইলে)','Budget and note (optional)')}</summary><label>${t('আলুর বাজেট (৳)','Potato budget (৳)')}<input name="budget" inputmode="decimal" maxlength="12"></label><label>${t('পরিবহন','Transport')}<select name="transport"><option value="">${t('আলোচনা বাকি','To discuss')}</option><option value="buyer">${t('ক্রেতা','Buyer')}</option><option value="farmer">${t('কৃষক','Farmer')}</option><option value="shared">${t('ভাগাভাগি','Shared')}</option></select></label>
+        <label>${t('ব্যবহার','Intended use')}<select name="purpose"><option value="">${t('জানা নেই','Unknown')}</option><option value="table">${t('খাবার','Table')}</option><option value="seed">${t('বীজ','Seed')}</option><option value="processing">${t('প্রক্রিয়াজাতকরণ','Processing')}</option></select></label>
+        <label>${t('প্রয়োজনীয় মোড়ক','Required packaging')}<input name="packaging" maxlength="60"></label>
+        <label><input type="checkbox" name="fullOnly" value="yes"> ${t('পুরো পরিমাণ একসঙ্গে চাই','Require full quantity in one lot')}</label>
+        <label>${t('আর কিছু জানাতে চান?','Anything else?')}<textarea name="note" maxlength="240" rows="2"></textarea></label></details>
       <label class="need-share"><input type="checkbox" name="share" value="yes"> <span>${t('আমার নাম ও ফোন নম্বর প্রকাশ করতে চাই','Make my name and phone number public')}</span></label>
       <p class="sourcing-footnote">${t('প্রকাশ করলে আপনার চাহিদা ও ফোন নম্বর সবার দেখার জন্য উন্মুক্ত হবে। চাহিদা বদলাতে বা বন্ধ করতে এই ব্রাউজার ব্যবহার করুন।','Publishing makes the request and your phone number public, including in the farmer profile. Use this browser to edit or close it.')}</p>
       <div class="sourcing-actions"><button class="button button-green" type="submit">${t('চাহিদা প্রকাশ করুন','Publish request')}</button><button class="button button-outline" type="submit" value="private">${t('শুধু নিজের জন্য রাখুন','Save privately')}</button><button class="text-arrow" type="button" data-need-clear hidden>${t('এডিট বাতিল করুন','Cancel edit')}</button></div>
@@ -123,7 +127,7 @@ export function mountWorkspace(view, c) {
       e.preventDefault(); if (pending) return;
       const v=Object.fromEntries(new FormData(form)),quantity=number(v.quantity),budget=v.budget.trim()?number(v.budget):0;
       if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000||!Number.isFinite(budget)||budget<0||budget>100000000||!c.validDistrict(v.district)||!/^\d{4}-\d{2}-\d{2}$/.test(v.readyDate)||v.readyDate<today||Number.isNaN(Date.parse(v.readyDate))) {status(t('কেজি, এলাকা, তারিখ ও বাজেট মিলিয়ে দিন।','Check quantity, district, date and budget.'));return;}
-      const row={id:v.id||crypto.randomUUID(),quantity,district:v.district,variety:v.variety.trim().slice(0,60),readyDate:v.readyDate,budget,note:v.note.trim().slice(0,240),paused:false};
+      const row={id:v.id||crypto.randomUUID(),quantity,district:v.district,variety:v.variety.trim().slice(0,60),readyDate:v.readyDate,budget,purpose:v.purpose,transport:v.transport,packaging:v.packaging.trim(),fullOnly:v.fullOnly==='yes',note:v.note.trim().slice(0,240),paused:false};
       const publish=e.submitter?.value!=='private';
       if(publish){
         if(v.share!=='yes'){status(t('প্রকাশ করতে ফোন নম্বর দেখানোর ঘরে টিক দিন।','To publish, allow farmers to see your phone number.'));form.elements.share.focus();return;}
@@ -145,7 +149,7 @@ export function mountWorkspace(view, c) {
       const button=e.target.closest('[data-need-find],[data-need-edit],[data-need-pause]');if(!button)return;
       const id=button.dataset.needFind||button.dataset.needEdit||button.dataset.needPause,row=rows.find(r=>r.id===id);if(!row)return;
       if(button.dataset.needFind)findMatches(row);
-      if(button.dataset.needEdit){for(const key of ['id','quantity','district','variety','readyDate','budget','note'])form.elements[key].value=row[key]||'';form.elements.share.checked=Boolean(row.shared && row.contact);form.querySelector('.need-options').open=Boolean(row.note||row.budget);form.querySelector('[data-need-clear]').hidden=false;form.elements.quantity.focus();}
+      if(button.dataset.needEdit){for(const key of ['id','quantity','district','variety','readyDate','budget','note','purpose','transport','packaging'])form.elements[key].value=row[key]||'';form.elements.fullOnly.checked=!!row.fullOnly;form.elements.share.checked=Boolean(row.shared && row.contact);form.querySelector('.need-options').open=Boolean(row.note||row.budget||row.purpose||row.transport||row.packaging||row.fullOnly);form.querySelector('[data-need-clear]').hidden=false;form.elements.quantity.focus();}
       if(button.dataset.needPause){
         if(row.paused && row.readyDate<today){status(t('আবার চালু করতে তারিখ বদলান।','Change the date before reopening.'));return;}
         pending = true;

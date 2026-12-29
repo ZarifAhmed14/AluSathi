@@ -1,3 +1,4 @@
+import { aiHeaders } from "../mobile/runtime";
 import { useState } from 'react';
 
 type Props = { bn: boolean; review: 'question'; data: unknown; answers: Record<string, string> };
@@ -18,7 +19,7 @@ function ReviewButton({ bn, review, data, answers }: Props) {
     try {
       const response = await fetch('/api/today-ai', {
         method: 'POST', signal: AbortSignal.timeout(16000),
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...aiHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ review, data }),
       });
       const result = await response.json();

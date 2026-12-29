@@ -1,5 +1,7 @@
+import {clearPlannerSession} from "./planner-session.mjs";
+import {sale,sum,difference} from "./income.mjs";
 import { readSharedLots } from "./shared-listings.mjs";
-import { ready, flushDeviceStorage } from "/mobile-runtime.js";
+import { ready, flushDeviceStorage, recordOwnerId } from "/mobile-runtime.js";
 import { mountRetailPrices } from "./retail-prices.mjs";
 import { projectFooter } from "../project-footer.mjs";
 import { parsePotatoRequest, startPotatoVoice } from "./buyer-search.mjs";
@@ -78,8 +80,8 @@ const iconPaths = {
 const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;
 const t = (bn, en) => language === "bn" ? bn : en;
 const h = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-const money = value => `৳${formatter.format(Number(value) || 0)}`;
-const rate = value => `৳${rateFormatter.format(Number(value) || 0)}`;
+const money = value => value==null?"—":rate(value);
+const rate = value => value==null?"—":`৳${rateFormatter.format(Number(value) || 0)}`;
 const kg = value => `${formatter.format(Number(value) || 0)} ${t("কেজি", "kg")}`;
 const prettyDate = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString(language === "bn" ? "bn-BD" : "en-BD", { day: "numeric", month: "short", year: "numeric" }) : "—";
 const photoSrc = value => typeof value === "string" && value.length < 1_400_000 && (/^\/api\/public-listings\/[a-f0-9-]{36}\/photos\/[012]$/.test(value) || /^data:image\/jpeg;base64,[\w+/=]+$/.test(value) || value === "/marketplace/potato-harvest.png" || /^\/marketplace\/listing-photos\/(?:potato-0[123]|red-(?:crate|market|sacks|tray)|yellow-(?:basket|burlap|crates|display|small|sorted|table))\.webp$/.test(value)) ? value : "";
@@ -365,7 +367,7 @@ function renderOfferCard(offer, lot) {
   const unsold = Math.max(0, remaining - result.acceptedKg);
   const expired = offer.expires < todayPlus(0);
   const names = { "sample-local": t("রহিম ট্রেডার্স", "Rahim Traders"), "sample-remote": t("করিম আলু ভান্ডার", "Karim Potato Store"), "sample-partial": t("নাহার স্টোর", "Nahar Store") };
-  const perKg = result.acceptedKg ? result.net / result.acceptedKg : 0;
+  const perKg = sale(result.acceptedKg,offer.priceKg,[result.costs])?.unit;
   return `<article class="offer-card simple-offer">
     <div class="offer-top"><div><span class="small-label">${offer.sample ? t("তুলনার জন্য নির্ধারিত দর", "Example comparison price") : t("ক্রেতার দেওয়া তথ্য · যাচাই হয়নি", "Buyer details · not verified")}</span><h3>${h(offer.sample && names[offer.id] ? names[offer.id] : offer.buyer)}</h3><p>${icon("pin", 15)}${h(language === "bn" ? districtNamesBn[offer.district] || offer.district : offer.district)}</p></div><span class="price-badge">${rate(offer.priceKg)}<small>/${t("কেজি", "kg")}</small></span></div>
     <div class="take-home"><span>${t("সব খরচ বাদে পাবেন", "You receive after costs")}</span><strong>${money(result.net)}</strong><small>${t("বিক্রি হওয়া প্রতি কেজিতে হাতে", "Money after costs per kg sold")}: ${rate(perKg)} · ${t("বিক্রি না হওয়া", "Still unsold")}: ${kg(unsold)}</small><small>${t("আনুমানিক হিসাব, নিশ্চিত টাকা নয়", "Estimate, not guaranteed payment")}</small></div>
@@ -1056,11 +1058,11 @@ function dealStatus(deal) {
 function renderDealCard(deal) {
   const offer = deal.offer;
   const estimate = estimateOffer(offer, deal.quantityKg);
-  const actualNet = deal.actualAcceptedKg != null ? deal.actualAcceptedKg * offer.priceKg - estimate.costs : estimate.net;
+  const acceptedSale = sale(deal.actualAcceptedKg,offer.priceKg,[]);
   let action = "";
   if (deal.status === "agreed" && role === "buyer") action = `<form class="inline-form" data-form="pickup" data-id="${h(deal.id)}"><label>${t("মাপা ওজন (কেজি)", "Accepted weight (kg)")}<input name="actualAcceptedKg" type="number" min="1" max="${h(deal.quantityKg)}" value="${h(deal.quantityKg)}" required /></label><label>${t("ওজন / কাটতির কথা", "Weight or rejection note")}<input name="pickupNote" maxlength="180" placeholder="${t("যেমন: ১০ কেজি বাদ", "e.g. 10 kg rejected")}" /></label><button class="button button-green button-small">${t("ওজন পাঠান", "Submit weight")}</button></form>`;
   if (deal.status === "pickup_pending" && role === "farmer") action = `<div class="action-box"><p>${t("ক্রেতা বলছেন গ্রহণ করেছেন", "Buyer reports accepted")}: <strong>${kg(deal.actualAcceptedKg)}</strong>. ${h(deal.pickupNote || "")}</p><button class="button button-green button-small" data-action="confirm-pickup" data-id="${h(deal.id)}">${t("ওজন মেনে নিন", "Approve weight")}</button><button class="text-arrow" data-action="dispute" data-id="${h(deal.id)}">${t("মিলছে না—সহায়তা চাই", "Dispute this")}</button></div>`;
-  if (deal.status === "collected" && role === "buyer") { const due = Math.max(0, actualNet); const paid = Math.max(0, Number(deal.paidAmount) || 0); const balance = Math.max(0, due - paid); action = `<form class="inline-form" data-form="payment" data-id="${h(deal.id)}"><p>${t("বাকি টাকা", "Remaining balance")}: <strong>${money(balance)}</strong></p><label>${t("পাঠানো টাকার পরিমাণ", "Amount sent (BDT)")}<input name="paymentAmount" type="number" min="1" max="${balance}" value="${balance}" required /></label><label>${t("লেনদেন নম্বর / রসিদ", "Payment reference")}<input name="paymentRef" maxlength="80" required /></label><button class="button button-green button-small">${t("টাকার কথা রাখুন", "Record payment")}</button></form>`; }
+  if (deal.status === "collected" && role === "buyer") { const due = acceptedSale?.gross??0; const paid = Math.max(0, Number(deal.paidAmount) || 0); const balance = Math.max(0, difference(due,paid)?.delta??0); action = `<form class="inline-form" data-form="payment" data-id="${h(deal.id)}"><p>${t("বাকি টাকা", "Remaining balance")}: <strong>${money(balance)}</strong></p><label>${t("পাঠানো টাকার পরিমাণ", "Amount sent (BDT)")}<input name="paymentAmount" type="number" min="1" max="${balance}" value="${balance}" required /></label><label>${t("লেনদেন নম্বর / রসিদ", "Payment reference")}<input name="paymentRef" maxlength="80" required /></label><button class="button button-green button-small">${t("টাকার কথা রাখুন", "Record payment")}</button></form>`; }
   if (deal.status === "payment_pending" && role === "farmer") action = `<div class="action-box"><p>${t("ক্রেতা পাঠানোর কথা লিখেছেন", "Buyer claims to have sent")}: <strong>${money(deal.paymentAmount)}</strong> · ${t("মোট পাওয়া", "Total recorded")}: <strong>${money(deal.paidAmount)}</strong> · ${t("বাকি", "Remaining")}: <strong>${money(deal.remainingBalance)}</strong> · ${t("রেফারেন্স", "Reference")}: ${h(deal.paymentRef)}. ${t("নিজের হিসাবে টাকা দেখে তারপর নিশ্চিত করুন।", "Check your own account before confirming.")}</p><button class="button button-green button-small" data-action="confirm-payment" data-id="${h(deal.id)}">${t("টাকা পেয়েছি", "I received the money")}</button><button class="text-arrow" data-action="dispute" data-id="${h(deal.id)}">${t("পাইনি—সমস্যা লিখুন", "Not received")}</button></div>`;
   return `<article class="deal-card"><div class="deal-card-header"><div><span class="small-label">${deal.sample ? t("চুক্তির নথি", "Deal record") : t("চুক্তির নথি", "Deal record")}</span><h3>${h(offer.buyer)} <span>· ${h(deal.variety)}</span></h3></div><span class="status-pill ${deal.status === "paid" ? "status-paid" : ""}">${dealStatus(deal)}</span></div><div class="deal-facts"><div><span>${t("চুক্তির পরিমাণ", "Agreed quantity")}</span><strong>${kg(deal.quantityKg)}</strong></div><div><span>${t("দর", "Price")}</span><strong>${rate(offer.priceKg)}/${t("কেজি", "kg")}</strong></div><div><span>${t("হাতে আসার হিসাব", "Estimated money after costs")}</span><strong>${money(estimate.net)}</strong></div><div><span>${t("আসল গ্রহণ", "Accepted at pickup")}</span><strong>${deal.actualAcceptedKg == null ? t("এখনো নয়", "Not yet") : kg(deal.actualAcceptedKg)}</strong></div></div><p class="deal-terms">${icon("shield", 18)}${h(offer.terms)} ${t("· গাড়িভাড়া", "· Transport")}: ${money(offer.transport)} · ${t("অন্য খরচ", "Other costs")}: ${money(offer.handling + offer.fee)} · ${t("টাকা", "Payment")}: ${h(offer.paymentDays)} ${t("দিনে", "days")}</p>${action}${deal.status === "paid" ? `<p class="paid-note">${icon("check", 18)}${t("কৃষক টাকা পেয়েছেন বলে লিখেছেন; টাকা যাচাই করা হয়নি।", "The Farmer recorded receiving the money. The payment was not verified.")}</p>` : ""}<div class="deal-card-footer"><span>${t("চুক্তির নম্বর", "Deal ID")}: ${h(deal.id.slice(0, 8))}</span><button class="text-arrow" data-action="print-deal" data-id="${h(deal.id)}">${t("চুক্তি ছাপুন", "Print deal card")}${icon("arrow", 15)}</button></div></article>`;
 }
@@ -1230,10 +1232,10 @@ function render() {
     if (role === "buyer") {
       const params = new URL(location.href).searchParams;
       const requestedLot = params.get("transportLot");
-      const linkedLot = requestedLot ? data.listings.find(item => item.id === requestedLot) : null;
+      const linkedLot = requestedLot ? visibleListings().find(item => item.id === requestedLot && availableKg(item,data.deals)>0) : null;
       const requestedKg = Number(params.get("transportKg"));
-      mountBuyerTransport(document.querySelector("#transport-root"), { language, lot: linkedLot, quantityKg: requestedKg > 0 ? requestedKg : linkedLot ? availableKg(linkedLot, data.deals) : 0 });
-    } else mountTransport(document.querySelector("#transport-root"), { language, lot, lots: visibleListings(), remaining: lot ? availableKg(lot, data.deals) : 0, offers: { selectedId: transportOfferId, items: visibleOffers().filter(offer => offer.lotId === lot?.id) }, prepareDemo });
+      mountBuyerTransport(document.querySelector("#transport-root"), { language, lot: linkedLot, quantityKg: linkedLot ? Math.min(requestedKg>0?requestedKg:Infinity,availableKg(linkedLot,data.deals)) : 0 });
+    } else mountTransport(document.querySelector("#transport-root"), { owner: recordOwnerId(true), language, lot, lots: visibleListings(), remaining: lot ? availableKg(lot, data.deals) : 0, offers: { selectedId: transportOfferId, items: visibleOffers().filter(offer => offer.lotId === lot?.id) }, prepareDemo });
   }
   if (role === "farmer" && view === "home") document.querySelector(".choice-strip")?.insertAdjacentHTML("beforeend", `<button class="choice-card transport-home-link" data-view="transport"><span class="choice-icon green">${icon("truck", 26)}</span><strong>${t("গাড়ির হিসাব", "Plan transport")}</strong><small>${t("পথ, গাড়ির দর ও ভাগের খরচ", "Route, quotes and shared costs")}</small>${icon("arrow", 18)}</button>`);
   if (role === "farmer" && view === "offers") document.querySelectorAll(".offer-card").forEach((card, index) => {
@@ -1255,6 +1257,7 @@ fetch("./providers.json")
 
 function showStorageResult(form, input) {
   const result = storageBreakEven(input);
+  if (!result) { form.querySelector("#storage-result").textContent=t("তথ্য মিলিয়ে নিন।","Check inputs."); return; }
   form.querySelector("#storage-result").innerHTML = `<span>${t("পরে অন্তত এই দর লাগবে", "Future price needed to break even")}</span><strong>${rate(result.futurePriceKg)}<small>/${t("কেজি", "kg")}</small></strong><p>${t("আজ বিক্রি করলে", "Sell today")}: ${money(result.todayValue)} · ${t("সংরক্ষণ ও অন্য খরচ", "Storage and extra costs")}: ${money(result.storageCost)} · ${t("পরে বিক্রিযোগ্য অনুমান", "Estimated kg for later sale")}: ${kg(result.saleableKg)}</p><small>${t("সুদ, অজানা ফি বা দরের ওঠানামা ধরা নেই।", "Interest, unknown fees and changes in market prices are not included.")}</small>`;
 }
 
@@ -1432,7 +1435,7 @@ document.addEventListener("click", event => {
   if (action === "view-passport") { selectedLotId = button.dataset.id; setView("passport"); return; }
   if (["download-passport", "share-passport", "print-passport"].includes(action)) { exportPassport(action); return; }
   if (action === "language") { const formState = captureFormState(); language = language === "bn" ? "en" : "bn"; setNumberFormat(); localStorage.setItem(langKey, language); localStorage.setItem("alusathi-lang", language); render(); restoreFormState(formState); }
-  if (action === "logout") { try { sessionStorage.removeItem(sessionKey); sessionStorage.removeItem("alusathi-role"); sessionStorage.setItem("alusathi-demo", "false"); } catch { /* Session can still end by leaving this page. */ } location.assign("/"); }
+  if (action === "logout") { try { sessionStorage.removeItem(sessionKey); clearPlannerSession(null); sessionStorage.removeItem("alusathi-role"); sessionStorage.setItem("alusathi-demo", "false"); } catch { /* Session can still end by leaving this page. */ } location.assign("/"); }
   if (action === "dismiss") { notice = ""; render(); }
   if (action === "reset" && confirm(t("এই ব্রাউজারের রাখা তথ্য মুছে আবার শুরু করবেন?", "Clear saved data in this browser and start over?"))) { data = initialData(); buyerProfile = {}; try { localStorage.removeItem(buyerProfileKey); } catch { /* Data remains editable in memory. */ } selectedLotId = data.listings[0].id; storageInputs = null; quoteOpen = false; save(); setView("home"); }
   if (action === "select-lot") { selectedLotId = button.dataset.id; setView("offers"); }
@@ -1747,12 +1750,12 @@ document.addEventListener("submit", async event => {
   if (form.dataset.form === "payment") {
     const deal = getDeal(form.dataset.id);
     const amount = validNumber(values.paymentAmount, 0, 100000000);
-    const estimate = deal ? estimateOffer(deal.offer, deal.actualAcceptedKg ?? deal.quantityKg) : null;
-    const due = estimate ? Math.max(0, estimate.net) : 0;
+    const estimate = deal && sale(deal.actualAcceptedKg,deal.offer.priceKg,[]);
+    const due = estimate?.gross??0;
     const paid = Math.max(0, Number(deal?.paidAmount) || 0);
-    const remaining = Math.max(0, due - paid);
-    if (!deal || deal.status !== "collected" || amount === null || amount <= 0 || amount > remaining || !String(values.paymentRef || "").trim()) { notice = t("টাকার পরিমাণ শূন্য হতে পারবে না এবং বাকি টাকার বেশি হতে পারবে না।", "Payment must be above zero. It cannot be more than the unpaid balance."); return render(); }
-    deal.paymentAmount = amount; deal.paidAmount = paid + amount; deal.remainingBalance = Math.max(0, due - deal.paidAmount); deal.paymentRef = String(values.paymentRef).trim().slice(0, 80); deal.status = "payment_pending"; save(); render();
+    const remaining = Math.max(0, difference(due,paid)?.delta??0);
+    if (!deal || deal.status !== "collected" || amount === null || amount <= 0 || amount > remaining || sum([paid,amount])===null || !String(values.paymentRef || "").trim()) { notice = t("টাকার পরিমাণ শূন্য হতে পারবে না এবং বাকি টাকার বেশি হতে পারবে না।", "Payment must be above zero. It cannot be more than the unpaid balance."); return render(); }
+    deal.paymentAmount = amount; deal.paidAmount = sum([paid,amount]); deal.remainingBalance = difference(due,deal.paidAmount).delta; deal.paymentRef = String(values.paymentRef).trim().slice(0, 80); deal.status = "payment_pending"; save(); render();
   }
   if (form.id === "storage-form") {
     const bounds = { quantityKg: [1, 100000], priceKg: [0, 10000], months: [0.1, 12], feeKgMonth: [0, 1000], lossPercent: [0, 80], oneTimeCost: [0, 1000000] };

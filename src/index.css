@@ -782,7 +782,7 @@
 @media (min-width: 900px) { .farmer-tools-grid { grid-template-columns: 1.15fr 1fr; } .farmer-tools-grid > :first-child { grid-row: span 2; } }
 @media (max-width: 480px) { .connection-chip { display: none; } .tool-body { padding: 1rem; } .account-card { padding: 1.5rem; } }
 @media print {
-  main > :not(#scan), .site-header, .bottom-nav, footer, .sync-notice { display: none !important; }
+  main:not(.tx) > :not(#scan), .site-header, .bottom-nav, footer, .sync-notice { display: none !important; }
   #scan { display: block !important; padding: 0 !important; margin: 0 !important; max-width: none !important; }
   #scan > :not(.scan-insights), .scan-insights > :not(#farmer-report) { display: none !important; }
   #farmer-report { display: block !important; padding: 1cm; color: black; background: white; }

@@ -1,0 +1,127 @@
+{
+  "version": "099b2e4",
+  "date": "2026-12-29",
+  "scope": "Local reassessment after competition. No hosted or field validation.",
+  "records": [
+    {
+      "id": "evidence",
+      "title": "Net proceeds",
+      "bn": "হাতে থাকবে কত",
+      "status": "Synthetic example",
+      "claim": "Selling costs can reverse the price ranking",
+      "source": "tests/income.mjs",
+      "limitations": "Illustrative quantities only",
+      "category": "evidence",
+      "type": "test",
+      "reproduce": "node tests/income.mjs"
+    },
+    {
+      "id": "demo",
+      "title": "One sale",
+      "bn": "একটি বিক্রি",
+      "status": "Synthetic example",
+      "claim": "Collection, rejection and receipt are distinct",
+      "source": "docs/agent03-coordination.md",
+      "limitations": "No settlement or booking",
+      "category": "demo",
+      "type": "reference",
+      "reproduce": "Inspect docs/agent03-coordination.md"
+    },
+    {
+      "id": "architecture",
+      "title": "Architecture",
+      "bn": "সিস্টেমের গঠন",
+      "status": "Implemented",
+      "claim": "Browser and hosted worker have separate responsibilities",
+      "source": "server/agent-cloud.mjs",
+      "limitations": "Hosted schedule unverified",
+      "category": "architecture",
+      "type": "reference",
+      "reproduce": "Inspect server/agent-cloud.mjs"
+    },
+    {
+      "id": "ai",
+      "title": "Agent decisions",
+      "bn": "এজেন্টের সিদ্ধান্ত",
+      "status": "Locally verified",
+      "claim": "Explicit freight payer changes the net offer",
+      "source": "tests/agent-explicit-offer.mjs",
+      "limitations": "English fixture with mocked storage",
+      "category": "ai",
+      "type": "test",
+      "reproduce": "node tests/agent-explicit-offer.mjs"
+    },
+    {
+      "id": "evaluation",
+      "title": "Test record",
+      "bn": "পরীক্ষার ফল",
+      "status": "Locally verified",
+      "claim": "Local suites check synthetic inputs",
+      "source": "docs/evaluation/README.md",
+      "limitations": "Synthetic regression set only. Live provider evaluation pending",
+      "category": "evaluation",
+      "type": "test",
+      "reproduce": "node tests/discovery.mjs && node tests/evaluation/run.mjs"
+    },
+    {
+      "id": "impact",
+      "title": "Farmer outcomes",
+      "bn": "কৃষকের লাভ",
+      "status": "Pending verification",
+      "claim": "Comparable local quotes needed for income claims",
+      "source": "docs/farmer-income-intelligence.md",
+      "limitations": "No measured uplift",
+      "category": "impact",
+      "type": "reference",
+      "reproduce": "Inspect docs/farmer-income-intelligence.md"
+    },
+    {
+      "id": "business",
+      "title": "Business model",
+      "bn": "ব্যবসার হিসাব",
+      "status": "Projected",
+      "claim": "Institutional conversion drives operating surplus",
+      "source": "docs/business/financial-projections.md",
+      "limitations": "R1 assumptions only",
+      "category": "business",
+      "type": "reference",
+      "reproduce": "Inspect docs/business/financial-projections.md"
+    },
+    {
+      "id": "security",
+      "title": "Controls",
+      "bn": "সুরক্ষা",
+      "status": "Implemented",
+      "claim": "Access and approval checks restrict actions",
+      "source": "docs/governance.md",
+      "limitations": "No security certification",
+      "category": "security",
+      "type": "reference",
+      "reproduce": "Inspect docs/governance.md"
+    },
+    {
+      "id": "data",
+      "title": "Data sources",
+      "bn": "তথ্যের উৎস",
+      "status": "Implemented",
+      "claim": "Market references expire",
+      "source": "docs/market-logistics.md",
+      "limitations": "Retail prices cannot establish farmgate prices",
+      "category": "data",
+      "type": "reference",
+      "reproduce": "Inspect docs/market-logistics.md"
+    },
+    {
+      "id": "documentation",
+      "title": "Reproduce",
+      "bn": "ব্যবহার নির্দেশিকা",
+      "status": "Implemented",
+      "claim": "Local verification uses Node and synthetic tests",
+      "source": "package.json",
+      "limitations": "Hosted integrations require configuration",
+      "category": "documentation",
+      "type": "reference",
+      "reproduce": "Inspect package.json"
+    }
+  ]
+}

@@ -26,6 +26,8 @@ try {
  const results=await Promise.all([send(true),send(true)]);
  assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);assert.equal(calls,1);
  assert.equal(state.status,'waiting_reply');
+ assert.equal((await handleHosted('/api/local-agents',{method:'POST',body:JSON.stringify({runId:id,action:'reply',text:'600 kg at 21 taka'})})).status,409);
+ assert.equal(state.status,'waiting_reply');
  const res={setHeader(){},status(n){this.code=n;return this},json(){return this}};
  await tick({method:'POST',headers:{}},res);assert.equal(res.code,401);
  await tick({method:'POST',headers:{authorization:'Bearer test-secret'}},res);assert.equal(res.code,200);

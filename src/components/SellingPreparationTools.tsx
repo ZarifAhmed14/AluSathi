@@ -1,3 +1,4 @@
+import SellingEstimate from "./SellingEstimate";
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { PackageCheck, ScanEye, Scale, Tag, Layers, ShoppingBag } from "lucide-react";
@@ -48,6 +49,7 @@ export default function SellingPreparationTools({ next, storage }: { next: React
         <div className="prep-checks">{checklist(packing, t("বস্তায় ভরার আগে", "Before packing"), <PackageCheck size={24}/>)}{checklist(visit, t("ক্রেতা আসার আগে", "Before a buyer visits"), <ScanEye size={24}/>)}</div>
         <p role="status" className="prep-check-status">{checkMessage}</p>
       </section>
+      <details className="income"><summary>{t("দর ও সংরক্ষণের হিসাব","Compare selling now and storage")}</summary><SellingEstimate/></details>
       {next}
     </div>
     <div className="prep-side-column">{storage}</div>

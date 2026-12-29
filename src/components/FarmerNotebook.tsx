@@ -1,3 +1,4 @@
+import {categories} from "@/lib/notebook";
 import { flushDeviceStorage } from "@/mobile/runtime";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { BookOpen, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -10,7 +11,7 @@ import NotebookCalculator from "./NotebookCalculator";
 
 type Photo = { id: string; createdAt: string; thumbnails?: string[]; risk: string; district: string; scanCount: number };
 type Row = { id: string; sourceId:string; date:string; kind:"expense"|"work"|"advice"|"photo"|"note"; title:string; details:string[]; amount?:number; action?:FieldAction; expense?:Expense; legacyPhoto?:Photo };
-const categories = {seed:["বীজ","Seed"],manure:["সার / গোবর","Fertiliser / manure"],labour:["শ্রমিক","Labour"],irrigation:["সেচ","Irrigation"],transport:["পরিবহন","Transport"],other:["অন্য খরচ","Other"]};
+
 function tidy(value: string, bn: boolean) { return value.replace(/\d+\.\d{3,}/g,n=>Number(n).toLocaleString(bn?"bn-BD":"en-GB",{maximumFractionDigits:2})); }
 const shortDate = (day:string) => `${day.slice(8,10)}/${day.slice(5,7)}/${day.slice(2,4)}`;
 
@@ -61,7 +62,12 @@ export default function FarmerNotebook({ userId, photos, onDeletePhoto }: { user
  function openForm(kind:"expense"|"work", row?:Row) {
   setForm(kind);setEditing(row||null);setDate(shortDate(row?.date||today));setAmount(row?.amount?String(row.amount):"");setCategory(row?.expense?.category||"seed");setNote(row?.expense?.note||row?.action?.text||"");setError("");
   setWorkCategory(row?.action?.category==="fertilizer"?"fertilizer":row?.action?.category==="spray"?"spray":"field");
-  requestAnimationFrame(()=>{formRef.current?.scrollIntoView({block:"center"});formRef.current?.querySelector<HTMLInputElement>("input")?.focus();});
+  requestAnimationFrame(()=>{
+   const panel=formRef.current;
+   if(!panel || panel.contains(document.activeElement))return;
+   panel.scrollIntoView({block:"center"});
+   panel.querySelector<HTMLInputElement>("input")?.focus();
+  });
  }
  async function submit(event:React.FormEvent) {
   event.preventDefault(); if(busy.current)return;setError("");
@@ -89,7 +95,7 @@ export default function FarmerNotebook({ userId, photos, onDeletePhoto }: { user
   }catch{setMessage(t("মোছা যায়নি। আবার চেষ্টা করুন।","Could not delete this record. Please try again."));}finally{busy.current=false;}
  }
  return <section id="diary" className="farm-notebook app-shell">
-  <header className="notebook-heading"><div><p><BookOpen size={19}/>{t("আমার খাতা","My Khata")}</p><h1>{t("দিনভিত্তিক জমির খাতা","Field notebook")}</h1><p>{t("কোন দিন কী করেছেন, কত খরচ হয়েছে—একসঙ্গে দেখুন।","Khata is your record of daily fieldwork and expenses.")}</p></div><div className="notebook-header-controls"><div className="notebook-add"><NotebookCalculator bn={bn} ledgerKey={key} spent={sum(expenses.filter(row=>row.date<=today))} hasExpenses={expenses.some(row=>row.date<=today)}/><button onClick={()=>openForm("work")}><Plus size={19}/>{t("কাজ লিখুন","Add work")}</button><button onClick={()=>openForm("expense")}><Plus size={19}/>{t("খরচ লিখুন","Add expense")}</button></div>{filter==="work"&&<label className="notebook-work-filter"><span className="sr-only">{t("কাজের ধরন","Work type")}</span><select aria-label={t("কাজের ধরন","Work type")} value={workFilter} onChange={event=>{setWorkFilter(event.target.value);setExpanded(null);}}>{[["all",t("সব কাজ ও ছবি","All work and photos")],["fertilizer",t("সার দেওয়া","Adding fertiliser")],["spray",t("স্প্রে দেওয়া","Spraying")],["photo",t("ছবি","Photos")],["other",t("অন্যান্য কাজ","Other work")]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}</div></header>
+  <header className="notebook-heading"><div><p><BookOpen size={19}/>{t("আমার খাতা","My Khata")}</p><h1>{t("দিনভিত্তিক জমির খাতা","Field notebook")}</h1><p>{t("কোন দিন কী করেছেন, কত খরচ হয়েছে—একসঙ্গে দেখুন।","Khata is your record of daily fieldwork and expenses.")}</p></div><div className="notebook-header-controls"><div className="notebook-add"><NotebookCalculator key={key} bn={bn} ledgerKey={key} spent={sum(expenses.filter(row=>row.date<=today))} hasExpenses={expenses.some(row=>row.date<=today)}/><button onClick={()=>openForm("work")}><Plus size={19}/>{t("কাজ লিখুন","Add work")}</button><button onClick={()=>openForm("expense")}><Plus size={19}/>{t("খরচ লিখুন","Add expense")}</button></div>{filter==="work"&&<label className="notebook-work-filter"><span className="sr-only">{t("কাজের ধরন","Work type")}</span><select aria-label={t("কাজের ধরন","Work type")} value={workFilter} onChange={event=>{setWorkFilter(event.target.value);setExpanded(null);}}>{[["all",t("সব কাজ ও ছবি","All work and photos")],["fertilizer",t("সার দেওয়া","Adding fertiliser")],["spray",t("স্প্রে দেওয়া","Spraying")],["photo",t("ছবি","Photos")],["other",t("অন্যান্য কাজ","Other work")]].map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}</div></header>
   <div className="notebook-totals"><div><span>{t("আজকের খরচ","Today's expenses")}</span><strong>{money(sum(expenses.filter(r=>r.date===today)))}</strong></div><div><span>{t("এই মাসের খরচ","This month's expenses")}</span><strong>{money(sum(expenses.filter(r=>r.date.slice(0,7)===today.slice(0,7))))}</strong></div></div>
   <div className="notebook-toolbar"><div className="notebook-filters" aria-label={t("খাতা বাছাই","Filter Khata")}>{[["work",t("কাজ ও ছবি","Work and photos")],["expenses",t("খরচ","Expenses")]].map(([value,label])=><button key={value} aria-pressed={filter===value} onClick={()=>setFilter(value)}>{label}</button>)}</div>
   {filter==="expenses"&&<button className="notebook-expense-add" type="button" onClick={()=>openForm("expense")}><Plus size={19}/>{t("খরচ যোগ করুন","Add expense")}</button>}

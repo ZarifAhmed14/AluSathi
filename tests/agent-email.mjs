@@ -10,7 +10,7 @@ const handler=(await import('../api/agent-email.mjs')).default;
 const {runPending}=await import('../server/agent-cloud.mjs');
 const data={from:'Buyer <buyer@example.org>',to:[replyAddress(run,'buyer@example.org')],email_id:message};
 let state={stage:'conversation',status:'waiting_reply',emailReplyEnabled:true}, reads=0;
-const partial=randomUUID(), correction=randomUUID(), stop=randomUUID();
+const older=randomUUID(), partial=randomUUID(), correction=randomUUID(), stop=randomUUID();
 const old=globalThis.fetch;
 async function receive(payload,age=0,tamper=false){
  const raw=JSON.stringify({type:'email.received',data:payload});
@@ -26,7 +26,8 @@ try{
    const id=url.split('/').pop();
    if(id===partial)return Response.json({...data,id,text:'Correction: 28 taka per kg'});
    if(id===stop)return Response.json({...data,id,text:'unsubscribe'});
-   if(id===correction)return Response.json({...data,id,text:'I can buy 80 kg at 27 taka per kg. Pickup on 2026-12-26, total transport cost 100 taka paid by buyer, payment on collection.'});
+   if(id===older)return Response.json({...data,id,created_at:'2026-12-20T11:00:00Z',text:'80 kg 12 BDT/kg'});
+   if(id===correction)return Response.json({...data,id,created_at:'2026-12-20T12:00:00Z',text:'I can buy 80 kg at 27 taka per kg. Pickup on 2026-12-26, total transport cost 100 taka paid by buyer, payment on collection.'});
    reads++;
    return Response.json({...data,id:message,text:'I can buy 80 kg at 25 taka per kg. Pickup on 2026-12-26, total transport cost 100 taka paid by farmer, payment on collection.\n\nOn Monday, AluSathi wrote:\n> 100 kg'});
   }
@@ -57,6 +58,10 @@ try{
  if(state.status==='queued')await runPending();
  assert.equal(state.offer.net,2160);
  assert.equal(await receive(data),204);
+ assert.equal(state.offer.net,2160);
+ const current=state.offerId;
+ assert.equal(await receive({...data,email_id:older}),204);
+ assert.equal(current,state.offerId);
  assert.equal(state.offer.net,2160);
  state.status='completed';
  state.decision='discuss';

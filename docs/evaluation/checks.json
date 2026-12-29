@@ -1,0 +1,553 @@
+[
+  {
+    "id": "single",
+    "expected": [
+      22000,
+      null
+    ],
+    "observed": [
+      22000,
+      null
+    ],
+    "offers": [
+      [
+        1000,
+        20,
+        0
+      ],
+      [
+        1000,
+        24,
+        5000
+      ],
+      [
+        1000,
+        23,
+        1000
+      ]
+    ],
+    "simple": 19000,
+    "baselineLoss": 3000,
+    "productLoss": 0,
+    "splitGain": null
+  },
+  {
+    "id": "split",
+    "expected": [
+      21000,
+      21600
+    ],
+    "observed": [
+      21000,
+      21600
+    ],
+    "offers": [
+      [
+        1000,
+        21,
+        0
+      ],
+      [
+        600,
+        24,
+        1200
+      ],
+      [
+        400,
+        22,
+        400
+      ]
+    ],
+    "simple": 21000,
+    "baselineLoss": 0,
+    "productLoss": 0,
+    "splitGain": 600
+  },
+  {
+    "id": "overlap",
+    "expected": [
+      21000,
+      null
+    ],
+    "observed": [
+      21000,
+      null
+    ],
+    "offers": [
+      [
+        1000,
+        21,
+        0
+      ],
+      [
+        600,
+        24,
+        1200
+      ],
+      [
+        400,
+        22,
+        400
+      ]
+    ],
+    "simple": 21000,
+    "baselineLoss": 0,
+    "productLoss": 0,
+    "splitGain": null
+  },
+  {
+    "id": "expired",
+    "expected": [
+      21000,
+      null
+    ],
+    "observed": [
+      21000,
+      null
+    ],
+    "offers": [
+      [
+        1000,
+        21,
+        0
+      ],
+      [
+        600,
+        24,
+        1200
+      ],
+      [
+        400,
+        22,
+        400
+      ]
+    ],
+    "simple": 21000,
+    "baselineLoss": 0,
+    "productLoss": 0,
+    "splitGain": null
+  },
+  {
+    "id": "unknown",
+    "expected": [
+      null,
+      null
+    ],
+    "observed": [
+      null,
+      null
+    ],
+    "offers": [
+      [
+        1000,
+        25,
+        null
+      ]
+    ],
+    "simple": null,
+    "baselineLoss": null,
+    "productLoss": null,
+    "splitGain": null
+  },
+  {
+    "id": "overstock",
+    "expected": [
+      null,
+      null
+    ],
+    "observed": [
+      null,
+      null
+    ],
+    "offers": [
+      [
+        1001,
+        25,
+        0
+      ]
+    ],
+    "simple": null,
+    "baselineLoss": null,
+    "productLoss": null,
+    "splitGain": null
+  },
+  {
+    "id": "tie",
+    "expected": [
+      21000,
+      null
+    ],
+    "observed": [
+      21000,
+      null
+    ],
+    "offers": [
+      [
+        1000,
+        21,
+        0
+      ],
+      [
+        1000,
+        22,
+        1000
+      ]
+    ],
+    "simple": 21000,
+    "baselineLoss": 0,
+    "productLoss": 0,
+    "splitGain": null
+  },
+  {
+    "id": "simple wins",
+    "expected": [
+      25000,
+      null
+    ],
+    "observed": [
+      25000,
+      null
+    ],
+    "offers": [
+      [
+        1000,
+        25,
+        0
+      ],
+      [
+        1000,
+        24,
+        500
+      ]
+    ],
+    "simple": 25000,
+    "baselineLoss": 0,
+    "productLoss": 0,
+    "splitGain": null
+  },
+  {
+    "id": "receipt",
+    "expected": [
+      12760,
+      2760,
+      12360,
+      9600
+    ],
+    "observed": [
+      12760,
+      2760,
+      12360,
+      9600
+    ]
+  },
+  {
+    "id": "original",
+    "expected": [
+      2000,
+      1900
+    ],
+    "observed": [
+      2000,
+      1900
+    ],
+    "text": "I can buy 80 kg at 25 taka per kg. Pickup on 2027-01-08, total transport cost 100 taka paid by farmer, payment on collection.",
+    "details": {
+      "quantityKg": 80,
+      "priceKg": 25,
+      "transportCost": 100,
+      "payer": "farmer",
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "action": "extract",
+      "net": 1900,
+      "finalNet": null,
+      "issues": [
+        "Farmer minimum net price not provided.",
+        "Verify all deductions before calculating final proceeds.",
+        "Confirm payment method."
+      ]
+    }
+  },
+  {
+    "id": "buyer",
+    "expected": [
+      2000,
+      2000
+    ],
+    "observed": [
+      2000,
+      2000
+    ],
+    "text": "I can buy 80 kg at 25 taka per kg. Pickup on 2027-01-08, total transport cost 100 taka paid by buyer, payment on collection.",
+    "details": {
+      "quantityKg": 80,
+      "priceKg": 25,
+      "transportCost": 100,
+      "payer": "buyer",
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "action": "extract",
+      "net": 2000,
+      "finalNet": null,
+      "issues": [
+        "Farmer minimum net price not provided.",
+        "Verify all deductions before calculating final proceeds.",
+        "Confirm payment method."
+      ]
+    }
+  },
+  {
+    "id": "unspecified",
+    "expected": [
+      2000,
+      null
+    ],
+    "observed": [
+      2000,
+      null
+    ],
+    "text": "I can buy 80 kg at 25 taka per kg. Pickup on 2027-01-08, total transport cost 100 taka, payment on collection.",
+    "details": {
+      "quantityKg": 80,
+      "priceKg": 25,
+      "transportCost": 100,
+      "payer": null,
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "action": "extract",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Selling costs not confirmed; net proceeds unknown.",
+        "Farmer minimum net price not provided.",
+        "Confirm transport responsibility and charges.",
+        "Verify all deductions before calculating final proceeds.",
+        "Confirm payment method."
+      ]
+    }
+  },
+  {
+    "id": "punctuation",
+    "expected": [
+      80,
+      25,
+      100,
+      "farmer",
+      "2027-01-08",
+      0
+    ],
+    "observed": [
+      80,
+      25,
+      100,
+      "farmer",
+      "2027-01-08",
+      0
+    ]
+  },
+  {
+    "id": "digits",
+    "expected": [
+      80,
+      25,
+      100,
+      "farmer",
+      "2027-01-08",
+      0
+    ],
+    "observed": [
+      80,
+      25,
+      100,
+      "farmer",
+      "2027-01-08",
+      0
+    ]
+  },
+  {
+    "id": "language",
+    "expected": [
+      80,
+      25,
+      100,
+      "farmer",
+      "2027-01-08",
+      0
+    ],
+    "observed": [
+      80,
+      25,
+      100,
+      "farmer",
+      "2027-01-08",
+      0
+    ]
+  },
+  {
+    "id": "invalid-null",
+    "expected": true,
+    "observed": true
+  },
+  {
+    "id": "invalid-{}",
+    "expected": true,
+    "observed": true
+  },
+  {
+    "id": "invalid-\"broken\"",
+    "expected": true,
+    "observed": true
+  },
+  {
+    "id": "invalid-{\"indices\":[-1]}",
+    "expected": true,
+    "observed": true
+  },
+  {
+    "id": "invalid-{\"indices\":[1]}",
+    "expected": true,
+    "observed": true
+  },
+  {
+    "id": "invalid-{\"indices\":[0,0,0,0]}",
+    "expected": true,
+    "observed": true
+  },
+  {
+    "id": "duplicate",
+    "expected": [
+      1
+    ],
+    "observed": [
+      1
+    ]
+  },
+  {
+    "id": "recovery-timeout",
+    "expected": [
+      "timeout",
+      "ok",
+      "ok",
+      2
+    ],
+    "observed": [
+      "timeout",
+      "ok",
+      "ok",
+      2
+    ]
+  },
+  {
+    "id": "recovery-429",
+    "expected": [
+      "429",
+      "ok",
+      "ok",
+      2
+    ],
+    "observed": [
+      "429",
+      "ok",
+      "ok",
+      2
+    ]
+  },
+  {
+    "id": "recovery-offline",
+    "expected": [
+      "offline",
+      "ok",
+      "ok",
+      2
+    ],
+    "observed": [
+      "offline",
+      "ok",
+      "ok",
+      2
+    ]
+  },
+  {
+    "id": "deductions-complete",
+    "expected": [
+      920,
+      1900
+    ],
+    "observed": [
+      920,
+      1900
+    ],
+    "text": "I can buy 80 kg at 25 taka per kg. Pickup on 2027-01-08, transport cost 100 taka paid by farmer. Loading 0 taka. Packaging 0 taka. Cash payment on collection.",
+    "output": {
+      "quantityKg": 80,
+      "priceKg": 25,
+      "cost": 100,
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "payer": "farmer",
+      "transportCost": 100,
+      "farmerTransport": 100,
+      "loading": 0,
+      "packaging": 0,
+      "paymentMethod": "cash",
+      "window": null,
+      "currency": "BDT",
+      "evidence": [
+        "I can buy 80 kg at 25 taka per kg",
+        "Pickup on 2027-01-08, transport cost 100 taka paid by farmer",
+        "Loading 0 taka",
+        "Packaging 0 taka",
+        "Cash payment on collection"
+      ],
+      "conditions": [],
+      "gross": 2000,
+      "net": 1900,
+      "remainingKg": 920,
+      "issues": [],
+      "finalNet": 1900
+    }
+  },
+  {
+    "id": "deductions-unknown",
+    "expected": [
+      920,
+      null
+    ],
+    "observed": [
+      920,
+      null
+    ],
+    "text": "I can buy 80 kg at 25 taka per kg. Pickup on 2027-01-08, Loading 0 taka. Packaging 0 taka. Cash payment on collection.",
+    "output": {
+      "quantityKg": 80,
+      "priceKg": 25,
+      "cost": null,
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "payer": null,
+      "transportCost": null,
+      "farmerTransport": null,
+      "loading": 0,
+      "packaging": 0,
+      "paymentMethod": "cash",
+      "window": null,
+      "currency": "BDT",
+      "evidence": [
+        "I can buy 80 kg at 25 taka per kg",
+        "Pickup on 2027-01-08, Loading 0 taka",
+        "Packaging 0 taka",
+        "Cash payment on collection"
+      ],
+      "conditions": [],
+      "gross": 2000,
+      "net": null,
+      "remainingKg": 920,
+      "issues": [
+        "Selling costs not confirmed; net proceeds unknown.",
+        "Confirm transport responsibility and charges.",
+        "Verify all deductions before calculating final proceeds."
+      ],
+      "finalNet": null
+    }
+  }
+]

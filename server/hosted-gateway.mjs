@@ -29,7 +29,7 @@ export async function forward(req, res, kind, env = process.env, request = fetch
       return error(403, 'origin');
     const headers = { 'x-worker-token': secret };
     let account;
-    if ((!lots && !buyerRequests) || (cloud && lots && method !== 'GET' && req.headers.authorization)) {
+    if ((!lots && !buyerRequests) || (cloud && lots && (method !== 'GET' || new URL(req.url,site).searchParams.has('progress')) && req.headers.authorization)) {
       const token = req.headers.authorization;
       if (!/^Bearer [A-Za-z0-9._~-]{16,8192}$/.test(token || '')) return error(401,'signin_required');
       const auth = origin(env.SUPABASE_URL || env.VITE_SUPABASE_URL);
@@ -56,6 +56,7 @@ export async function forward(req, res, kind, env = process.env, request = fetch
           path = '/api/public-listings/'+lot+(photo === null ? '' : '/photos/'+photo);
         } else if (url.searchParams.has('offset')) path += '?offset='+encodeURIComponent(url.searchParams.get('offset'));
       }
+      if (method==='GET' && url.searchParams.has('progress') && /^\/api\/public-listings\/[a-f0-9-]{36}$/.test(path)) path+='?progress';
       const owner = req.headers.cookie?.match(/(?:^|;\s*)(alusathi_market_owner=[a-f0-9]{64})(?:;|$)/);
       if (owner) headers.cookie = owner[1];
       const ip = (env.VERCEL === '1' && req.headers['x-real-ip']) || req.socket?.remoteAddress || 'unknown';

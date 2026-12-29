@@ -15,6 +15,7 @@ export const offerTerms = (offer, language) => language === 'bn' && offer.sample
 
 export function offerSummary(offer, quantity, language = 'en') {
   const result = estimateOffer(offer, quantity);
+  if(result.net==null)return language==="bn"?"পরিমাণ, দাম ও খরচ মিলিয়ে নিন।":"Check weight, price and costs.";
   const n = value => Number(value).toLocaleString(language === 'bn' ? 'bn-BD' : 'en-BD', { maximumFractionDigits: 2 });
   const terms = offerTerms(offer, language);
   if (language === 'bn') return `${offer.sample ? 'ক্রেতার পরিচয় যাচাই হয়নি।' : 'এই দর যাচাই হয়নি।'} ক্রেতার দর কেজিতে ${n(offer.priceKg)} টাকা। আপনি ${n(result.offeredKg)} কেজি দিলে প্রায় ${n(result.acceptedKg)} কেজি নেওয়ার হিসাব হয়েছে। প্রায় ${n(result.rejectedKg)} কেজি বাদ যেতে পারে। মোট বিক্রির হিসাব ${n(result.gross)} টাকা। গাড়িভাড়া ${n(offer.transport)} টাকা, বস্তা ও ওঠানো-নামানো ${n(offer.handling)} টাকা, অন্য ফি ${n(offer.fee)} টাকা। এই খরচ বাদে হাতে আসতে পারে ${n(result.net)} টাকা। ${offer.pickup === 'buyer' ? 'ক্রেতা আলু নিয়ে যাবেন।' : 'আপনাকে আলু পাঠাতে হবে।'} ${Number(offer.paymentDays) === 0 ? 'আলু তোলার দিন টাকা দেওয়ার কথা।' : `আলু তোলার পরে ${n(offer.paymentDays)} দিনের মধ্যে টাকা দেওয়ার কথা।`} শর্ত: ${terms} খরচগুলো পুরো ট্রিপের দেওয়া হিসাব; পরিমাণ বদলালে আবার ভাড়া নিশ্চিত করুন। এটি অনুমান, টাকা পাওয়ার নিশ্চয়তা নয়।`;

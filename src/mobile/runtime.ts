@@ -32,7 +32,13 @@ let syncBusy = false, switching = false, startupError = false;
 let activeSync: Promise<number> | null = null;
 let accountChanges: Promise<unknown> = Promise.resolve();
 // The local notebook owner is not proof of an authenticated session.
-export function recordOwnerId() { return store?.workspace !== "guest" ? store?.workspace : undefined; }
+export function aiHeaders(): Record<string,string> {
+  return token && recordOwnerId(true) ? { Authorization: "Bearer " + token } : {};
+}
+export function recordOwnerId(requireSession = false) {
+  if (requireSession && (!token || tokenOwner !== store?.workspace)) return undefined;
+  return store?.workspace !== "guest" ? store?.workspace : undefined;
+}
 function connectedCloud() {
   if (!token || tokenOwner !== store.workspace) throw new Error("account_mismatch");
   const jwt = token;
@@ -168,6 +174,7 @@ export async function syncRecords(pull = true): Promise<number> {
     if (received) window.dispatchEvent(new Event("storage"));
     return received;
   }
+  catch (error) { console.warn("alusathi.sync.failed"); throw error; }
   finally { syncBusy = false; activeSync = null; notify(); }
 }
 
@@ -275,7 +282,7 @@ function openStorage() {
   upload.onchange = () => void run(upload, async () => {
     const file = upload.files?.[0]; if (!file) return;
     if (file.size > 12 * 1024 * 1024) throw new Error("backup_too_large");
-    const records = parseBackup(await file.text());
+    const records = parseBackup(await file.text(), store.workspace);
     if (!window.confirm(t("ব্যাকআপের একই খাতার লেখা বদলে যাবে। ফিরিয়ে আনবেন?", "Matching saved records will be replaced by this backup. Restore?"))) return;
     await store.import(records); location.reload();
   });

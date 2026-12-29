@@ -16,7 +16,7 @@ import { createLocalAgents } from "./server/local-agents.mjs";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
-  const serverEnv = loadEnv(mode, process.cwd(), ["OPENROUTER_", "GROQ_"]);
+  const serverEnv = loadEnv(mode, process.cwd(), ["OPENROUTER_", "GROQ_", "VITE_SUPABASE_"]);
   const groqKey = serverEnv.GROQ_FREE_CONFIRMED === "true" ? serverEnv.GROQ_API_KEY : "";
   const publicEnv = loadEnv(mode, process.cwd(), "VITE_");
   const searchEnv = loadEnv(mode, process.cwd(), "BRAVE_");
@@ -35,6 +35,8 @@ export default defineConfig(({ mode }) => {
   define: {
     __ML_ASSETS__: scannerManifest,
   },
+  // Avoid a mid-form dev reload when the lazy scanner is first discovered.
+  optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   server: {
     host: "::",
     port: 8080,
@@ -176,7 +178,7 @@ export default defineConfig(({ mode }) => {
         navigateFallbackDenylist: [/^\/marketplace(?:\/|$)/],
         globPatterns: ["**/*.{js,mjs,css,html,ico,svg,woff2,ttf,json}"],
         // WOFF2 retains every glyph; keep TTF URLs as network fallbacks, not duplicate offline downloads.
-        globIgnores: ["fonts/*.ttf", "marketplace/fonts/anek-bangla-bn-latin.woff2"],
+        globIgnores: ["assets/Evidence-*","assets/Business-*","evidence*.json","fonts/*.ttf", "marketplace/fonts/anek-bangla-bn-latin.woff2"],
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
         runtimeCaching: [
           {

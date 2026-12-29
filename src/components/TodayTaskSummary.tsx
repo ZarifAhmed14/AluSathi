@@ -1,3 +1,4 @@
+import { aiHeaders } from "../mobile/runtime";
 import { useEffect, useRef, useState } from "react";
 import FarmQuestions from "./FarmQuestions";
 import { Loader2, Sparkles } from "lucide-react";
@@ -39,7 +40,7 @@ export default function TodayTaskSummary({ input, onTask }: { input: Input; onTa
     else {
       const timeout = window.setTimeout(() => controller.abort(), 18000);
       try {
-        const response = await fetch("/api/today-ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: signature, signal: controller.signal });
+        const response = await fetch("/api/today-ai", { method: "POST", headers: { ...aiHeaders(), "Content-Type": "application/json" }, body: signature, signal: controller.signal });
         const data = response.ok ? await response.json() : null;
         if (!["ai", "tasks"].includes(data?.mode) || !validateTaskIds(data, input)) throw new Error("invalid_summary");
         value = { mode: data.mode, taskIds: data.taskIds, reason: data.reason };

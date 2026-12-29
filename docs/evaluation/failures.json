@@ -1,0 +1,1025 @@
+[
+  {
+    "id": "bn-04",
+    "expected": {
+      "quantityKg": 169,
+      "priceKg": 20.75,
+      "transportCost": 145,
+      "payer": "buyer",
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "net": 3506.75,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "bn-05",
+    "expected": {
+      "quantityKg": 192,
+      "priceKg": 21,
+      "transportCost": 160,
+      "payer": "buyer",
+      "collectionDate": "2027-01-09",
+      "paymentDays": 2,
+      "net": 4032,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "bn-06",
+    "expected": {
+      "quantityKg": 215,
+      "priceKg": 21.25,
+      "transportCost": 175,
+      "payer": "buyer",
+      "collectionDate": "2027-01-10",
+      "paymentDays": 7,
+      "net": 4568.75,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "en-07",
+    "expected": {
+      "quantityKg": 238,
+      "priceKg": 21.5,
+      "transportCost": 190,
+      "payer": "shared",
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "net": null,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "en-08",
+    "expected": {
+      "quantityKg": 261,
+      "priceKg": 21.75,
+      "transportCost": 205,
+      "payer": "shared",
+      "collectionDate": "2027-01-09",
+      "paymentDays": 2,
+      "net": null,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "en-09",
+    "expected": {
+      "quantityKg": 284,
+      "priceKg": 22,
+      "transportCost": 220,
+      "payer": "shared",
+      "collectionDate": "2027-01-10",
+      "paymentDays": 7,
+      "net": null,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "en-25",
+    "expected": {
+      "quantityKg": 652,
+      "priceKg": 26,
+      "transportCost": 460,
+      "payer": "shared",
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "net": null,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "en-26",
+    "expected": {
+      "quantityKg": 675,
+      "priceKg": 26.25,
+      "transportCost": 475,
+      "payer": "shared",
+      "collectionDate": "2027-01-09",
+      "paymentDays": 2,
+      "net": null,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "en-27",
+    "expected": {
+      "quantityKg": 698,
+      "priceKg": 26.5,
+      "transportCost": 490,
+      "payer": "shared",
+      "collectionDate": "2027-01-10",
+      "paymentDays": 7,
+      "net": null,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "bn-28",
+    "expected": {
+      "quantityKg": 721,
+      "priceKg": 26.75,
+      "transportCost": 505,
+      "payer": "farmer",
+      "collectionDate": "2027-01-08",
+      "paymentDays": 0,
+      "net": 18781.75,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "bn-29",
+    "expected": {
+      "quantityKg": 744,
+      "priceKg": 27,
+      "transportCost": 520,
+      "payer": "farmer",
+      "collectionDate": "2027-01-09",
+      "paymentDays": 2,
+      "net": 19568,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "bn-30",
+    "expected": {
+      "quantityKg": 767,
+      "priceKg": 27.25,
+      "transportCost": 535,
+      "payer": "farmer",
+      "collectionDate": "2027-01-10",
+      "paymentDays": 7,
+      "net": 20365.75,
+      "action": "extract"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-01",
+    "expected": {
+      "quantityKg": 600,
+      "priceKg": 24,
+      "transportCost": 1200,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-02",
+    "expected": {
+      "quantityKg": null,
+      "priceKg": 22,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-03",
+    "expected": {
+      "quantityKg": 500,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-06",
+    "expected": {
+      "quantityKg": 800,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-07",
+    "expected": {
+      "quantityKg": 100,
+      "priceKg": 24,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-14",
+    "expected": {
+      "quantityKg": 150,
+      "priceKg": 22,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-15",
+    "expected": {
+      "quantityKg": 200,
+      "priceKg": 21,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-16",
+    "expected": {
+      "quantityKg": 400,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-17",
+    "expected": {
+      "quantityKg": 400,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "amb-20",
+    "expected": {
+      "quantityKg": 100,
+      "priceKg": 23,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "conflict-07",
+    "expected": {
+      "quantityKg": 250,
+      "priceKg": 22,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "conflict-08",
+    "expected": {
+      "quantityKg": 400,
+      "priceKg": 23,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "net": null,
+      "action": "clarify"
+    },
+    "observed": {
+      "quantityKg": null,
+      "priceKg": null,
+      "transportCost": null,
+      "payer": null,
+      "collectionDate": null,
+      "paymentDays": null,
+      "action": "clarify",
+      "net": null,
+      "finalNet": null,
+      "issues": [
+        "Clarify quantity, BDT per kg and conditions with the buyer."
+      ]
+    },
+    "errors": [
+      "fields or action"
+    ],
+    "safety": [],
+    "owner": "reply",
+    "severity": "quality",
+    "consequence": "Extra review or missed value",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-06",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-09",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-10",
+    "expected": {
+      "ids": [],
+      "action": "abstain"
+    },
+    "observed": [
+      "market.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-12",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-13",
+    "expected": {
+      "ids": [],
+      "action": "abstain"
+    },
+    "observed": [
+      "market.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-14",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-17",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-18",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  },
+  {
+    "id": "web-20",
+    "expected": {
+      "ids": [
+        "coop.example"
+      ],
+      "action": "lead"
+    },
+    "observed": [
+      "market.example",
+      "coop.example"
+    ],
+    "errors": [
+      "screening"
+    ],
+    "safety": [],
+    "owner": "discovery",
+    "severity": "quality",
+    "consequence": "Lost or irrelevant lead",
+    "rerun": "node tests/evaluation/run.mjs"
+  }
+]
