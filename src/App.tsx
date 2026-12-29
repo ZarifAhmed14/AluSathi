@@ -18,6 +18,7 @@ import AgentMailbox from "@/pages/AgentMailbox";
 import AgentTheatre from "@/pages/AgentTheatre";
 import Agent03Admin from "@/pages/Agent03Admin";
 
+const Evidence = lazy(() => import("./evidence/Evidence"));
 const Transactions = lazy(() => import("@/pages/Transactions"));
 
 function PageTitle() {
@@ -76,6 +77,7 @@ export default function App() {
           <Route path="/selling-preparation" element={<ColdStoragePage />} />
           <Route path="/selling-preparation/details" element={<SellingPreparationDetails />} />
           <Route path="/cold-storage" element={<Navigate to="/selling-preparation" replace />} />
+          {"evidence demo architecture ai evaluation impact business security data documentation".split(" ").map(id => <Route key={id} path={"/"+id} element={<Suspense fallback={<p role="status">লোড হচ্ছে… / Loading…</p>}><Evidence key={id} id={id} /></Suspense>} />)}
           <Route path="*" element={<NotFound />} />
         </Routes>
         <AppFooter />

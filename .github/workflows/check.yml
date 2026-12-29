@@ -24,6 +24,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: python -m pip install Pillow
       - run: node tests/commercial.mjs
+      - run: node scripts/evidence.mjs --check
       - run: npm run check
       - name: Financial, recovery and AI safeguards
         run: |

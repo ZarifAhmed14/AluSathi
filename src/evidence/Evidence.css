@@ -1,0 +1,281 @@
+.ev {
+  --ink: #113e32;
+  --rule: #cbd6c7;
+  background: #f9f8ef;
+  color: var(--ink);
+  font: 1.06rem/1.75 Georgia, serif;
+  min-height: 100vh;
+  padding: 0 5vw 6rem;
+}
+.ev:lang(bn) {
+  font-family: "Hind Siliguri", sans-serif;
+  line-height: 1.85;
+}
+.ev :is(header, .ev-layout) {
+  max-width: 1160px;
+  margin: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ev header {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ev header a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  font-weight: bold;
+}
+.ev .ev-layout {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 760px);
+  align-items: start;
+  gap: 5vw;
+  padding-top: 44px;
+}
+.ev nav {
+  position: sticky;
+  top: 18px;
+  display: grid;
+  max-height: 90vh;
+  overflow: auto;
+}
+.ev nav a,
+.ev small,
+.ev label,
+.ev aside,
+.ev button {
+  font: 600 0.93rem/1.55 sans-serif;
+}
+.ev nav a {
+  padding: 12px;
+  text-decoration: none;
+  border-left: 3px solid transparent;
+}
+.ev nav [aria-current],
+.ev nav a:hover {
+  background: #e5eddf;
+  border-color: #a67117;
+}
+.ev nav label {
+  display: none;
+}
+.ev h1 {
+  font: bold clamp(2rem, 4.5vw, 4rem) / 1.15 Fraunces, Georgia, serif;
+  letter-spacing: -0.04em;
+  margin: 18px 0 24px;
+}
+.ev:lang(bn) :is(h1, h2) {
+  font-family: inherit;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+.ev h2 {
+  font-size: 1.45rem;
+  font-weight: bold;
+  line-height: 1.35;
+  margin: 12px 0;
+}
+.ev article {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ev article a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: #155c46;
+}
+.ev section,
+.ev aside {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+  margin: 26px 0;
+}
+.ev p {
+  white-space: pre-line;
+  margin-bottom: 14px;
+}
+.ev small {
+  display: block;
+  color: #775114;
+}
+.ev section.ev-sheet {
+  background: white;
+  padding: clamp(14px, 3vw, 36px);
+  border-top: 4px solid #ba882b;
+  box-shadow: 0 6px 25px #1834210d;
+}
+.ev :is(button, input, select) {
+  background: white;
+  color: var(--ink);
+  border: 1px solid #799185;
+  min-height: 44px;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.ev button:first-of-type {
+  background: var(--ink);
+  color: white;
+}
+.ev button:disabled {
+  opacity: 0.55;
+}
+.ev :focus-visible {
+  outline: 3px solid #be7415;
+  outline-offset: 2px;
+}
+.ev :is(select, input, progress) {
+  display: block;
+  width: 100%;
+  font-size: 16px;
+  margin: 5px 0 12px;
+  accent-color: #135840;
+}
+.ev-row {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.25fr 1fr 1fr;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--rule);
+}
+.ev-row b {
+  display: block;
+  font-size: 1.24rem;
+}
+.ev-bar {
+  display: block;
+  height: 8px;
+  background: #227357;
+  border-radius: 3px;
+}
+.ev dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.ev dd {
+  text-align: right;
+  font-weight: bold;
+}
+.ev table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  margin: 22px 0;
+}
+.ev :is(td, th) {
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  padding: 9px 3px;
+}
+.ev td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.ev td:nth-child(2):not(:last-child) {
+  width: 42%;
+}
+.ev summary,
+.ev button {
+  cursor: pointer;
+}
+.ev progress {
+  height: 8px;
+}
+.ev:has(nav [href="/architecture"][aria-current]) section {
+  border-left: 3px solid #bb8522;
+  padding: 14px 20px;
+  background: #edf2e7;
+}
+@media (max-width: 800px) {
+  .ev .ev-layout {
+    display: block;
+    padding-top: 12px;
+  }
+  .ev nav {
+    position: static;
+    overflow: visible;
+    margin-bottom: 24px;
+  }
+  .ev nav a {
+    display: none;
+  }
+  .ev nav label {
+    display: block;
+  }
+  .ev {
+    font-size: 1rem;
+  }
+  .ev input {
+    min-width: 0;
+  }
+  .ev td:nth-child(2):not(:last-child) {
+    width: 24%;
+  }
+}
+@media (max-width: 500px) {
+  .ev-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ev-row > div:first-child {
+    grid-column: 1/-1;
+  }
+  .ev-row small {
+    display: inline;
+    margin-left: 10px;
+  }
+  .ev table {
+    font-size: 0.91rem;
+  }
+  .ev dd {
+    max-width: 54%;
+  }
+  .ev button {
+    margin: 3px 0;
+  }
+}
+
+.ev figure {
+  margin: 24px 0;
+}
+.ev ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin: 12px 0;
+}
+.ev li {
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: var(--ink);
+  color: white;
+  padding: 12px;
+  text-align: center;
+  border-radius: 6px;
+}
+.ev li + li:before {
+  content: "→";
+  position: absolute;
+  left: -19px;
+  color: #81550e;
+}
+.ev:lang(bn) :is(nav a, small, label, aside, button) {
+  font-family: "Hind Siliguri", sans-serif;
+}
+@media (max-width: 600px) {
+  .ev ol {
+    grid-template-columns: 1fr;
+    margin: 26px 0;
+  }
+  .ev li + li:before {
+    content: "↓";
+    left: 49%;
+    top: -26px;
+  }
+}
